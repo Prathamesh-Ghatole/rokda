@@ -55,10 +55,11 @@ export default function MobileHomePage() {
           href="/bkl?voice=1"
           className="card"
           style={{
-            background: "var(--accent-haldi)",
+            background: "#ecfdf5",
+            borderColor: "#a7f3d0",
             textAlign: "center",
             textDecoration: "none",
-            color: "var(--ink)",
+            color: "#065f46",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -66,9 +67,9 @@ export default function MobileHomePage() {
             gap: 4,
           }}
         >
-          <Mic size={20} />
+          <Mic size={20} color="#059669" />
           <div style={{ fontWeight: 800, fontSize: 14 }}>{persona.voiceTitle}</div>
-          <div style={{ fontSize: 11.5, color: "var(--ink-2)" }}>{persona.voiceSub}</div>
+          <div style={{ fontSize: 11.5, color: "#047857" }}>{persona.voiceSub}</div>
         </Link>
 
         <Link

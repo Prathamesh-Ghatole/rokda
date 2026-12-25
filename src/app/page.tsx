@@ -13,15 +13,16 @@ export default function LandingPage() {
 
   return (
     <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
-      {/* Clean Website Navbar */}
+      {/* Clean Crisp White Website Navbar */}
       <header
         style={{
           position: "sticky",
           top: 0,
           zIndex: 40,
-          background: "var(--bg-hero)",
-          color: "var(--bg-hero-ink)",
-          borderBottom: "3px solid var(--accent-haldi)",
+          background: "rgba(255, 255, 255, 0.94)",
+          backdropFilter: "blur(10px)",
+          color: "var(--ink)",
+          borderBottom: "1px solid var(--border-ink)",
         }}
       >
         <div
@@ -40,13 +41,13 @@ export default function LandingPage() {
           </Link>
 
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <a href="#features" style={{ color: "#e7e5e4", textDecoration: "none", fontSize: 13.5, fontWeight: 700, padding: "6px 10px" }}>
+            <a href="#features" style={{ color: "var(--ink-2)", textDecoration: "none", fontSize: 13.5, fontWeight: 700, padding: "6px 10px" }}>
               Features
             </a>
-            <a href="#personalities" style={{ color: "#e7e5e4", textDecoration: "none", fontSize: 13.5, fontWeight: 700, padding: "6px 10px" }}>
+            <a href="#personalities" style={{ color: "var(--ink-2)", textDecoration: "none", fontSize: 13.5, fontWeight: 700, padding: "6px 10px" }}>
               10 Languages
             </a>
-            <Link href="/app" className="duo-btn" style={{ padding: "8px 14px", fontSize: 12 }}>
+            <Link href="/app" className="duo-btn" style={{ padding: "8px 14px", fontSize: 12.5 }}>
               Open Web App <ArrowRight size={14} />
             </Link>
           </div>
@@ -65,8 +66,8 @@ export default function LandingPage() {
         >
           {/* Left: Editorial Product Pitch & Download CTAs */}
           <div>
-            <span className="tag red" style={{ marginBottom: 14, fontSize: 11.5, padding: "4px 11px" }}>
-              ANDROID &amp; WEB
+            <span className="tag" style={{ marginBottom: 14, fontSize: 11.5, padding: "4px 11px" }}>
+              Android &amp; Web
             </span>
             <h1 style={{ fontSize: "clamp(34px, 5vw, 52px)", lineHeight: 1.06, fontWeight: 800, letterSpacing: "-0.025em" }}>
               Pause before you tap Pay.
@@ -100,12 +101,12 @@ export default function LandingPage() {
             {/* Floating Pre-Spend Popup Overlapping Top of Phone */}
             <div
               style={{
-                background: "#171412",
-                color: "#f8f4ea",
-                border: "2.5px solid #f5b82e",
-                borderRadius: 16,
-                padding: 13,
-                boxShadow: "6px 6px 0 var(--accent-sindoor)",
+                background: "#0f1f18",
+                color: "#ffffff",
+                border: "1.5px solid #10b981",
+                borderRadius: 18,
+                padding: 14,
+                boxShadow: "0 14px 32px rgba(15, 31, 24, 0.22)",
                 marginBottom: 14,
               }}
             >
@@ -115,8 +116,8 @@ export default function LandingPage() {
                     width: 54,
                     height: 54,
                     borderRadius: "50%",
-                    background: "var(--bg-canvas)",
-                    border: "2px solid #f5b82e",
+                    background: "#ecfdf5",
+                    border: "2px solid #34d399",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -127,8 +128,8 @@ export default function LandingPage() {
                   <MascotAvatar persona={activePersona} mood="suspicious" size={50} />
                 </div>
                 <div>
-                  <div style={{ fontSize: 10, fontWeight: 800, color: "#f5b82e", letterSpacing: "0.06em" }}>
-                    ● GPAY OPENED · {current.name.toUpperCase()}
+                  <div style={{ fontSize: 10.5, fontWeight: 800, color: "#6ee7b7", letterSpacing: "0.05em" }}>
+                    GPAY OPENED · {current.name.toUpperCase()}
                   </div>
                   <div style={{ fontWeight: 800, fontSize: 14, lineHeight: 1.3, marginTop: 3 }}>
                     “{current.sampleRoasts[0]}”
@@ -166,12 +167,12 @@ export default function LandingPage() {
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                <div className="card" style={{ background: "var(--accent-haldi)", padding: 10, textAlign: "center", boxShadow: "2px 2px 0 var(--border-ink)" }}>
-                  <Mic size={16} style={{ margin: "0 auto 2px" }} />
-                  <div style={{ fontWeight: 800, fontSize: 12 }}>{current.voiceTitle}</div>
-                  <div style={{ fontSize: 10, color: "var(--ink-2)" }}>{current.voiceSub}</div>
+                <div className="card" style={{ background: "#ecfdf5", borderColor: "#a7f3d0", padding: 10, textAlign: "center" }}>
+                  <Mic size={16} color="#047857" style={{ margin: "0 auto 2px" }} />
+                  <div style={{ fontWeight: 800, fontSize: 12, color: "#065f46" }}>{current.voiceTitle}</div>
+                  <div style={{ fontSize: 10, color: "#047857" }}>{current.voiceSub}</div>
                 </div>
-                <div className="card-khata" style={{ padding: 10, textAlign: "center", boxShadow: "2px 2px 0 var(--border-ink)" }}>
+                <div className="card-khata" style={{ padding: 10, textAlign: "center" }}>
                   <div style={{ fontSize: 9.5, fontWeight: 800, color: "var(--accent-sindoor)" }}>PENDING VASOOLI</div>
                   <div className="rupee" style={{ fontWeight: 800, fontSize: 17, color: "var(--accent-sindoor)" }}>₹900</div>
                   <div style={{ fontSize: 10, color: "var(--ink-muted)" }}>Rahul &amp; Aman</div>
@@ -187,7 +188,7 @@ export default function LandingPage() {
         <h2 style={{ fontSize: 28, fontWeight: 800, marginBottom: 18 }}>How it works</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 16 }}>
           <div className="card-khata">
-            <BellRing size={22} color="#b91c1c" />
+            <BellRing size={20} color="#059669" />
             <h3 style={{ fontSize: 17, fontWeight: 800, marginTop: 10 }}>Before you pay</h3>
             <p style={{ fontSize: 13.5, color: "var(--ink-2)", lineHeight: 1.6, marginTop: 6 }}>
               Open GPay, Swiggy, or Amazon. A sharp line lands before the PIN screen. Most times, you close the app.
@@ -195,7 +196,7 @@ export default function LandingPage() {
           </div>
 
           <div className="card-khata">
-            <BookOpen size={22} color="#b91c1c" />
+            <BookOpen size={20} color="#059669" />
             <h3 style={{ fontSize: 17, fontWeight: 800, marginTop: 10 }}>Bahi-Khata Ledger</h3>
             <p style={{ fontSize: 13.5, color: "var(--ink-2)", lineHeight: 1.6, marginTop: 6 }}>
               Those ₹18 tapri trips and midnight orders add up quietly. Rokda tracks them, or logs anything you say in two seconds.
@@ -203,7 +204,7 @@ export default function LandingPage() {
           </div>
 
           <div className="card-khata">
-            <ScanLine size={22} color="#b91c1c" />
+            <ScanLine size={20} color="#059669" />
             <h3 style={{ fontSize: 17, fontWeight: 800, marginTop: 10 }}>Vasooli</h3>
             <p style={{ fontSize: 13.5, color: "var(--ink-2)", lineHeight: 1.6, marginTop: 6 }}>
               Point your camera at a dinner bill. Split it with friends, no daily cap, and nudge them straight on WhatsApp.
@@ -211,7 +212,7 @@ export default function LandingPage() {
           </div>
 
           <div className="card-khata">
-            <Trophy size={22} color="#b91c1c" />
+            <Trophy size={20} color="#059669" />
             <h3 style={{ fontSize: 17, fontWeight: 800, marginTop: 10 }}>Streaks &amp; Wrapped</h3>
             <p style={{ fontSize: 13.5, color: "var(--ink-2)", lineHeight: 1.6, marginTop: 6 }}>
               Every app you close builds a streak. On Sunday, see what you saved and where the rest went.

@@ -88,12 +88,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             width: "calc(100% - 24px)",
             maxWidth: 416,
             zIndex: 60,
-            background: "#171412",
-            color: "#f8f4ea",
-            border: "2.5px solid #f5b82e",
-            borderRadius: 16,
+            background: "#0f1f18",
+            color: "#ffffff",
+            border: "1.5px solid #10b981",
+            borderRadius: 18,
             padding: 14,
-            boxShadow: "0 16px 36px rgba(0,0,0,0.45)",
+            boxShadow: "0 16px 36px rgba(15, 31, 24, 0.38)",
           }}
         >
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -102,8 +102,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 width: 60,
                 height: 60,
                 borderRadius: "50%",
-                background: "var(--bg-canvas)",
-                border: "2px solid #f5b82e",
+                background: "#ecfdf5",
+                border: "2px solid #34d399",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -115,8 +115,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: 10.5, fontWeight: 800, color: "#f5b82e", letterSpacing: "0.05em" }}>
-                  ● {popup.sourceTag}
+                <span style={{ fontSize: 10.5, fontWeight: 800, color: "#6ee7b7", letterSpacing: "0.05em" }}>
+                  {popup.sourceTag}
                 </span>
                 <button
                   onClick={dismissPopup}

@@ -104,11 +104,11 @@ export default function BklPage() {
       </section>
 
       {/* 2. Voice Expense Recorder SECOND */}
-      <section className="card" style={{ background: "var(--accent-haldi)" }}>
+      <section className="card" style={{ background: "#ecfdf5", borderColor: "#a7f3d0" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
           <div>
-            <div style={{ fontWeight: 800, fontSize: 16 }}>{persona.voiceTitle}</div>
-            <div style={{ fontSize: 12, color: "var(--ink-2)" }}>{persona.voiceSub}</div>
+            <div style={{ fontWeight: 800, fontSize: 16, color: "#065f46" }}>{persona.voiceTitle}</div>
+            <div style={{ fontSize: 12, color: "#047857" }}>{persona.voiceSub}</div>
           </div>
           <button
             className={`duo-btn ${recording ? "danger" : "ghost"}`}
