@@ -1,23 +1,39 @@
 "use client";
 
-import React, { useState } from "react";
-import { ScanLine, Check, UserPlus } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { ScanLine, Check, UserPlus, Camera, Pencil } from "lucide-react";
 import { useRokda } from "@/lib/store";
 
-const SAMPLE_BILL = `Bawarchi Biryani & Chai
-Hyderabadi Chicken Biryani 2x 760
-Masala Chai 4x 160
-Tandoori Roti & Butter Chicken 680
-Cold Drinks 200
-Grand Total: Rs 1800`;
+interface ReceiptItem {
+  name: string;
+  priceInr: number;
+}
+
+const DEFAULT_RECEIPT = {
+  title: "Bawarchi Biryani & Chai",
+  items: [
+    { name: "Hyderabadi Chicken Biryani (2×)", priceInr: 760 },
+    { name: "Tandoori Roti & Butter Chicken", priceInr: 680 },
+    { name: "Cold Drinks", priceInr: 200 },
+    { name: "Masala Chai (4×)", priceInr: 160 },
+  ] as ReceiptItem[],
+};
 
 export default function VasooliPage() {
   const { state, addSplit, toggleFriendPaid, addFriend } = useRokda();
-  const [billText, setBillText] = useState(SAMPLE_BILL);
+  const [receiptTitle, setReceiptTitle] = useState(DEFAULT_RECEIPT.title);
+  const [items, setItems] = useState<ReceiptItem[]>(DEFAULT_RECEIPT.items);
+  const [editMode, setEditMode] = useState(false);
+  const [rawPaste, setRawPaste] = useState("");
+  const [scanning, setScanning] = useState(false);
   const [selectedFriends, setSelectedFriends] = useState<string[]>(["Prathamesh", "Rahul", "Aman"]);
   const [newFriendName, setNewFriendName] = useState("");
   const [addingFriend, setAddingFriend] = useState(false);
-  const [scanning, setScanning] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const totalInr = items.reduce((sum, it) => sum + it.priceInr, 0);
+  const participantCount = selectedFriends.length + 1; // + You
+  const perHeadLive = Math.round(totalInr / Math.max(1, participantCount));
 
   const toggleSelectFriend = (name: string) => {
     setSelectedFriends((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
@@ -33,66 +49,188 @@ export default function VasooliPage() {
     setAddingFriend(false);
   };
 
-  const handleScanSplit = async () => {
+  const handleParseCustomBill = async () => {
+    if (!rawPaste.trim()) {
+      setEditMode(false);
+      return;
+    }
     setScanning(true);
     try {
       const res = await fetch("/api/scan-bill", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ billText }),
+        body: JSON.stringify({ billText: rawPaste }),
       });
       const data = await res.json();
-      const total = Number(data?.totalInr || 1200);
-      const title = String(data?.title || "Group Bill Split");
-      const participants = ["You", ...selectedFriends];
-      const perHead = Math.round(total / Math.max(1, participants.length));
-
-      addSplit({
-        title,
-        totalInr: total,
-        friends: participants.map((name, idx) => ({
-          name,
-          shareInr: perHead,
-          paid: idx === 0,
-        })),
-      });
+      if (data?.title) setReceiptTitle(String(data.title));
+      if (Array.isArray(data?.items) && data.items.length > 0) {
+        setItems(data.items);
+      } else if (data?.totalInr) {
+        setItems([{ name: "Bill Total", priceInr: Number(data.totalInr) }]);
+      }
+      setEditMode(false);
+      setRawPaste("");
     } finally {
       setScanning(false);
     }
   };
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://rokda.app";
+  const handleCreateSplit = () => {
+    const participants = ["You", ...selectedFriends];
+    addSplit({
+      title: receiptTitle || "Group Bill",
+      totalInr,
+      friends: participants.map((name, idx) => ({
+        name,
+        shareInr: perHeadLive,
+        paid: idx === 0,
+      })),
+    });
+  };
+
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://rokda-nu.vercel.app";
 
   return (
     <>
-      {/* Bill Scanner + Friends Selector */}
-      <section className="card-dark">
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-          <ScanLine size={18} color="#f5b82e" />
-          <span style={{ fontWeight: 800, fontSize: 15, color: "var(--accent-haldi)" }}>
-            SCAN BILL · INSTANT VASOOLI SPLIT
-          </span>
+      {/* Page Title */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "2px 2px 0" }}>
+        <div>
+          <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em" }}>Vasooli</h1>
+          <p style={{ fontSize: 12.5, color: "var(--ink-muted)", marginTop: 2 }}>
+            Scan any bill, split free, nudge on WhatsApp.
+          </p>
         </div>
-        <textarea
-          className="input-box"
-          rows={4}
-          value={billText}
-          onChange={(e) => setBillText(e.target.value)}
-          placeholder="Paste or scan bill items..."
+        <button
+          type="button"
+          className="duo-btn"
+          style={{ padding: "8px 12px", fontSize: 12 }}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <Camera size={14} /> Scan Photo
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          style={{ display: "none" }}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) {
+              setReceiptTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 28) || "Scanned Receipt");
+            }
+          }}
         />
+      </div>
+
+      {/* Clean Formatted Itemized Receipt Card (Zero raw text jargon!) */}
+      <section className="card" style={{ padding: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+            <ScanLine size={17} color="#059669" />
+            <strong style={{ fontSize: 15.5 }}>{receiptTitle}</strong>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditMode((m) => !m)}
+            style={{
+              background: "none",
+              border: "none",
+              color: "var(--accent-emerald-deep)",
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+            }}
+          >
+            <Pencil size={12} /> {editMode ? "Done" : "Paste text"}
+          </button>
+        </div>
+
+        {editMode ? (
+          <div style={{ marginBottom: 14 }}>
+            <textarea
+              className="input-box"
+              rows={4}
+              value={rawPaste}
+              onChange={(e) => setRawPaste(e.target.value)}
+              placeholder="Paste receipt text (e.g. Chai 4x 160, Biryani 760)..."
+            />
+            <button
+              type="button"
+              className="duo-btn ghost"
+              style={{ width: "100%", marginTop: 8, padding: "9px 12px", fontSize: 12 }}
+              disabled={scanning}
+              onClick={handleParseCustomBill}
+            >
+              {scanning ? "Reading receipt..." : "Format Receipt"}
+            </button>
+          </div>
+        ) : (
+          <div
+            style={{
+              background: "var(--bg-canvas)",
+              borderRadius: 12,
+              border: "1px dashed #cbd5cf",
+              padding: "10px 12px",
+              marginBottom: 14,
+            }}
+          >
+            {items.map((item, idx) => (
+              <div
+                key={`${item.name}_${idx}`}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "6px 0",
+                  borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
+                  fontSize: 13,
+                }}
+              >
+                <span style={{ color: "var(--ink-2)", fontWeight: 600 }}>{item.name}</span>
+                <span className="rupee" style={{ fontWeight: 700, color: "var(--ink)" }}>
+                  ₹{item.priceInr.toLocaleString("en-IN")}
+                </span>
+              </div>
+            ))}
+
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                paddingTop: 9,
+                marginTop: 6,
+                borderTop: "1.5px solid var(--ink)",
+                fontWeight: 800,
+              }}
+            >
+              <span style={{ fontSize: 13.5 }}>Total ({participantCount} people)</span>
+              <span className="rupee" style={{ fontSize: 16, color: "var(--accent-emerald-deep)" }}>
+                ₹{totalInr.toLocaleString("en-IN")}
+              </span>
+            </div>
+            <div style={{ textAlign: "right", fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", marginTop: 2 }}>
+              ₹{perHeadLive.toLocaleString("en-IN")} per person
+            </div>
+          </div>
+        )}
 
         {/* Friends Picker (1-Tap Saved Friends + Add Friend) */}
-        <div style={{ marginTop: 10 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 800, color: "#d6d3d1" }}>SPLIT WITH FRIENDS</span>
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: "var(--ink)" }}>Split with</span>
             <button
               type="button"
               onClick={() => setAddingFriend((a) => !a)}
               style={{
                 background: "none",
                 border: "none",
-                color: "var(--accent-haldi)",
-                fontSize: 11.5,
+                color: "var(--accent-emerald-deep)",
+                fontSize: 12,
                 fontWeight: 800,
                 cursor: "pointer",
                 display: "inline-flex",
@@ -112,12 +250,12 @@ export default function VasooliPage() {
                   key={f.id}
                   type="button"
                   onClick={() => toggleSelectFriend(f.friendName)}
-                  className={`tag ${active ? "" : ""}`}
+                  className={`tag ${active ? "green" : ""}`}
                   style={{
                     cursor: "pointer",
-                    background: active ? "var(--accent-haldi)" : "#292524",
-                    color: active ? "var(--ink)" : "#e7e5e4",
-                    borderColor: active ? "var(--accent-haldi)" : "#57534e",
+                    background: active ? "var(--accent-note)" : "var(--bg-canvas)",
+                    color: active ? "#ffffff" : "var(--ink)",
+                    borderColor: active ? "var(--accent-emerald-deep)" : "var(--border-ink)",
                   }}
                 >
                   {active ? "✓ " : "+ "}
@@ -144,22 +282,19 @@ export default function VasooliPage() {
           )}
         </div>
 
-        <button
-          className="duo-btn"
-          style={{ width: "100%", marginTop: 12 }}
-          disabled={scanning}
-          onClick={handleScanSplit}
-        >
-          {scanning ? "Reading Bill..." : "Split Bill Instantly →"}
+        <button className="duo-btn" style={{ width: "100%" }} onClick={handleCreateSplit}>
+          Create Split (₹{perHeadLive}/person) →
         </button>
       </section>
 
       {/* Active Vasooli Splits */}
-      <section className="card-khata">
-        <h2 style={{ fontSize: 19, fontWeight: 800, marginBottom: 12 }}>Active Splits</h2>
+      <section className="card" style={{ padding: "14px 16px" }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: "var(--ink)", marginBottom: 10 }}>
+          Active Splits
+        </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {state.splits.map((split) => {
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {state.splits.map((split, idx) => {
             const unpaid = split.friends.filter((f) => !f.paid);
             const namesStr = unpaid.map((f) => f.name).join(" & ");
             const perHead = unpaid[0]?.shareInr ?? Math.round(split.totalInr / Math.max(1, split.friends.length));
@@ -170,20 +305,18 @@ export default function VasooliPage() {
               <div
                 key={split.id}
                 style={{
-                  padding: 12,
-                  background: "var(--bg-canvas)",
-                  border: "2px solid var(--border-ink)",
-                  borderRadius: 12,
+                  padding: "12px 0",
+                  borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
                   <strong style={{ fontSize: 14.5 }}>{split.title}</strong>
-                  <strong className="rupee" style={{ fontSize: 14 }}>
+                  <strong className="rupee" style={{ fontSize: 14.5 }}>
                     ₹{split.totalInr.toLocaleString("en-IN")}
                   </strong>
                 </div>
 
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
                   {split.friends.map((f) => (
                     <button
                       key={f.name}
@@ -208,7 +341,7 @@ export default function VasooliPage() {
                   </a>
                 ) : (
                   <div className="tag green" style={{ width: "100%", justifyContent: "center", padding: "7px 10px" }}>
-                    All Settled!
+                    All Settled
                   </div>
                 )}
               </div>
