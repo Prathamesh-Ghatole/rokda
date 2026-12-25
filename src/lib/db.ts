@@ -211,11 +211,29 @@ export function getAppCategory(appName: string): AppCategory {
   return "upi";
 }
 
+export function getIstClock(date = new Date()): { hour: number; day: number; label: string } {
+  const parts = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "numeric",
+    minute: "2-digit",
+    day: "numeric",
+    hour12: false,
+  }).formatToParts(date);
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 12) % 24;
+  const day = Number(parts.find((p) => p.type === "day")?.value ?? 1);
+  const label = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(date);
+  return { hour, day, label: `${label} IST` };
+}
+
 export function getCurrentTimeWindow(date = new Date()): TimeWindow {
-  const hr = date.getHours();
-  const day = date.getDate();
-  if (hr >= 22 || hr < 5) return "late_night";
-  if (hr >= 15 && hr <= 19) return "evening_tapri";
+  const { hour, day } = getIstClock(date);
+  if (hour >= 22 || hour < 5) return "late_night";
+  if (hour >= 15 && hour <= 18) return "evening_tapri";
   if (day >= 22) return "month_end";
   return "any";
 }

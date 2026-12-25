@@ -89,13 +89,20 @@ export function pickUnseenContentLine(params: {
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  // Fallback to matching appCategory across any time window
-  const sameApp = unseen.filter((l) => l.appCategory === params.appCategory);
+  // Fallback to matching appCategory ONLY for time-compatible lines ("any" or current timeWindow — never 4 PM lines at 9:30 PM!)
+  const sameApp = unseen.filter(
+    (l) => l.appCategory === params.appCategory && (l.timeWindow === "any" || l.timeWindow === params.timeWindow)
+  );
   if (sameApp.length > 0) {
     const memes = sameApp.filter((l) => l.source === "meme_scraper");
     const pool = memes.length > 0 ? memes : sameApp;
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  return unseen[Math.floor(Math.random() * unseen.length)];
+  const timeSafeAny = unseen.filter((l) => l.timeWindow === "any" || l.timeWindow === params.timeWindow);
+  if (timeSafeAny.length > 0) {
+    return timeSafeAny[Math.floor(Math.random() * timeSafeAny.length)];
+  }
+
+  return null;
 }

@@ -7,7 +7,7 @@ import {
   type AgeGroup,
   type SlangStyle,
 } from "@/lib/sarvam";
-import { getAppCategory, getCurrentTimeWindow, readDb, writeDb } from "@/lib/db";
+import { getAppCategory, getCurrentTimeWindow, getIstClock, readDb, writeDb } from "@/lib/db";
 import { CURATED_CONTENT_BANK, pickUnseenContentLine } from "@/lib/content-bank";
 
 export async function POST(req: Request) {
@@ -21,6 +21,7 @@ export async function POST(req: Request) {
     const appName = String(body.appName || body.merchant || "Google Pay");
     const appCategory = getAppCategory(appName);
     const timeWindow = getCurrentTimeWindow();
+    const istClock = getIstClock();
     const langCode = String(body.langCode || "en-IN");
 
     const db = readDb();
@@ -76,6 +77,7 @@ export async function POST(req: Request) {
         appName,
         merchant: body.merchant,
         amountInr: body.triggerType === "app_open" ? undefined : Number(body.amountInr ?? 18),
+        note: `Current local time in India is ${istClock.label} (${timeWindow}). Match the real time of day — never mention a wrong hour.`,
         verdict,
         ageGroup,
         profession,
