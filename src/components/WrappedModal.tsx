@@ -95,7 +95,7 @@ export function WrappedModal({ open, onClose }: { open: boolean; onClose: () => 
           target="_blank"
           rel="noopener noreferrer"
           href={`https://wa.me/?text=${encodeURIComponent(
-            `My Rokda Weekly Wrapped: Spent ₹${spentThisWeek} of ₹${weeklyBudget} (${state.streakDays}-day streak). Rokda Bhai says: "${shareLine}"`
+            `Spent ₹${spentThisWeek} of ₹${weeklyBudget} this week (${state.streakDays}-day streak). Rokda Bhai: "${shareLine}"`
           )}`}
         >
           Share on WhatsApp →

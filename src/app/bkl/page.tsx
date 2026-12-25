@@ -53,7 +53,7 @@ export default function BklPage() {
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        setVoiceStatus("Listening...");
+        setVoiceStatus("Listening, go ahead...");
         const form = new FormData();
         form.append("audio", blob, "confession.webm");
         try {
@@ -113,7 +113,7 @@ export default function BklPage() {
           disabled={loadingVerdict}
           onClick={handleWhyBroke}
         >
-          {loadingVerdict ? "Checking your ledger..." : "Why am I broke?"}
+          {loadingVerdict ? "Scanning your khata..." : "Why am I broke?"}
         </button>
         {brokeVerdict && (
           <div

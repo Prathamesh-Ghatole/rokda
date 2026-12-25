@@ -139,7 +139,7 @@ export const PERSONAS: PersonaConfig[] = [
     payAnywayLabel: "De Detau",
     accentColor: "#0f766e",
     sampleRoasts: [
-      "Kya miya, baigan ke baatan nakko karo — GPay band karo!",
+      "Kya miya, baigan ke baatan nakko karo. GPay band karo.",
       "Haule ho gaye kya? Raat ko 12 baje phir biryani?",
       "Itte paise udaaye toh Charminar pe chai bhi udhaar leni padegi!",
     ],
@@ -157,10 +157,11 @@ export const PERSONAS: PersonaConfig[] = [
     backOutLabel: "Close Pannu",
     payAnywayLabel: "Pay Pannuren",
     accentColor: "#1d4ed8",
+    // mytail: [NEEDS_NATIVE_SPEAKER] review for authentic Chennai Tamil colloquialisms before Play Store launch.
     sampleRoasts: [
-      "Ayyo macha, again Swiggy da?! Close the app right now!",
-      "₹125 for one can? Rent due in 5 days bro, control!",
-      "Daily ₹18 adds up to ₹540 a month da, stop this!",
+      "Swiggy again before month-end? Close GPay now.",
+      "₹125 for one can? Rent is due in 5 days.",
+      "Daily ₹18 tapri adds up to ₹540 a month.",
     ],
   },
   {
@@ -195,10 +196,11 @@ export const PERSONAS: PersonaConfig[] = [
     backOutLabel: "Bidu Macha",
     payAnywayLabel: "Kodthini",
     accentColor: "#15803d",
+    // mytail: [NEEDS_NATIVE_SPEAKER] review for authentic Bengaluru Kannada colloquialisms before Play Store launch.
     sampleRoasts: [
-      "En macha, Zepto again? Indiranagar rent already ate half salary!",
-      "Stop tapping Pay bro, filter kaapi at home is ₹10!",
-      "One more impulse order and your SIP will cry!",
+      "Zepto again? Indiranagar rent already ate half your salary.",
+      "Filter kaapi at home is ₹10. Close GPay.",
+      "One more midnight Swiggy order and your SIP is gone.",
     ],
   },
   {
@@ -214,10 +216,11 @@ export const PERSONAS: PersonaConfig[] = [
     backOutLabel: "Venda Aliyan",
     payAnywayLabel: "Kodukkam",
     accentColor: "#047857",
+    // mytail: [NEEDS_NATIVE_SPEAKER] review for authentic Kochi Malayalam colloquialisms before Play Store launch.
     sampleRoasts: [
-      "Aliyan, pinneyum spend aano? App close cheyyu!",
-      "Midnight Swiggy order? Month-end budget is already shaking!",
-      "Save that ₹250 bro, Goa trip is waiting!",
+      "Opening GPay again? Close it before the PIN screen.",
+      "Midnight Swiggy order? Your month-end budget is already shaking.",
+      "Skip this ₹250 checkout. Goa trip is waiting.",
     ],
   },
   {

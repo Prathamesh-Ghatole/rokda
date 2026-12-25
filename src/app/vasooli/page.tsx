@@ -97,7 +97,7 @@ export default function VasooliPage() {
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em" }}>Vasooli</h1>
           <p style={{ fontSize: 12.5, color: "var(--ink-muted)", marginTop: 2 }}>
-            Scan any bill, split free, nudge on WhatsApp.
+            Scan the bill. Send the split on WhatsApp.
           </p>
         </div>
         <button
@@ -165,7 +165,7 @@ export default function VasooliPage() {
               disabled={scanning}
               onClick={handleParseCustomBill}
             >
-              {scanning ? "Reading receipt..." : "Format Receipt"}
+              {scanning ? "Reading the bill..." : "Format Receipt"}
             </button>
           </div>
         ) : (

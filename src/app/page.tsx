@@ -11,7 +11,7 @@ const LEDGER_ENTRIES = [
   {
     num: "01",
     title: "Before you pay",
-    desc: "Open GPay, Swiggy, Zepto, or Amazon. A sharp line lands before the PIN screen. Most times, you close the app.",
+    desc: "Open GPay, Swiggy, or Zepto. Rokda Bhai pops up before the PIN screen.",
   },
   {
     num: "02",
@@ -65,7 +65,7 @@ export default function LandingPage() {
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <a href="#ledger" style={{ color: "var(--ink-2)", textDecoration: "none", fontSize: 14, fontWeight: 700 }}>
-              How it works
+              What it does
             </a>
             <a href="#accents" style={{ color: "var(--ink-2)", textDecoration: "none", fontSize: 14, fontWeight: 700 }}>
               Accents
@@ -92,7 +92,7 @@ export default function LandingPage() {
               Pause before you tap Pay.
             </h1>
             <p style={{ fontSize: 18, color: "var(--ink-2)", lineHeight: 1.6, marginTop: 18, maxWidth: 440 }}>
-              Open GPay, Swiggy, or Zepto. <strong>Rokda Bhai</strong> shows up first with a line sharp enough to make you close the app.
+              Open GPay, Swiggy, or Zepto. <strong>Rokda Bhai</strong> shows up before the PIN screen.
             </p>
 
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 28 }}>
@@ -173,7 +173,7 @@ export default function LandingPage() {
                   <div className="scan-line" style={{ width: 26 }} />
                 </div>
                 <div style={{ fontWeight: 800, fontSize: 15 }}>Scan Bill</div>
-                <div style={{ fontSize: 12, color: "#d1fae5" }}>Instant Vasooli split</div>
+                <div style={{ fontSize: 12, color: "#d1fae5" }}>Split a bill</div>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1.15fr 1fr", gap: 8 }}>
@@ -219,7 +219,7 @@ export default function LandingPage() {
       {/* SINGLE VERTICAL EDITORIAL LEDGER (Replaces generic 4-card SaaS grid) */}
       <section id="ledger" style={{ maxWidth: 1040, width: "100%", margin: "0 auto", padding: "52px 20px" }}>
         <h2 style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", marginBottom: 24 }}>
-          How Rokda works
+          What Rokda does
         </h2>
         <div style={{ borderTop: "2px solid var(--ink)" }}>
           {LEDGER_ENTRIES.map((entry) => (
