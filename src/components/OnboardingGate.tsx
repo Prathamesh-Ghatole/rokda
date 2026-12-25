@@ -72,38 +72,38 @@ export function OnboardingGate() {
       >
         {/* Shaktiya Hero — Mascot Center → Speech Bubble Bottom */}
         <div className="card-dark" style={{ textAlign: "center", padding: "20px 16px" }}>
-          <div
-            style={{
-              width: 132,
-              height: 132,
-              margin: "0 auto 14px",
-              borderRadius: "50%",
-              background: "var(--bg-canvas)",
-              border: "3px solid var(--accent-haldi)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              overflow: "hidden",
-            }}
-          >
-            <MascotAvatar persona="sabka_bhai" mood="smug" size={122} />
-          </div>
+            <div
+              style={{
+                width: 132,
+                height: 132,
+                margin: "0 auto 14px",
+                borderRadius: "50%",
+                background: "#ecfdf5",
+                border: "2.5px solid #34d399",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                overflow: "hidden",
+              }}
+            >
+              <MascotAvatar persona="vasooli" mood="smug" size={120} />
+            </div>
 
-          <div
-            style={{
-              display: "inline-block",
-              background: "var(--accent-haldi)",
-              color: "var(--ink)",
-              padding: "9px 15px",
-              borderRadius: 12,
-              border: "2.5px solid var(--border-ink)",
-              fontWeight: 800,
-              fontSize: 15.5,
-              marginBottom: 12,
-            }}
-          >
-            “Abb Bhai ko chahiye Shaktiya!”
-          </div>
+            <div
+              style={{
+                display: "inline-block",
+                background: "#059669",
+                color: "#ffffff",
+                padding: "9px 15px",
+                borderRadius: 12,
+                border: "1.5px solid #34d399",
+                fontWeight: 800,
+                fontSize: 15.5,
+                marginBottom: 12,
+              }}
+            >
+              “Abb Bhai ko chahiye Shaktiya!”
+            </div>
 
           <p style={{ fontSize: 13.5, color: "#e7e5e4", lineHeight: 1.55, maxWidth: 310, margin: "0 auto" }}>
             Ek baar jo tera budget set kar diya,
@@ -208,14 +208,14 @@ export function OnboardingGate() {
         gap: 14,
       }}
     >
-      {/* Exclusive Sabka Bhai Welcome — Nameplate Top → Mascot Center → Speech Bubble Bottom */}
+      {/* Unified Rokda Bhai Welcome */}
       <div className="card-dark" style={{ textAlign: "center", padding: "18px 16px 20px" }}>
         <div
           style={{
-            fontSize: 12,
+            fontSize: 11.5,
             fontWeight: 800,
-            letterSpacing: "0.14em",
-            color: "var(--accent-haldi)",
+            letterSpacing: "0.12em",
+            color: "#6ee7b7",
             marginBottom: 4,
           }}
         >
@@ -225,7 +225,7 @@ export function OnboardingGate() {
           style={{
             fontSize: 22,
             fontWeight: 800,
-            letterSpacing: "0.04em",
+            letterSpacing: "0.02em",
             color: "#ffffff",
             marginBottom: 14,
           }}
@@ -237,32 +237,17 @@ export function OnboardingGate() {
           style={{
             width: 146,
             height: 146,
-            margin: "0 auto 16px",
+            margin: "0 auto",
             borderRadius: "50%",
-            background: "var(--bg-canvas)",
-            border: "3px solid var(--accent-haldi)",
+            background: "#ecfdf5",
+            border: "2.5px solid #34d399",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             overflow: "hidden",
           }}
         >
-          <MascotAvatar persona="sabka_bhai" mood="swagat" size={136} />
-        </div>
-
-        <div
-          style={{
-            display: "inline-block",
-            background: "var(--accent-haldi)",
-            color: "var(--ink)",
-            padding: "9px 16px",
-            borderRadius: 12,
-            border: "2.5px solid var(--border-ink)",
-            fontWeight: 800,
-            fontSize: 16,
-          }}
-        >
-          “Swagat toh karo humara!”
+          <MascotAvatar persona="vasooli" mood="proud" size={134} />
         </div>
       </div>
 
