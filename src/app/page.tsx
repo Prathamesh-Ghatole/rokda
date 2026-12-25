@@ -193,8 +193,8 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* RBI <= ₹500 SMS CLIFF BAND */}
-      <section style={{ background: "#0f1f18", color: "#ffffff", padding: "22px 20px" }}>
+      {/* RBI <= ₹500 SMS CLIFF BAND — Light Emerald Tint (Zero jarring black bar) */}
+      <section style={{ background: "#ecfdf5", borderTop: "1px solid #a7f3d0", borderBottom: "1px solid #a7f3d0", color: "var(--ink)", padding: "22px 20px" }}>
         <div
           style={{
             maxWidth: 1040,
@@ -206,8 +206,8 @@ export default function LandingPage() {
             gap: 14,
           }}
         >
-          <p style={{ fontSize: 15, lineHeight: 1.55, maxWidth: 740, color: "#d1fae5" }}>
-            <strong style={{ color: "#ffffff" }}>Banks stopped sending SMS alerts for UPI spends under ₹500.</strong>{" "}
+          <p style={{ fontSize: 15, lineHeight: 1.55, maxWidth: 740, color: "#065f46" }}>
+            <strong style={{ color: "#0f1714" }}>Banks stopped sending SMS alerts for UPI spends under ₹500.</strong>{" "}
             SMS-only expense trackers are now blind to ₹18 tapri, ₹125 snacks, and ₹420 food orders. Rokda catches every ₹1+ spend via mandatory bank email alerts and app notifications.
           </p>
           <Link href="/app" className="duo-btn" style={{ padding: "10px 16px", fontSize: 13 }}>
