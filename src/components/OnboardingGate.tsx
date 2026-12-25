@@ -52,6 +52,7 @@ export function OnboardingGate() {
     if (closestAge !== ageNum) setAgeNum(closestAge);
   };
   const [selectedCity, setSelectedCity] = useState<string>("Mumbai");
+  const [profession, setProfession] = useState<string>("");
   const [perms, setPerms] = useState({
     notifications: true,
     appUsage: true,
@@ -188,7 +189,7 @@ export function OnboardingGate() {
           <button
             className="duo-btn"
             style={{ width: "100%", padding: "15px 16px", fontSize: 15 }}
-            onClick={() => completeOnboarding(ageToGroup(ageNum), "vasooli")}
+            onClick={() => completeOnboarding(ageToGroup(ageNum), "vasooli", profession)}
           >
             Chalo Shuru Karein →
           </button>
@@ -326,6 +327,21 @@ export function OnboardingGate() {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* 3. What do you do? (1-line relatable content signal) */}
+      <div className="card">
+        <label htmlFor="onboarding-work" style={{ display: "block", fontSize: 12.5, fontWeight: 800, marginBottom: 8 }}>
+          What do you do?
+        </label>
+        <input
+          id="onboarding-work"
+          className="input-box"
+          maxLength={60}
+          value={profession}
+          onChange={(e) => setProfession(e.target.value)}
+          placeholder="e.g. CS student, software dev, designer..."
+        />
       </div>
 
       {/* Bottom-Anchored Primary CTA */}

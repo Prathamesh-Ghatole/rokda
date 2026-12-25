@@ -14,6 +14,7 @@ export default function SettingsPage() {
     t,
     setPersonaId,
     setAgeGroup,
+    setProfession,
     toggleWatchedApp,
     setNudgesPaused,
     setAppLang,
@@ -99,6 +100,21 @@ export default function SettingsPage() {
             );
           })}
         </div>
+      </section>
+
+      {/* What do you do? */}
+      <section className="card">
+        <label htmlFor="settings-work" style={{ display: "block", fontSize: 12, fontWeight: 800, marginBottom: 8 }}>
+          What do you do?
+        </label>
+        <input
+          id="settings-work"
+          className="input-box"
+          maxLength={60}
+          value={state.profession}
+          onChange={(e) => setProfession(e.target.value)}
+          placeholder="e.g. CS student, software dev, designer..."
+        />
       </section>
 
       {/* Age */}

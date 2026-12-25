@@ -207,6 +207,7 @@ export async function generateOneLinerRoast(params: {
   note?: string;
   verdict: PrismVerdict;
   ageGroup: AgeGroup;
+  profession?: string;
   slang: SlangStyle;
   repeatCount: number;
   monthlyViceInr: number;
@@ -252,6 +253,7 @@ export async function generateOneLinerRoast(params: {
             monthly_burn_inr: params.monthlyViceInr,
             roast_level: params.verdict.roastLevel,
             age_persona: AGE_PERSONA[params.ageGroup],
+            user_work_or_study: params.profession?.trim() || null,
             slang_style: SLANG_PERSONA[params.slang],
             COMEDY_ANGLE: angle,
             RECENT_ROASTS_TO_AVOID: avoidList,

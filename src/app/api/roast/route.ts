@@ -12,6 +12,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const ageGroup: AgeGroup = body.ageGroup || "18-22";
+    const profession: string = String(body.profession || "").slice(0, 60);
     const slang: SlangStyle = body.slang || "bambaiya";
     const recentRoasts: string[] = Array.isArray(body.recentRoasts) ? body.recentRoasts : [];
     const amountInr = Number(body.amountInr ?? 18);
@@ -48,6 +49,7 @@ export async function POST(req: Request) {
         amountInr,
         verdict,
         ageGroup,
+        profession,
         slang,
         repeatCount: Number(body.repeatCount ?? 1),
         monthlyViceInr: Number(body.monthlyViceInr ?? amountInr),

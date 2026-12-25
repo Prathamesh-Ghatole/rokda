@@ -44,6 +44,7 @@ export interface LivePopupState {
 export interface RokdaState {
   onboarded: boolean;
   ageGroup: AgeGroup;
+  profession: string;
   personaId: PersonaId;
   appLang: AppLang;
   nudgesPaused: boolean;
@@ -60,6 +61,7 @@ export interface RokdaState {
 const DEFAULT_STATE: RokdaState = {
   onboarded: false,
   ageGroup: "18-22",
+  profession: "",
   personaId: "vasooli",
   appLang: "en",
   nudgesPaused: false,
@@ -121,10 +123,11 @@ interface RokdaContextValue {
   persona: PersonaConfig;
   t: UiCopy;
   popup: LivePopupState | null;
-  completeOnboarding: (ageGroup: AgeGroup, personaId: PersonaId) => void;
+  completeOnboarding: (ageGroup: AgeGroup, personaId: PersonaId, profession?: string) => void;
   resetOnboarding: () => void;
   setPersonaId: (id: PersonaId) => void;
   setAgeGroup: (age: AgeGroup) => void;
+  setProfession: (profession: string) => void;
   toggleWatchedApp: (app: string) => void;
   setNudgesPaused: (paused: boolean) => void;
   setAppLang: (lang: AppLang) => void;
@@ -171,8 +174,8 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const persona = getPersona(state.personaId);
   const t = getUiCopy(state.appLang);
 
-  const completeOnboarding = (ageGroup: AgeGroup, personaId: PersonaId) => {
-    setState((prev) => ({ ...prev, onboarded: true, ageGroup, personaId }));
+  const completeOnboarding = (ageGroup: AgeGroup, personaId: PersonaId, profession = "") => {
+    setState((prev) => ({ ...prev, onboarded: true, ageGroup, personaId, profession: profession.trim() }));
   };
 
   const resetOnboarding = () => {
@@ -181,6 +184,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
   const setPersonaId = (personaId: PersonaId) => setState((prev) => ({ ...prev, personaId }));
   const setAgeGroup = (ageGroup: AgeGroup) => setState((prev) => ({ ...prev, ageGroup }));
+  const setProfession = (profession: string) => setState((prev) => ({ ...prev, profession }));
   const setNudgesPaused = (nudgesPaused: boolean) => setState((prev) => ({ ...prev, nudgesPaused }));
   const setAppLang = (appLang: AppLang) => setState((prev) => ({ ...prev, appLang }));
 
@@ -331,6 +335,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
           repeatCount: payload.repeatCount,
           monthlyViceInr: payload.amountInr * payload.repeatCount,
           ageGroup: state.ageGroup,
+          profession: state.profession,
           slang: persona.slangKey,
           langCode: state.appLang === "en" ? "en-IN" : state.appLang,
           recentRoasts: state.recentRoasts,
@@ -369,6 +374,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         resetOnboarding,
         setPersonaId,
         setAgeGroup,
+        setProfession,
         toggleWatchedApp,
         setNudgesPaused,
         setAppLang,
