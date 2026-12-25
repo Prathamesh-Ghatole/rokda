@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Mic, Sparkles } from "lucide-react";
+import { Mic } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { WrappedModal } from "@/components/WrappedModal";
 
@@ -134,22 +134,21 @@ export default function MobileHomePage() {
         </button>
       </section>
 
-      <section className="card" style={{ padding: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 800, color: "var(--ink-muted)", marginBottom: 8 }}>
-          <Sparkles size={13} />
-          PREVIEW NUDGES ({persona.name.toUpperCase()})
+      <section className="card" style={{ padding: 14 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 800, color: "var(--ink)", marginBottom: 10 }}>
+          Preview alerts
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          <button className="duo-btn" style={{ padding: "8px 8px", fontSize: 11 }} onClick={() => triggerLivePopup("gpay")}>
+          <button className="duo-btn ghost" style={{ padding: "9px 8px", fontSize: 12 }} onClick={() => triggerLivePopup("gpay")}>
             Open GPay
           </button>
-          <button className="duo-btn danger" style={{ padding: "8px 8px", fontSize: 11 }} onClick={() => triggerLivePopup("swiggy")}>
+          <button className="duo-btn ghost" style={{ padding: "9px 8px", fontSize: 12 }} onClick={() => triggerLivePopup("swiggy")}>
             Open Swiggy
           </button>
-          <button className="duo-btn safe" style={{ padding: "8px 8px", fontSize: 11 }} onClick={() => triggerLivePopup("amazon")}>
+          <button className="duo-btn ghost" style={{ padding: "9px 8px", fontSize: 12 }} onClick={() => triggerLivePopup("amazon")}>
             Open Amazon
           </button>
-          <button className="duo-btn ghost" style={{ padding: "8px 8px", fontSize: 11 }} onClick={() => triggerLivePopup("postspend")}>
+          <button className="duo-btn ghost" style={{ padding: "9px 8px", fontSize: 12 }} onClick={() => triggerLivePopup("postspend")}>
             Post-Spend Chips
           </button>
         </div>
