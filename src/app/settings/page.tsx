@@ -173,8 +173,8 @@ export default function ProfileSettingsPage() {
               >
                 <MascotAvatar persona={p.id} mood="smug" size={36} />
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: "var(--ink)" }}>{p.name}</div>
-                  <div style={{ fontSize: 10.5, color: "var(--ink-2)" }}>{p.regionLabel}</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: "var(--ink)" }}>{p.regionLabel}</div>
+                  <div style={{ fontSize: 10.5, color: "var(--ink-2)" }}>Rokda Bhai</div>
                 </div>
               </button>
             );

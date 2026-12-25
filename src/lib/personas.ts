@@ -50,7 +50,7 @@ export interface PersonaConfig {
 export const PERSONAS: PersonaConfig[] = [
   {
     id: "vasooli",
-    name: "Vasooli Bhayy",
+    name: "Rokda Bhai",
     city: "Mumbai",
     regionLabel: "Mumbaiya",
     languageName: "Hindi (Mumbai)",
@@ -70,7 +70,7 @@ export const PERSONAS: PersonaConfig[] = [
   },
   {
     id: "maganlal",
-    name: "Maganlal",
+    name: "Rokda Bhai",
     city: "Ahmedabad",
     regionLabel: "Gujarati",
     languageName: "Gujarati",
@@ -89,7 +89,7 @@ export const PERSONAS: PersonaConfig[] = [
   },
   {
     id: "babua",
-    name: "Babua",
+    name: "Rokda Bhai",
     city: "Patna",
     regionLabel: "Bihari",
     languageName: "Hindi (Bihari)",
@@ -108,7 +108,7 @@ export const PERSONAS: PersonaConfig[] = [
   },
   {
     id: "paaji",
-    name: "Paji",
+    name: "Rokda Bhai",
     city: "Chandigarh",
     regionLabel: "Punjabi",
     languageName: "Punjabi",
@@ -127,7 +127,7 @@ export const PERSONAS: PersonaConfig[] = [
   },
   {
     id: "nawab",
-    name: "Nawab Miyan",
+    name: "Rokda Bhai",
     city: "Hyderabad",
     regionLabel: "Hyderabad",
     languageName: "Telugu / Deccani",
@@ -146,7 +146,7 @@ export const PERSONAS: PersonaConfig[] = [
   },
   {
     id: "anna",
-    name: "Anna",
+    name: "Rokda Bhai",
     city: "Chennai",
     regionLabel: "Tamil",
     languageName: "Tamil",
@@ -165,7 +165,7 @@ export const PERSONAS: PersonaConfig[] = [
   },
   {
     id: "dada",
-    name: "Dada",
+    name: "Rokda Bhai",
     city: "Kolkata",
     regionLabel: "Bengali",
     languageName: "Bengali",
@@ -184,7 +184,7 @@ export const PERSONAS: PersonaConfig[] = [
   },
   {
     id: "macha",
-    name: "Macha",
+    name: "Rokda Bhai",
     city: "Bengaluru",
     regionLabel: "Kannadiga",
     languageName: "Kannada",
@@ -203,7 +203,7 @@ export const PERSONAS: PersonaConfig[] = [
   },
   {
     id: "chettan",
-    name: "Chettan",
+    name: "Rokda Bhai",
     city: "Kochi",
     regionLabel: "Malayali",
     languageName: "Malayalam",
@@ -222,7 +222,7 @@ export const PERSONAS: PersonaConfig[] = [
   },
   {
     id: "bhaina",
-    name: "Bhaina",
+    name: "Rokda Bhai",
     city: "Bhubaneswar",
     regionLabel: "Odia",
     languageName: "Odia",

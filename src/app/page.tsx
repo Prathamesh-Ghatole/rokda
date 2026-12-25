@@ -72,7 +72,7 @@ export default function LandingPage() {
               Pause before you tap Pay.
             </h1>
             <p style={{ fontSize: 16.5, color: "var(--ink-2)", lineHeight: 1.65, marginTop: 16, maxWidth: 460 }}>
-              Open GPay, Swiggy, or Zepto. <strong>Vasooli Bhayy</strong> shows up first.
+              Open GPay, Swiggy, or Zepto. <strong>Rokda Bhai</strong> shows up first.
             </p>
             <p style={{ fontSize: 15.5, color: "var(--ink-2)", lineHeight: 1.6, marginTop: 10, maxWidth: 460 }}>
               Catch repeat UPI leaks, split group bills free, and keep what you meant to save.
@@ -225,9 +225,9 @@ export default function LandingPage() {
         <div className="card" style={{ padding: 22 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
             <div>
-              <h2 style={{ fontSize: 22, fontWeight: 800 }}>Pick your voice</h2>
+              <h2 style={{ fontSize: 22, fontWeight: 800 }}>Same Rokda Bhai. Ten Indian accents.</h2>
               <p style={{ fontSize: 13.5, color: "var(--ink-2)", marginTop: 4 }}>
-                Ten personalities across India. Tap one to see how they talk.
+                Tap any region to see how Rokda Bhai talks there.
               </p>
             </div>
             <Link href="/app" className="duo-btn" style={{ padding: "10px 16px", fontSize: 12.5 }}>
@@ -256,8 +256,8 @@ export default function LandingPage() {
                 >
                   <MascotAvatar persona={p.id} mood="smug" size={40} />
                   <div>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: "var(--ink)" }}>{p.name}</div>
-                    <div style={{ fontSize: 11, color: "var(--ink-2)" }}>{p.regionLabel}</div>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: "var(--ink)" }}>{p.regionLabel}</div>
+                    <div style={{ fontSize: 11, color: "var(--ink-2)" }}>Rokda Bhai</div>
                   </div>
                 </button>
               );

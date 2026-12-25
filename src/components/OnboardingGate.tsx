@@ -230,7 +230,7 @@ export function OnboardingGate() {
             marginBottom: 14,
           }}
         >
-          SABKA BHAI
+          ROKDA BHAI
         </div>
 
         <div

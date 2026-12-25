@@ -55,7 +55,7 @@ const EN: UiCopy = {
   pendingVasooli: "PENDING VASOOLI",
   watchedApps: "WATCHED APPS",
   language: "Language",
-  personality: "Personality",
+  personality: "Accent",
   spendAlerts: "Spend Alerts",
   clearData: "Clear All Data",
   age: "Age",
