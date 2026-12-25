@@ -192,30 +192,36 @@ export default function BklPage() {
         <div style={{ fontSize: 13, fontWeight: 800, color: "var(--ink)", marginBottom: 8 }}>
           Recent Transactions
         </div>
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          {state.transactions.map((tx, idx) => (
-            <div
-              key={tx.id}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                padding: "10px 0",
-                borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
-              }}
-            >
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>{tx.merchant}</div>
-                <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
-                  {tx.label} · {tx.createdAt}
+        {state.transactions.length === 0 ? (
+          <p style={{ fontSize: 13, color: "var(--ink-muted)" }}>
+            No transactions yet. New UPI and bank email alerts appear here automatically.
+          </p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {state.transactions.map((tx, idx) => (
+              <div
+                key={tx.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "10px 0",
+                  borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>{tx.merchant}</div>
+                  <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>
+                    {tx.label} · {tx.createdAt}
+                  </div>
+                </div>
+                <div className="rupee" style={{ fontWeight: 800, fontSize: 14.5 }}>
+                  ₹{tx.amountInr.toLocaleString("en-IN")}
                 </div>
               </div>
-              <div className="rupee" style={{ fontWeight: 800, fontSize: 14.5 }}>
-                ₹{tx.amountInr.toLocaleString("en-IN")}
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
     </>
   );

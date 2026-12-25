@@ -74,6 +74,7 @@ export interface RokdaState {
   watchedApps: string[];
   savedInr: number;
   monthlyBudgetInr: number;
+  weeklyBudgetInr: number;
   skippedCount: number;
   streakDays: number;
   goalName: string;
@@ -100,6 +101,7 @@ const DEFAULT_STATE: RokdaState = {
   watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto", "Amazon", "Flipkart"],
   savedInr: 2150,
   monthlyBudgetInr: 5000,
+  weeklyBudgetInr: 1500,
   skippedCount: 9,
   streakDays: 4,
   goalName: "Goa Trip Goal",
@@ -169,7 +171,7 @@ interface RokdaContextValue {
   persona: PersonaConfig;
   t: UiCopy;
   popup: LivePopupState | null;
-  completeOnboarding: (ageGroup: AgeGroup, personaId: PersonaId, profession?: string) => void;
+  completeOnboarding: (ageGroup: AgeGroup, personaId: PersonaId, profession?: string, weeklyBudget?: number) => void;
   resetOnboarding: () => void;
   setPersonaId: (id: PersonaId) => void;
   setAgeGroup: (age: AgeGroup) => void;
@@ -208,6 +210,19 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setHydrated(true);
     }
+
+    // Hydrate server-persisted friends & splits so viral /join?ref= invites sync back cleanly
+    fetch("/api/auth")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setState((prev) => ({
+          ...prev,
+          friends: Array.isArray(data.friends) && data.friends.length > 0 ? data.friends : prev.friends,
+          splits: Array.isArray(data.splits) && data.splits.length > 0 ? data.splits : prev.splits,
+        }));
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -222,8 +237,15 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const persona = getPersona(state.personaId);
   const t = getUiCopy(state.appLang);
 
-  const completeOnboarding = (ageGroup: AgeGroup, personaId: PersonaId, profession = "") => {
-    setState((prev) => ({ ...prev, onboarded: true, ageGroup, personaId, profession: profession.trim() }));
+  const completeOnboarding = (ageGroup: AgeGroup, personaId: PersonaId, profession = "", weeklyBudget = 1500) => {
+    setState((prev) => ({
+      ...prev,
+      onboarded: true,
+      ageGroup,
+      personaId,
+      profession: profession.trim(),
+      weeklyBudgetInr: weeklyBudget,
+    }));
   };
 
   const resetOnboarding = () => {

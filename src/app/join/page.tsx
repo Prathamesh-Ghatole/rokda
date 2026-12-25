@@ -72,13 +72,13 @@ function JoinContent() {
           <input
             className="input-box"
             type="email"
-            placeholder="Your Google email"
+            placeholder="Your email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
           />
           <button type="submit" className="duo-btn" style={{ width: "100%", padding: "13px 16px" }} disabled={submitting}>
-            {submitting ? "Connecting..." : "Continue with Google →"}
+            {submitting ? "Connecting..." : "Join Rokda →"}
           </button>
         </form>
 

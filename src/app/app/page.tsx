@@ -24,7 +24,7 @@ export default function MobileHomePage() {
       : "All settled";
 
   const spentThisWeek = state.transactions.reduce((sum, tx) => sum + tx.amountInr, 0);
-  const weeklyBudget = 1500;
+  const weeklyBudget = state.weeklyBudgetInr || 1500;
   const budgetLeft = Math.max(0, weeklyBudget - spentThisWeek);
   const budgetUsedPct = Math.min(100, Math.round((spentThisWeek / weeklyBudget) * 100));
 

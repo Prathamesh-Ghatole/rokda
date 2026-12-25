@@ -53,9 +53,8 @@ Unlike passive English expense trackers (CRED, Fold, Axio) that show rear-view p
 
 ## Open Ideation / Next Backend Sprint (LOCKED NOTES)
 
-1. **Auth & User Profile (Google Sign-In):**
-   - Add Login with Google (captures Name, Email, Avatar, Handle) + optional 1-tap Guest preview for hackathon judges.
-   - Move **Settings** inside the **User Profile** view (top-right Profile avatar replaces the Settings pill).
+1. **Auth & User Profile (Honest Profile Setup):**
+   - Instant Profile Setup (captures Name, Email, Handle, Invite Link) inside the **User Profile** view (top-right Profile avatar replaces the Settings pill); full Google OAuth planned for public release.
 2. **Friends Graph & Viral Invite Loop for Vasooli:**
    - Users add friends inside Rokda so Vasooli splits let you pick saved friends in 1 tap.
    - If a friend is not on Rokda yet, sending a **WhatsApp Reminder** includes a personal invite link (`/join?ref=<sender>`). When the friend opens/installs and signs in, Rokda **automatically adds the sender as their friend** and attaches the split.

@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Bell, Smartphone, Mic, Check } from "lucide-react";
-import { INDIAN_CITIES } from "@/lib/personas";
+import { INDIAN_CITIES, type PersonaId } from "@/lib/personas";
 import type { AgeGroup } from "@/lib/sarvam";
 import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "./MascotAvatar";
@@ -14,7 +13,7 @@ function ageToGroup(age: number): AgeGroup {
 }
 
 function getAgeReaction(age: number): string {
-  if (age <= 20) return "Baccha hai re tu";
+  if (age <= 20) return "College freshie";
   if (age <= 28) return "Gabru Jawan";
   if (age <= 38) return "Bacche ka baap";
   return "Arey Taauji!";
@@ -24,7 +23,20 @@ export function OnboardingGate() {
   const { completeOnboarding } = useRokda();
   const [step, setStep] = useState<"swagat" | "shaktiya">("swagat");
   const [ageNum, setAgeNum] = useState<number>(21);
+  const [selectedCity, setSelectedCity] = useState<string>("Mumbai");
+  const [profession, setProfession] = useState<string>("");
+  const [weeklyBudget, setWeeklyBudget] = useState<number>(1500);
+  const [perms, setPerms] = useState({
+    notifications: true,
+    appUsage: true,
+    mic: true,
+  });
+
   const wheelRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  const resolvedPersona: PersonaId =
+    INDIAN_CITIES.find((c) => c.city === selectedCity)?.personaId ?? "vasooli";
 
   useEffect(() => {
     const el = wheelRef.current;
@@ -36,28 +48,37 @@ export function OnboardingGate() {
   }, [step]);
 
   const handleWheelScroll = () => {
-    const el = wheelRef.current;
-    if (!el) return;
-    const centerX = el.getBoundingClientRect().left + el.clientWidth / 2;
-    let closestAge = ageNum;
-    let minDist = Infinity;
-    el.querySelectorAll<HTMLButtonElement>("[data-age]").forEach((btn) => {
-      const rect = btn.getBoundingClientRect();
-      const dist = Math.abs(rect.left + rect.width / 2 - centerX);
-      if (dist < minDist) {
-        minDist = dist;
-        closestAge = Number(btn.dataset.age);
-      }
+    if (rafRef.current !== null) return;
+    rafRef.current = window.requestAnimationFrame(() => {
+      rafRef.current = null;
+      const el = wheelRef.current;
+      if (!el) return;
+      const centerX = el.getBoundingClientRect().left + el.clientWidth / 2;
+      let closestAge = ageNum;
+      let minDist = Infinity;
+      el.querySelectorAll<HTMLButtonElement>("[data-age]").forEach((btn) => {
+        const rect = btn.getBoundingClientRect();
+        const dist = Math.abs(rect.left + rect.width / 2 - centerX);
+        if (dist < minDist) {
+          minDist = dist;
+          closestAge = Number(btn.dataset.age);
+        }
+      });
+      if (closestAge !== ageNum) setAgeNum(closestAge);
     });
-    if (closestAge !== ageNum) setAgeNum(closestAge);
   };
-  const [selectedCity, setSelectedCity] = useState<string>("Mumbai");
-  const [profession, setProfession] = useState<string>("");
-  const [perms, setPerms] = useState({
-    notifications: true,
-    appUsage: true,
-    mic: true,
-  });
+
+  const handleTogglePerm = async (key: "notifications" | "appUsage" | "mic") => {
+    const next = !perms[key];
+    setPerms((p) => ({ ...p, [key]: next }));
+    if (next && key === "notifications" && typeof window !== "undefined" && "Notification" in window) {
+      try {
+        await Notification.requestPermission();
+      } catch {
+        // Ignore if browser blocks programmatic prompt
+      }
+    }
+  };
 
   if (step === "shaktiya") {
     return (
@@ -70,114 +91,92 @@ export function OnboardingGate() {
           gap: 14,
         }}
       >
-        {/* Shaktiya Hero — Mascot Center → Speech Bubble Bottom */}
+        {/* Shaktiya Header */}
         <div className="card-dark" style={{ textAlign: "center", padding: "20px 16px" }}>
-            <div
-              style={{
-                width: 132,
-                height: 132,
-                margin: "0 auto 14px",
-                borderRadius: "50%",
-                background: "#ecfdf5",
-                border: "2.5px solid #34d399",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                overflow: "hidden",
-              }}
-            >
-              <MascotAvatar persona="vasooli" mood="smug" size={120} />
-            </div>
-
-            <div
-              style={{
-                display: "inline-block",
-                background: "#059669",
-                color: "#ffffff",
-                padding: "9px 15px",
-                borderRadius: 12,
-                border: "1.5px solid #34d399",
-                fontWeight: 800,
-                fontSize: 15.5,
-                marginBottom: 12,
-              }}
-            >
-              “Abb Bhai ko chahiye Shaktiya!”
-            </div>
-
-          <p style={{ fontSize: 13.5, color: "#e7e5e4", lineHeight: 1.55, maxWidth: 310, margin: "0 auto" }}>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
+            <MascotAvatar persona={resolvedPersona} mood="smug" size={110} />
+          </div>
+          <div style={{ fontSize: 18, fontWeight: 800, color: "#ffffff", marginBottom: 6 }}>
+            “Abb Bhai ko chahiye Shaktiya!”
+          </div>
+          <p style={{ fontSize: 13.5, color: "#d1fae5", lineHeight: 1.55, maxWidth: 310, margin: "0 auto" }}>
             Ek baar jo tera budget set kar diya,
             <br />
             fir main tere UPI ki bhi nahi sunta.
           </p>
         </div>
 
-        {/* 3 Clean Permission Toggles */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {/* Real Weekly Budget Input */}
+        <div className="card">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <label htmlFor="weekly-budget" style={{ fontSize: 13, fontWeight: 800 }}>
+              Weekly spending limit
+            </label>
+            <span className="rupee" style={{ fontSize: 16, fontWeight: 800, color: "var(--accent-emerald-deep)" }}>
+              ₹{weeklyBudget.toLocaleString("en-IN")}
+            </span>
+          </div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {[1000, 1500, 2500, 4000].map((amt) => (
+              <button
+                key={amt}
+                type="button"
+                onClick={() => setWeeklyBudget(amt)}
+                className={`tag ${weeklyBudget === amt ? "green" : ""}`}
+                style={{ cursor: "pointer", padding: "6px 12px" }}
+              >
+                ₹{amt.toLocaleString("en-IN")}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Clean Permission Rows (No Lucide icon spam) */}
+        <div className="card" style={{ padding: "6px 16px" }}>
           {[
             {
               key: "notifications" as const,
-              icon: Bell,
               title: "Notification Access",
-              desc: "Catches bank UPI alerts so your BKL updates on its own.",
+              desc: "Reads bank & UPI alerts so your ledger stays updated.",
             },
             {
               key: "appUsage" as const,
-              icon: Smartphone,
               title: "App Open Detection",
-              desc: "Pops up right when you open GPay, Swiggy, or Zepto.",
+              desc: "Shows a nudge when you open GPay, Swiggy, or Zepto.",
             },
             {
               key: "mic" as const,
-              icon: Mic,
               title: "Microphone",
               desc: "Only listens when you tap to speak an expense.",
             },
-          ].map((item) => {
-            const Icon = item.icon;
+          ].map((item, idx) => {
             const on = perms[item.key];
             return (
               <button
                 key={item.key}
                 type="button"
-                onClick={() => setPerms((p) => ({ ...p, [item.key]: !p[item.key] }))}
-                className="card"
+                onClick={() => handleTogglePerm(item.key)}
                 style={{
+                  width: "100%",
                   display: "flex",
                   alignItems: "center",
+                  justifyContent: "space-between",
                   gap: 12,
+                  padding: "12px 0",
+                  border: "none",
+                  borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
+                  background: "transparent",
                   textAlign: "left",
                   cursor: "pointer",
-                  background: on ? "var(--bg-card)" : "var(--bg-canvas)",
+                  fontFamily: "var(--font-body)",
                 }}
               >
-                <div
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 11,
-                    background: on ? "var(--accent-haldi)" : "#e7e5e4",
-                    border: "2px solid var(--border-ink)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                  }}
-                >
-                  <Icon size={18} color="#1a1310" />
-                </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 14, fontWeight: 800, color: "var(--ink)" }}>{item.title}</div>
-                  <div style={{ fontSize: 11.5, color: "var(--ink-2)", marginTop: 2 }}>{item.desc}</div>
+                  <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>{item.desc}</div>
                 </div>
                 <span className={`tag ${on ? "green" : ""}`} style={{ flexShrink: 0 }}>
-                  {on ? (
-                    <>
-                      <Check size={11} /> Allowed
-                    </>
-                  ) : (
-                    "Allow"
-                  )}
+                  {on ? "ON" : "OFF"}
                 </span>
               </button>
             );
@@ -189,7 +188,7 @@ export function OnboardingGate() {
           <button
             className="duo-btn"
             style={{ width: "100%", padding: "15px 16px", fontSize: 15 }}
-            onClick={() => completeOnboarding(ageToGroup(ageNum), "vasooli", profession)}
+            onClick={() => completeOnboarding(ageToGroup(ageNum), resolvedPersona, profession, weeklyBudget)}
           >
             Chalo Shuru Karein →
           </button>
@@ -208,52 +207,19 @@ export function OnboardingGate() {
         gap: 14,
       }}
     >
-      {/* Unified Rokda Bhai Welcome */}
-      <div className="card-dark" style={{ textAlign: "center", padding: "18px 16px 20px" }}>
-        <div
-          style={{
-            fontSize: 11.5,
-            fontWeight: 800,
-            letterSpacing: "0.12em",
-            color: "#6ee7b7",
-            marginBottom: 4,
-          }}
-        >
-          MAIN HOON
-        </div>
-        <div
-          style={{
-            fontSize: 22,
-            fontWeight: 800,
-            letterSpacing: "0.02em",
-            color: "#ffffff",
-            marginBottom: 14,
-          }}
-        >
-          ROKDA BHAI
-        </div>
-
-        <div
-          style={{
-            width: 146,
-            height: 146,
-            margin: "0 auto",
-            borderRadius: "50%",
-            background: "#ecfdf5",
-            border: "2.5px solid #34d399",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            overflow: "hidden",
-          }}
-        >
-          <MascotAvatar persona="vasooli" mood="proud" size={134} />
+      {/* Clean Rokda Bhai Welcome (No uppercase eyebrow spam) */}
+      <div className="card-dark" style={{ textAlign: "center", padding: "20px 16px" }}>
+        <h1 style={{ fontSize: 22, fontWeight: 800, color: "#ffffff", marginBottom: 12 }}>
+          Rokda Bhai
+        </h1>
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <MascotAvatar persona={resolvedPersona} mood="proud" size={126} />
         </div>
       </div>
 
-      {/* 1. City Picker Dropdown FIRST (so Age reactions match your city!) */}
+      {/* 1. City Picker Dropdown (Maps directly to your regional accent) */}
       <div className="card">
-        <label htmlFor="onboarding-city" style={{ display: "block", fontSize: 12.5, fontWeight: 800, marginBottom: 8 }}>
+        <label htmlFor="onboarding-city" style={{ display: "block", fontSize: 13, fontWeight: 800, marginBottom: 8 }}>
           Your City
         </label>
         <select
@@ -271,11 +237,11 @@ export function OnboardingGate() {
         </select>
       </div>
 
-      {/* 2. Tactile Dial / Wheel Age Scroller with City-Native Reaction */}
+      {/* 2. Tactile Dial / Wheel Age Scroller (Strictly 18+ for India DPDP Act compliance) */}
       <div className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-          <span style={{ fontSize: 12.5, fontWeight: 800 }}>Age</span>
-          <span className="tag" style={{ fontSize: 11.5, padding: "3px 10px" }}>
+          <span style={{ fontSize: 13, fontWeight: 800 }}>Age (18+)</span>
+          <span className="tag" style={{ fontSize: 12, padding: "3px 10px" }}>
             {getAgeReaction(ageNum)}
           </span>
         </div>
@@ -294,7 +260,7 @@ export function OnboardingGate() {
               }
             }}
           >
-            {Array.from({ length: 35 }, (_, i) => i + 16).map((n) => (
+            {Array.from({ length: 33 }, (_, i) => i + 18).map((n) => (
               <button
                 key={n}
                 type="button"
@@ -314,9 +280,9 @@ export function OnboardingGate() {
         </div>
       </div>
 
-      {/* 3. What do you do? (1-line relatable content signal) */}
+      {/* 3. What do you do? */}
       <div className="card">
-        <label htmlFor="onboarding-work" style={{ display: "block", fontSize: 12.5, fontWeight: 800, marginBottom: 8 }}>
+        <label htmlFor="onboarding-work" style={{ display: "block", fontSize: 13, fontWeight: 800, marginBottom: 8 }}>
           What do you do?
         </label>
         <input

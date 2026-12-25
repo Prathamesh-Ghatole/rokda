@@ -32,7 +32,8 @@ export default function ProfileSettingsPage() {
     e.preventDefault();
     if (!nameInput.trim() || !emailInput.trim()) return;
     await signInUser(nameInput.trim(), emailInput.trim());
-    setAuthMsg("Signed in.");
+    setAuthMsg("Profile saved.");
+    setTimeout(() => setAuthMsg(""), 4000);
   };
 
   const handleCopyInvite = () => {
@@ -91,12 +92,12 @@ export default function ProfileSettingsPage() {
             <input
               className="input-box"
               type="email"
-              placeholder="Google email"
+              placeholder="Email address"
               value={emailInput}
               onChange={(e) => setEmailInput(e.target.value)}
             />
-            <button type="submit" className="duo-btn" style={{ width: "100%", padding: "10px 12px", fontSize: 12.5 }}>
-              Continue with Google
+            <button type="submit" className="duo-btn" style={{ width: "100%", padding: "10px 12px", fontSize: 13 }}>
+              Save Profile
             </button>
           </form>
         )}

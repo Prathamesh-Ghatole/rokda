@@ -1,18 +1,26 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { X } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "./MascotAvatar";
 
 export function WrappedModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { state, persona } = useRokda();
-  const [barbaad, setBarbaad] = useState(true);
 
   if (!open) return null;
 
+  const spentThisWeek = state.transactions.reduce((sum, tx) => sum + tx.amountInr, 0);
+  const weeklyBudget = state.weeklyBudgetInr || 1500;
+  const underBudget = spentThisWeek <= weeklyBudget;
   const topHabit = state.habits[0];
-  const topBurn = topHabit ? topHabit.amountInr * topHabit.count : 540;
+  const topBurn = topHabit ? topHabit.amountInr * topHabit.count : 0;
+
+  // Pick a fresh non-repeating line using the current day index + recentRoasts
+  const shareLine =
+    state.recentRoasts[0] ||
+    persona.sampleRoasts[new Date().getDate() % persona.sampleRoasts.length] ||
+    persona.sampleRoasts[0];
 
   return (
     <div
@@ -20,7 +28,7 @@ export function WrappedModal({ open, onClose }: { open: boolean; onClose: () => 
         position: "fixed",
         inset: 0,
         zIndex: 70,
-        background: "rgba(20, 17, 15, 0.72)",
+        background: "rgba(15, 23, 20, 0.72)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -29,8 +37,8 @@ export function WrappedModal({ open, onClose }: { open: boolean; onClose: () => 
       onClick={onClose}
     >
       <div
-        className="card-khata"
-        style={{ width: "100%", maxWidth: 360, position: "relative", padding: 18 }}
+        className="card"
+        style={{ width: "100%", maxWidth: 360, position: "relative", padding: 20 }}
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -38,65 +46,60 @@ export function WrappedModal({ open, onClose }: { open: boolean; onClose: () => 
           aria-label="Close Wrapped"
           style={{
             position: "absolute",
-            top: 12,
-            right: 12,
+            top: 14,
+            right: 14,
             background: "none",
             border: "none",
             cursor: "pointer",
-            color: "var(--ink)",
+            color: "var(--ink-muted)",
           }}
         >
           <X size={20} />
         </button>
 
-        <div style={{ fontSize: 11, fontWeight: 800, color: "var(--accent-sindoor)", letterSpacing: "0.08em" }}>
-          ROKDA · WEEKLY BKL WRAPPED
+        <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)" }}>
+          Sunday Wrapped
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6, marginBottom: 14 }}>
-          <h3 style={{ fontSize: 21, fontWeight: 800 }}>Dec Week 4</h3>
-          <span className={`rubber-stamp ${barbaad ? "" : "vasool"}`}>
-            {barbaad ? "PAISA BARBAAD" : "PAISA VASOOL"}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4, marginBottom: 16 }}>
+          <h3 style={{ fontSize: 22, fontWeight: 800 }}>This Week</h3>
+          <span className={`rubber-stamp ${underBudget ? "vasool" : ""}`}>
+            {underBudget ? "PAISA VASOOL" : "PAISA BARBAAD"}
           </span>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
-          <MascotAvatar persona={state.personaId} mood={barbaad ? "unhinged" : "proud"} size={84} />
+        <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 16 }}>
+          <MascotAvatar persona={state.personaId} mood={underBudget ? "proud" : "unhinged"} size={82} />
           <div>
-            <div style={{ fontSize: 11, fontWeight: 800, color: "var(--ink-muted)" }}>SAVED THIS MONTH</div>
-            <div className="rupee" style={{ fontSize: 28, fontWeight: 800, color: "var(--accent-note)" }}>
-              ₹{state.savedInr.toLocaleString("en-IN")}
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)" }}>Spent this week</div>
+            <div className="rupee" style={{ fontSize: 28, fontWeight: 800, color: underBudget ? "var(--accent-note)" : "var(--accent-sindoor)" }}>
+              ₹{spentThisWeek.toLocaleString("en-IN")}
             </div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent-sindoor)" }}>
-              Top Leak: {topHabit ? `${topHabit.label} (₹${topBurn})` : "None yet"}
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-2)" }}>
+              {topHabit ? `Top leak: ${topHabit.label} (₹${topBurn})` : `Budget: ₹${weeklyBudget.toLocaleString("en-IN")}`}
             </div>
           </div>
         </div>
 
-        <div className="card-dark" style={{ marginBottom: 14, fontSize: 14.5, fontWeight: 700, lineHeight: 1.4 }}>
-          “{persona.sampleRoasts[0]}”
+        <div className="card-dark" style={{ marginBottom: 16, fontSize: 14.5, fontWeight: 700, lineHeight: 1.45 }}>
+          “{shareLine}”
         </div>
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, fontWeight: 800, color: "var(--ink-muted)", marginBottom: 14 }}>
-          <span>🔥 {state.streakDays}-DAY STREAK · {persona.name.toUpperCase()}</span>
-          <span>rokda.app</span>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", marginBottom: 14 }}>
+          <span>{state.streakDays}-day streak · Rokda Bhai</span>
+          <span>rokda-nu.vercel.app</span>
         </div>
 
-        <div style={{ display: "flex", gap: 8 }}>
-          <button className="duo-btn ghost" style={{ flex: 1, padding: "9px 10px", fontSize: 11.5 }} onClick={() => setBarbaad((b) => !b)}>
-            Flip Stamp
-          </button>
-          <a
-            className="duo-btn safe"
-            style={{ flex: 1, padding: "9px 10px", fontSize: 11.5 }}
-            target="_blank"
-            rel="noopener noreferrer"
-            href={`https://wa.me/?text=${encodeURIComponent(
-              `My Rokda Weekly Wrapped: Saved ₹${state.savedInr} (🔥 ${state.streakDays} streak). ${persona.name} says: "${persona.sampleRoasts[0]}"`
-            )}`}
-          >
-            Share WhatsApp →
-          </a>
-        </div>
+        <a
+          className="duo-btn"
+          style={{ width: "100%", padding: "11px 14px", fontSize: 13 }}
+          target="_blank"
+          rel="noopener noreferrer"
+          href={`https://wa.me/?text=${encodeURIComponent(
+            `My Rokda Weekly Wrapped: Spent ₹${spentThisWeek} of ₹${weeklyBudget} (${state.streakDays}-day streak). Rokda Bhai says: "${shareLine}"`
+          )}`}
+        >
+          Share on WhatsApp →
+        </a>
       </div>
     </div>
   );
