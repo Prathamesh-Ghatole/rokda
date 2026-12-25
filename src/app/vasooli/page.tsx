@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ScanLine, Check } from "lucide-react";
+import { ScanLine, Check, UserPlus } from "lucide-react";
 import { useRokda } from "@/lib/store";
 
 const SAMPLE_BILL = `Bawarchi Biryani & Chai
@@ -12,10 +12,26 @@ Cold Drinks 200
 Grand Total: Rs 1800`;
 
 export default function VasooliPage() {
-  const { state, addSplit, toggleFriendPaid } = useRokda();
+  const { state, addSplit, toggleFriendPaid, addFriend } = useRokda();
   const [billText, setBillText] = useState(SAMPLE_BILL);
-  const [friendsCsv, setFriendsCsv] = useState("You, Prathamesh, Rahul, Aman");
+  const [selectedFriends, setSelectedFriends] = useState<string[]>(["Prathamesh", "Rahul", "Aman"]);
+  const [newFriendName, setNewFriendName] = useState("");
+  const [addingFriend, setAddingFriend] = useState(false);
   const [scanning, setScanning] = useState(false);
+
+  const toggleSelectFriend = (name: string) => {
+    setSelectedFriends((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
+  };
+
+  const handleAddFriend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newFriendName.trim();
+    if (!clean) return;
+    await addFriend(clean);
+    setSelectedFriends((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+    setNewFriendName("");
+    setAddingFriend(false);
+  };
 
   const handleScanSplit = async () => {
     setScanning(true);
@@ -28,17 +44,13 @@ export default function VasooliPage() {
       const data = await res.json();
       const total = Number(data?.totalInr || 1200);
       const title = String(data?.title || "Group Bill Split");
-      const names = friendsCsv
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const safeNames = names.length > 0 ? names : ["You", "Friend 1"];
-      const perHead = Math.round(total / safeNames.length);
+      const participants = ["You", ...selectedFriends];
+      const perHead = Math.round(total / Math.max(1, participants.length));
 
       addSplit({
         title,
         totalInr: total,
-        friends: safeNames.map((name, idx) => ({
+        friends: participants.map((name, idx) => ({
           name,
           shareInr: perHead,
           paid: idx === 0,
@@ -49,9 +61,11 @@ export default function VasooliPage() {
     }
   };
 
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://rokda.app";
+
   return (
     <>
-      {/* Big Bill Scanner Card */}
+      {/* Bill Scanner + Friends Selector */}
       <section className="card-dark">
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <ScanLine size={18} color="#f5b82e" />
@@ -64,18 +78,75 @@ export default function VasooliPage() {
           rows={4}
           value={billText}
           onChange={(e) => setBillText(e.target.value)}
-          placeholder="Paste restaurant / chai / Swiggy bill text..."
+          placeholder="Paste or scan bill items..."
         />
-        <input
-          className="input-box"
-          style={{ marginTop: 8 }}
-          value={friendsCsv}
-          onChange={(e) => setFriendsCsv(e.target.value)}
-          placeholder="Friends (comma separated)"
-        />
+
+        {/* Friends Picker (1-Tap Saved Friends + Add Friend) */}
+        <div style={{ marginTop: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+            <span style={{ fontSize: 11.5, fontWeight: 800, color: "#d6d3d1" }}>SPLIT WITH FRIENDS</span>
+            <button
+              type="button"
+              onClick={() => setAddingFriend((a) => !a)}
+              style={{
+                background: "none",
+                border: "none",
+                color: "var(--accent-haldi)",
+                fontSize: 11.5,
+                fontWeight: 800,
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+              }}
+            >
+              <UserPlus size={13} /> Add Friend
+            </button>
+          </div>
+
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {state.friends.map((f) => {
+              const active = selectedFriends.includes(f.friendName);
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => toggleSelectFriend(f.friendName)}
+                  className={`tag ${active ? "" : ""}`}
+                  style={{
+                    cursor: "pointer",
+                    background: active ? "var(--accent-haldi)" : "#292524",
+                    color: active ? "var(--ink)" : "#e7e5e4",
+                    borderColor: active ? "var(--accent-haldi)" : "#57534e",
+                  }}
+                >
+                  {active ? "✓ " : "+ "}
+                  {f.friendName}
+                </button>
+              );
+            })}
+          </div>
+
+          {addingFriend && (
+            <form onSubmit={handleAddFriend} style={{ display: "flex", gap: 6, marginTop: 8 }}>
+              <input
+                className="input-box"
+                style={{ padding: "8px 10px", fontSize: 12.5 }}
+                placeholder="Friend's name"
+                value={newFriendName}
+                onChange={(e) => setNewFriendName(e.target.value)}
+                autoFocus
+              />
+              <button type="submit" className="duo-btn" style={{ padding: "8px 12px", fontSize: 12 }}>
+                Add
+              </button>
+            </form>
+          )}
+        </div>
+
         <button
           className="duo-btn"
-          style={{ width: "100%", marginTop: 10 }}
+          style={{ width: "100%", marginTop: 12 }}
           disabled={scanning}
           onClick={handleScanSplit}
         >
@@ -85,17 +156,15 @@ export default function VasooliPage() {
 
       {/* Active Vasooli Splits */}
       <section className="card-khata">
-        <div style={{ fontSize: 11, fontWeight: 800, color: "var(--accent-sindoor)", letterSpacing: "0.06em" }}>
-          VASOOLI · UNLIMITED FREE SPLITWISE
-        </div>
-        <h2 style={{ fontSize: 19, fontWeight: 800, margin: "4px 0 12px" }}>Active Splits</h2>
+        <h2 style={{ fontSize: 19, fontWeight: 800, marginBottom: 12 }}>Active Splits</h2>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {state.splits.map((split) => {
             const unpaid = split.friends.filter((f) => !f.paid);
             const namesStr = unpaid.map((f) => f.name).join(" & ");
             const perHead = unpaid[0]?.shareInr ?? Math.round(split.totalInr / Math.max(1, split.friends.length));
-            const waMsg = `Bhai ${split.title} ka ₹${perHead} baki hai (${namesStr}). UPI kar de jaldi — via Rokda`;
+            const inviteUrl = `${origin}/join?ref=${encodeURIComponent(state.userHandle)}&split=${encodeURIComponent(split.id)}`;
+            const waMsg = `Bhai ${split.title} ka ₹${perHead} baki hai (${namesStr}). Join me on Rokda to settle: ${inviteUrl}`;
 
             return (
               <div

@@ -41,8 +41,31 @@ export interface LivePopupState {
   sourceTag: string;
 }
 
+export interface SavedFriend {
+  id: string;
+  friendName: string;
+  friendHandle: string;
+  friendPhone?: string;
+  joined: boolean;
+}
+
+export interface RecentTransaction {
+  id: string;
+  upiId: string;
+  merchant: string;
+  label: string;
+  amountInr: number;
+  source: string;
+  createdAt: string;
+}
+
 export interface RokdaState {
   onboarded: boolean;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  userHandle: string;
+  signedIn: boolean;
   ageGroup: AgeGroup;
   profession: string;
   personaId: PersonaId;
@@ -54,18 +77,25 @@ export interface RokdaState {
   goalName: string;
   goalTargetInr: number;
   habits: HabitEntry[];
+  friends: SavedFriend[];
+  transactions: RecentTransaction[];
   splits: VasooliSplit[];
   recentRoasts: string[];
 }
 
 const DEFAULT_STATE: RokdaState = {
   onboarded: false,
+  userId: "u_default",
+  userName: "Pratham Solanki",
+  userEmail: "pratham.solanki.p28@gmail.com",
+  userHandle: "pratham",
+  signedIn: false,
   ageGroup: "18-22",
   profession: "",
   personaId: "vasooli",
   appLang: "en",
   nudgesPaused: false,
-  watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto"],
+  watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto", "Amazon", "Flipkart"],
   savedInr: 2150,
   streakDays: 4,
   goalName: "Goa Trip Goal",
@@ -98,6 +128,18 @@ const DEFAULT_STATE: RokdaState = {
       source: "gmail",
       lastSeen: "2 days ago · 11:52 PM",
     },
+  ],
+  friends: [
+    { id: "f1", friendName: "Prathamesh", friendHandle: "prathamesh", joined: true },
+    { id: "f2", friendName: "Rahul", friendHandle: "rahul", joined: false },
+    { id: "f3", friendName: "Aman", friendHandle: "aman", joined: false },
+    { id: "f4", friendName: "Riya", friendHandle: "riya", joined: true },
+  ],
+  transactions: [
+    { id: "tx1", upiId: "raju.pan@okaxis", merchant: "Raju Panthela", label: "Tapri", amountInr: 18, source: "android_notification", createdAt: "35m ago" },
+    { id: "tx2", upiId: "sharma.kirana@ybl", merchant: "Sharma Kirana", label: "Monster Can", amountInr: 125, source: "voice", createdAt: "5h ago" },
+    { id: "tx3", upiId: "swiggy.upi@axisbank", merchant: "Swiggy · Behrouz", label: "Late-night Food", amountInr: 420, source: "gmail_sync", createdAt: "Yesterday" },
+    { id: "tx4", upiId: "zepto.pay@icici", merchant: "Zepto", label: "Midnight Snacks", amountInr: 238, source: "android_notification", createdAt: "2d ago" },
   ],
   splits: [
     {
@@ -136,7 +178,9 @@ interface RokdaContextValue {
   addHabit: (entry: Omit<HabitEntry, "id" | "lastSeen">) => void;
   addSplit: (split: Omit<VasooliSplit, "id" | "createdAt">) => void;
   toggleFriendPaid: (splitId: string, friendName: string) => void;
-  triggerLivePopup: (mode: "gpay" | "tapri" | "postspend" | "meme") => Promise<void>;
+  addFriend: (name: string, phone?: string) => Promise<void>;
+  signInUser: (name: string, email: string, refHandle?: string) => Promise<{ invitedBy: string | null }>;
+  triggerLivePopup: (mode: "gpay" | "swiggy" | "amazon" | "postspend" | "tapri" | "meme") => Promise<void>;
   dismissPopup: () => void;
   wipeAllData: () => void;
 }
@@ -255,7 +299,58 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
-  const triggerLivePopup = async (mode: "gpay" | "tapri" | "postspend" | "meme") => {
+  const addFriend = async (friendName: string, friendPhone?: string) => {
+    const clean = friendName.trim();
+    if (!clean) return;
+    try {
+      const res = await fetch("/api/friends", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: state.userId, friendName: clean, friendPhone }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.friends)) {
+          setState((prev) => ({ ...prev, friends: data.friends }));
+          return;
+        }
+      }
+    } catch {
+      // Fallback local add
+    }
+    setState((prev) => ({
+      ...prev,
+      friends: [
+        { id: `f_${Date.now()}`, friendName: clean, friendHandle: clean.toLowerCase().replace(/\s+/g, ""), friendPhone, joined: false },
+        ...prev.friends,
+      ],
+    }));
+  };
+
+  const signInUser = async (name: string, email: string, refHandle?: string) => {
+    const res = await fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, refHandle, profession: state.profession, ageGroup: state.ageGroup }),
+    });
+    const data = await res.json();
+    if (res.ok && data.user) {
+      setState((prev) => ({
+        ...prev,
+        onboarded: true,
+        signedIn: true,
+        userId: data.user.id,
+        userName: data.user.name,
+        userEmail: data.user.email,
+        userHandle: data.user.handle,
+        friends: Array.isArray(data.friends) ? data.friends : prev.friends,
+      }));
+      return { invitedBy: data.invitedBy ?? null };
+    }
+    return { invitedBy: null };
+  };
+
+  const triggerLivePopup = async (mode: "gpay" | "swiggy" | "amazon" | "postspend" | "tapri" | "meme") => {
     if (mode === "postspend") {
       setPopup({
         open: true,
@@ -286,30 +381,52 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       mode === "tapri"
         ? {
             triggerType: "payment" as const,
+            appName: "Google Pay",
             merchant: "Raju Panthela",
             amountInr: 18,
             repeatCount: 14,
             sourceTag: "raju.pan@okaxis · 14×",
             mood: "unhinged" as const,
           }
-        : mode === "meme"
+        : mode === "swiggy"
           ? {
-              triggerType: "payment" as const,
-              merchant: "Swiggy",
-              amountInr: 420,
-              repeatCount: 3,
-              sourceTag: "ROKDA · SWIGGY",
-              mood: "smug" as const,
-            }
-          : {
               triggerType: "app_open" as const,
-              appName: "Google Pay",
-              merchant: "Google Pay",
-              amountInr: 250,
-              repeatCount: 2,
-              sourceTag: "GPAY OPENED",
+              appName: "Swiggy",
+              merchant: "Swiggy",
+              amountInr: 0,
+              repeatCount: 3,
+              sourceTag: "SWIGGY OPENED",
               mood: "suspicious" as const,
-            };
+            }
+          : mode === "amazon"
+            ? {
+                triggerType: "app_open" as const,
+                appName: "Amazon",
+                merchant: "Amazon",
+                amountInr: 0,
+                repeatCount: 2,
+                sourceTag: "AMAZON OPENED",
+                mood: "smug" as const,
+              }
+            : mode === "meme"
+              ? {
+                  triggerType: "payment" as const,
+                  appName: "Swiggy",
+                  merchant: "Swiggy",
+                  amountInr: 420,
+                  repeatCount: 3,
+                  sourceTag: "ROKDA · SWIGGY",
+                  mood: "smug" as const,
+                }
+              : {
+                  triggerType: "app_open" as const,
+                  appName: "Google Pay",
+                  merchant: "Google Pay",
+                  amountInr: 0,
+                  repeatCount: 2,
+                  sourceTag: "GPAY OPENED",
+                  mood: "suspicious" as const,
+                };
 
     setPopup({
       open: true,
@@ -383,6 +500,8 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         addHabit,
         addSplit,
         toggleFriendPaid,
+        addFriend,
+        signInUser,
         triggerLivePopup,
         dismissPopup,
         wipeAllData,

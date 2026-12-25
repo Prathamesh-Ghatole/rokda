@@ -1,14 +1,15 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { User, Share2 } from "lucide-react";
 import { PERSONAS } from "@/lib/personas";
 import { APP_LANGUAGES, type AppLang } from "@/lib/i18n";
 import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "@/components/MascotAvatar";
 
-const ALL_APPS = ["GPay", "PhonePe", "Paytm", "Swiggy", "Zomato", "Zepto", "Blinkit"];
+const ALL_APPS = ["GPay", "PhonePe", "Paytm", "Swiggy", "Zomato", "Zepto", "Blinkit", "Amazon", "Flipkart", "Myntra"];
 
-export default function SettingsPage() {
+export default function ProfileSettingsPage() {
   const {
     state,
     t,
@@ -18,12 +19,91 @@ export default function SettingsPage() {
     toggleWatchedApp,
     setNudgesPaused,
     setAppLang,
+    signInUser,
     wipeAllData,
   } = useRokda();
 
+  const [nameInput, setNameInput] = useState(state.userName);
+  const [emailInput, setEmailInput] = useState(state.userEmail);
+  const [authMsg, setAuthMsg] = useState("");
+  const [copiedInvite, setCopiedInvite] = useState(false);
+
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nameInput.trim() || !emailInput.trim()) return;
+    await signInUser(nameInput.trim(), emailInput.trim());
+    setAuthMsg("Signed in.");
+  };
+
+  const handleCopyInvite = () => {
+    const url = `${window.location.origin}/join?ref=${encodeURIComponent(state.userHandle)}`;
+    navigator.clipboard?.writeText(url);
+    setCopiedInvite(true);
+    setTimeout(() => setCopiedInvite(false), 2000);
+  };
+
   return (
     <>
-      {/* App Language (switches entire app UI) */}
+      {/* User Profile & Google Sign-In */}
+      <section className="card-dark">
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+          <div
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: "50%",
+              background: "var(--accent-haldi)",
+              color: "var(--ink)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontWeight: 900,
+              fontSize: 18,
+              flexShrink: 0,
+            }}
+          >
+            {state.signedIn ? state.userName.charAt(0).toUpperCase() : <User size={20} />}
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 15.5, fontWeight: 800 }}>{state.userName}</div>
+            <div style={{ fontSize: 12, color: "#d6d3d1" }}>
+              {state.userEmail} · @{state.userHandle}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopyInvite}
+            className="tag"
+            style={{ cursor: "pointer", padding: "6px 10px" }}
+          >
+            <Share2 size={12} /> {copiedInvite ? "Copied!" : "Invite"}
+          </button>
+        </div>
+
+        {!state.signedIn && (
+          <form onSubmit={handleSignIn} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <input
+              className="input-box"
+              placeholder="Your name"
+              value={nameInput}
+              onChange={(e) => setNameInput(e.target.value)}
+            />
+            <input
+              className="input-box"
+              type="email"
+              placeholder="Google email"
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
+            />
+            <button type="submit" className="duo-btn" style={{ width: "100%", padding: "10px 12px", fontSize: 12.5 }}>
+              Continue with Google
+            </button>
+          </form>
+        )}
+        {authMsg && <div style={{ fontSize: 12, color: "#4ade80", marginTop: 8, fontWeight: 700 }}>{authMsg}</div>}
+      </section>
+
+      {/* App Language */}
       <section className="card">
         <label htmlFor="app-language" style={{ display: "block", fontSize: 12, fontWeight: 800, marginBottom: 8 }}>
           {t.language}
@@ -43,7 +123,7 @@ export default function SettingsPage() {
         </select>
       </section>
 
-      {/* Watched Apps */}
+      {/* Watched Apps (UPI, Food, Quick-Commerce, Shopping) */}
       <section className="card">
         <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 8 }}>{t.watchedApps}</div>
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>

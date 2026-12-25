@@ -128,14 +128,14 @@ export default function MobileHomePage() {
           <button className="duo-btn" style={{ padding: "8px 8px", fontSize: 11 }} onClick={() => triggerLivePopup("gpay")}>
             Open GPay
           </button>
-          <button className="duo-btn danger" style={{ padding: "8px 8px", fontSize: 11 }} onClick={() => triggerLivePopup("tapri")}>
-            ₹18 Tapri Repeat
+          <button className="duo-btn danger" style={{ padding: "8px 8px", fontSize: 11 }} onClick={() => triggerLivePopup("swiggy")}>
+            Open Swiggy
+          </button>
+          <button className="duo-btn safe" style={{ padding: "8px 8px", fontSize: 11 }} onClick={() => triggerLivePopup("amazon")}>
+            Open Amazon
           </button>
           <button className="duo-btn ghost" style={{ padding: "8px 8px", fontSize: 11 }} onClick={() => triggerLivePopup("postspend")}>
             Post-Spend Chips
-          </button>
-          <button className="duo-btn safe" style={{ padding: "8px 8px", fontSize: 11 }} onClick={() => triggerLivePopup("meme")}>
-            Viral Meme Nudge
           </button>
         </div>
       </section>

@@ -1,24 +1,13 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { Mic, Square, ShieldCheck } from "lucide-react";
+import { Mic, Square } from "lucide-react";
 import { useRokda } from "@/lib/store";
 
 export default function BklPage() {
   const { state, persona, addHabit } = useRokda();
   const [recording, setRecording] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("");
-  const [smsText, setSmsText] = useState(
-    "Rs. 18.00 debited from A/c 12345678901234 to raju.pan@okaxis via UPI. OTP is 482910."
-  );
-  const [parsedPreview, setParsedPreview] = useState<{
-    merchant: string;
-    amountInr: number;
-    upiId?: string;
-    redactedText: string;
-    roast?: string;
-  } | null>(null);
-  const [loadingParse, setLoadingParse] = useState(false);
 
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -68,42 +57,6 @@ export default function BklPage() {
       setVoiceStatus("Speak now (e.g. '₹125 Monster liya')...");
     } catch {
       setVoiceStatus("Mic permission blocked in browser.");
-    }
-  };
-
-  const handleParseReceipt = async () => {
-    setLoadingParse(true);
-    try {
-      const res = await fetch("/api/parse-sms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          rawText: smsText,
-          source: "sms",
-          ageGroup: state.ageGroup,
-          slang: persona.slangKey,
-          recentRoasts: state.recentRoasts,
-        }),
-      });
-      const data = await res.json();
-      if (data?.parsed) {
-        setParsedPreview({
-          merchant: data.parsed.merchant,
-          amountInr: data.parsed.amountInr,
-          upiId: data.parsed.upiId,
-          redactedText: data.parsed.rawText,
-          roast: data.roast,
-        });
-        addHabit({
-          upiId: data.parsed.upiId || data.parsed.merchant,
-          label: data.parsed.merchant,
-          amountInr: data.parsed.amountInr || 0,
-          count: 1,
-          source: "sms",
-        });
-      }
-    } finally {
-      setLoadingParse(false);
     }
   };
 
@@ -173,40 +126,35 @@ export default function BklPage() {
         )}
       </section>
 
-      {/* Bank SMS / Gmail Parser + Live DPDP OTP Redaction */}
+      {/* 3. Automated Recent Transactions (Replaces manual SMS paste box) */}
       <section className="card">
-        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 800, color: "var(--accent-note)", marginBottom: 6 }}>
-          <ShieldCheck size={14} />
-          PASTE BANK SMS OR RECEIPT
-        </div>
-        <textarea
-          className="input-box"
-          rows={3}
-          value={smsText}
-          onChange={(e) => setSmsText(e.target.value)}
-        />
-        <button
-          className="duo-btn"
-          style={{ width: "100%", marginTop: 10 }}
-          disabled={loadingParse}
-          onClick={handleParseReceipt}
-        >
-          {loadingParse ? "Reading..." : "Add to BKL"}
-        </button>
-
-        {parsedPreview && (
-          <div style={{ marginTop: 12, padding: 10, background: "var(--bg-canvas)", border: "2px solid var(--border-ink)", borderRadius: 10, fontSize: 12 }}>
-            <div><strong>Redacted Text:</strong> {parsedPreview.redactedText}</div>
-            <div style={{ marginTop: 4 }}>
-              <strong>Extracted:</strong> ₹{parsedPreview.amountInr} · {parsedPreview.merchant}
-            </div>
-            {parsedPreview.roast && (
-              <div style={{ marginTop: 6, fontWeight: 800, color: "var(--accent-sindoor)" }}>
-                “{parsedPreview.roast}”
+        <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 10 }}>Recent Transactions</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {state.transactions.map((tx) => (
+            <div
+              key={tx.id}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "9px 11px",
+                background: "var(--bg-canvas)",
+                border: "1.5px solid rgba(26, 19, 16, 0.25)",
+                borderRadius: 10,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 800 }}>{tx.merchant}</div>
+                <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 2 }}>
+                  {tx.label} · {tx.createdAt}
+                </div>
               </div>
-            )}
-          </div>
-        )}
+              <div className="rupee" style={{ fontWeight: 800, fontSize: 14.5 }}>
+                ₹{tx.amountInr.toLocaleString("en-IN")}
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
     </>
   );

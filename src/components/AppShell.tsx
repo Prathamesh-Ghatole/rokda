@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, BookOpen, IndianRupee, Settings, X } from "lucide-react";
+import { Home, BookOpen, IndianRupee, User, X } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "./MascotAvatar";
 import { NoteGaddiIcon } from "./NoteGaddiIcon";
@@ -15,8 +15,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [customOpen, setCustomOpen] = useState(false);
   const [customLabel, setCustomLabel] = useState("");
 
-  // Root "/" renders the full-width Rokda Download & Product Website (no mobile frame)
-  if (pathname === "/") {
+  // Root "/" and "/join" render full-width pages without the mobile app nav shell
+  if (pathname === "/" || pathname.startsWith("/join")) {
     return <>{children}</>;
   }
 
@@ -46,15 +46,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-shell">
-      {/* Top Bar — Switches with App Language (English by default) */}
+      {/* Top Bar — Brand + User Profile (Settings live inside Profile) */}
       <header className="topbar">
         <Link href="/app" className="brand-mark">
           <NoteGaddiIcon size={26} />
           {t.brand}
         </Link>
-        <Link href="/settings" className="icon-btn" aria-label={t.settings}>
-          <Settings size={14} />
-          {t.settings}
+        <Link href="/settings" className="icon-btn" aria-label="Profile">
+          <User size={14} />
+          {state.signedIn ? state.userName.split(" ")[0] : "Profile"}
         </Link>
       </header>
 
@@ -202,11 +202,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="duo-btn"
                 style={{ flex: 1, padding: "9px 10px", fontSize: 12 }}
                 onClick={() => {
-                  recordBackOut(popup.amountInr);
+                  recordBackOut(popup.amountInr > 0 ? popup.amountInr : 150);
                   dismissPopup();
                 }}
               >
-                {persona.backOutLabel} (+₹{popup.amountInr})
+                {popup.amountInr > 0 ? `${persona.backOutLabel} (+₹${popup.amountInr})` : persona.backOutLabel}
               </button>
               <button
                 className="duo-btn danger"
