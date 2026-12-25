@@ -15,12 +15,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [customOpen, setCustomOpen] = useState(false);
   const [customLabel, setCustomLabel] = useState("");
 
-  // Root "/" and "/join" render full-width pages without the mobile app nav shell
-  if (pathname === "/" || pathname.startsWith("/join")) {
-    return <>{children}</>;
-  }
-
-  // Dynamic post-spend chips: user's top BKL habits + amount-aware suggestions (zero hardcoded list)
+  // Dynamic post-spend chips: user's top BKL habits + amount-aware suggestions (must run before early returns!)
   const dynamicChips = React.useMemo(() => {
     const fromHistory = [...state.habits]
       .sort((a, b) => b.count - a.count)
@@ -35,6 +30,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           : ["Food", "Shopping", "Outing", "Bills"];
     return Array.from(new Set([...fromHistory, ...contextual])).slice(0, 4);
   }, [state.habits, popup?.amountInr]);
+
+  // Root "/" and "/join" render full-width pages without the mobile app nav shell
+  if (pathname === "/" || pathname.startsWith("/join")) {
+    return <>{children}</>;
+  }
 
   if (!state.onboarded) {
     return (
