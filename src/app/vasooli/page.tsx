@@ -296,10 +296,14 @@ export default function VasooliPage() {
         <div style={{ display: "flex", flexDirection: "column" }}>
           {state.splits.map((split, idx) => {
             const unpaid = split.friends.filter((f) => !f.paid);
+            const paidOthers = split.friends.filter((f) => f.paid && f.name !== "You");
             const namesStr = unpaid.map((f) => f.name).join(" & ");
             const perHead = unpaid[0]?.shareInr ?? Math.round(split.totalInr / Math.max(1, split.friends.length));
             const inviteUrl = `${origin}/join?ref=${encodeURIComponent(state.userHandle)}&split=${encodeURIComponent(split.id)}`;
-            const waMsg = `Bhai ${split.title} ka ₹${perHead} baki hai (${namesStr}). Join me on Rokda to settle: ${inviteUrl}`;
+            const pressureLine =
+              paidOthers.length > 0
+                ? `${namesStr} abhi tak ${split.title} ka ₹${perHead} nahi diye, baaki sab bhar chuke! Settle on Rokda: ${inviteUrl}`
+                : `Bhai ${split.title} ka ₹${perHead} baki hai (${namesStr}). Join me on Rokda to settle: ${inviteUrl}`;
 
             return (
               <div
@@ -335,7 +339,7 @@ export default function VasooliPage() {
                     style={{ width: "100%", padding: "9px 12px", fontSize: 12 }}
                     target="_blank"
                     rel="noopener noreferrer"
-                    href={`https://wa.me/?text=${encodeURIComponent(waMsg)}`}
+                    href={`https://wa.me/?text=${encodeURIComponent(pressureLine)}`}
                   >
                     WhatsApp Reminder →
                   </a>

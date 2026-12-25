@@ -30,11 +30,11 @@ Unlike passive English expense trackers (CRED, Fold, Axio) that show rear-view p
 - **Architecture:**
   - **Next.js (Web/PWA + API Backend):** Deployed live on Vercel for instant zero-login judge access and shared backend APIs (`Sarvam Prism`, `Sarvam 105B`, `Saaras v4`, DPDP OTP scrubber, pre-warmed `<50ms` roast queue).
   - **Android Kotlin Companion:** Real `NotificationListenerService` (Play-Store-compliant, zero banned `READ_SMS`) + `UsageStatsManager` (GPay/PhonePe/Swiggy/Zepto app-open watcher) + on-device financial filter & OTP scrubber.
-- **Core Navigation (4 Raw Desi Views):**
-  1. `खर्चा रोक` (Kharcha Rok) — Live watchtower, mascot, silent 1-liner notifications, streak & goal bar.
-  2. `BKL · बही-खाता` (Bahi-Khata Ledger) — UPI-ID + exact-amount habit memory, savings goals, and roast/spend ledger.
-  3. `वसूली` (Vasooli) — Unlimited Free Splitwise + 1-tap direct WhatsApp Reminder (`wa.me` redirect with pre-filled message).
-  4. `कहाँ उड़ाया?` (Kaha Udaaya?) — Bank SMS / Gmail receipt ingestion + 2-second `Saaras v4` voice confession.
+- **Core Navigation (3 Clean Bottom Tabs + User Profile):**
+  1. `Home` — Weekly budget vs. verified spend, streak, PhonePe-style Big Square `Scan Bill`, voice shortcut, pending Vasooli, Sunday Wrapped.
+  2. `BKL` (Bahi-Khata Ledger) — `Why am I broke?` 1-tap Sarvam 105B diagnosis, Repeat Spends, 2-second voice note, automated Recent Transactions (RBI mandatory bank email alerts + app notifications).
+  3. `Vasooli` — Itemized receipt scanner, saved friends chips, collective-pressure WhatsApp Reminders with auto-friend invite links.
+  4. `Profile` (top-right avatar) — Google Sign-In, App Language (10 Indian languages), Watched Apps, Rokda Bhai Accent, Profession, Spend Alerts.
 
 ## Capabilities and Constraints
 
@@ -73,7 +73,7 @@ Unlike passive English expense trackers (CRED, Fold, Axio) that show rear-view p
 ## Brand Commitments
 
 - **Name:** Rokda (`रोकड़ा · ROKDA`)
-- **Visual Direction:** Raw Indian **Bahi-Khata × Gangsta Street Comic** (red-ruled khadi ledger paper, heavy `2.5px` ink outlines, hard comic offset shadows, Bahi-Khata Sindoor Red, Auto-Meter Haldi Yellow, ₹500 Note Green, Jet Ink Black).
+- **Visual Direction:** Crisp Pure White (`#FFFFFF` / `#F6F8F7`) + **RBI ₹500 Emerald Green (`#059669` / `#065F46`)** + Deep Emerald Ink (`#0F1F18`) + Sindoor Red (`#DC2626`) strictly for leaks/overdue Vasooli. Clean 1px hairline structure, minimum 12px type floor, tabular rupee numerals (`JetBrains Mono`), `Bricolage Grotesque` + `Plus Jakarta Sans`. Zero dark-mint crypto slop, zero beige/cream parchment slop.
 - **Mascot Design (LOCKED — One Mascot All Along: `Rokda Bhai`):**
   - **Unified Brand Mascot — `Rokda Bhai`:** One unmistakable personality across the entire product (Onboarding, Pre-Spend Popups, BKL, Vasooli, Wrapped) — just like Duo for Duolingo.
   - **10 Regional Outfits & Accents:** Same **`Rokda Bhai`**, switching outfit and slang across 10 Indian vibes (`Mumbaiya`, `Gujarati`, `Bihari`, `Punjabi`, `Hyderabadi`, `Tamil`, `Bengali`, `Kannadiga`, `Malayali`, `Odia`).

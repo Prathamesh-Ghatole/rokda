@@ -8,6 +8,30 @@ export default function BklPage() {
   const { state, persona, addHabit } = useRokda();
   const [recording, setRecording] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("");
+  const [brokeVerdict, setBrokeVerdict] = useState("");
+  const [loadingVerdict, setLoadingVerdict] = useState(false);
+
+  const handleWhyBroke = async () => {
+    setLoadingVerdict(true);
+    try {
+      const totalSpent = state.transactions.reduce((sum, tx) => sum + tx.amountInr, 0);
+      const res = await fetch("/api/why-broke", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          habits: state.habits,
+          totalSpent,
+          ageGroup: state.ageGroup,
+          profession: state.profession,
+          slang: persona.slangKey,
+        }),
+      });
+      const data = await res.json();
+      if (data?.verdict) setBrokeVerdict(String(data.verdict));
+    } finally {
+      setLoadingVerdict(false);
+    }
+  };
 
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -73,11 +97,32 @@ export default function BklPage() {
           </p>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--ink-muted)" }}>Monthly leaks</div>
-          <div className="rupee" style={{ fontSize: 16, fontWeight: 800, color: "var(--accent-sindoor)" }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)" }}>Monthly leaks</div>
+          <div className="rupee" style={{ fontSize: 17, fontWeight: 800, color: "var(--accent-sindoor)" }}>
             ₹{totalRepeatBurn.toLocaleString("en-IN")}
           </div>
         </div>
+      </div>
+
+      {/* 1-Tap "Why am I broke?" Diagnosis */}
+      <div>
+        <button
+          type="button"
+          className="duo-btn ghost"
+          style={{ width: "100%", padding: "11px 14px", fontSize: 13 }}
+          disabled={loadingVerdict}
+          onClick={handleWhyBroke}
+        >
+          {loadingVerdict ? "Checking your ledger..." : "Why am I broke?"}
+        </button>
+        {brokeVerdict && (
+          <div
+            className="card-dark"
+            style={{ marginTop: 10, padding: "12px 14px", fontSize: 14, fontWeight: 700, lineHeight: 1.45 }}
+          >
+            “{brokeVerdict}”
+          </div>
+        )}
       </div>
 
       {/* Section 1: Repeat Spends (Clean list, human labels first, no card-in-card boxing) */}

@@ -50,17 +50,28 @@ h1, h2, h3 {
   min-height: 100dvh;
   margin: 0 auto;
   background: var(--bg-canvas);
-  border-left: 1px solid var(--border-ink);
-  border-right: 1px solid var(--border-ink);
   display: flex;
   flex-direction: column;
   position: relative;
 }
 
-@media (max-width: 480px) {
+@media (min-width: 520px) {
+  body {
+    background: #eef2f0;
+  }
   .app-shell {
-    border-left: none;
-    border-right: none;
+    min-height: calc(100dvh - 32px);
+    margin: 16px auto;
+    border-radius: 28px;
+    border: 2px solid #cbd5cf;
+    box-shadow: 0 20px 48px rgba(15, 23, 20, 0.1);
+    overflow: hidden;
+  }
+  .bottom-nav {
+    border-bottom-left-radius: 26px;
+    border-bottom-right-radius: 26px;
+    bottom: 16px !important;
+    max-width: 436px !important;
   }
 }
 
@@ -146,30 +157,26 @@ h1, h2, h3 {
 }
 
 .scan-square {
-  background: linear-gradient(180deg, #065f46 0%, #064e3b 100%);
+  background: #065f46;
   color: #ffffff;
-  border: 1px solid #047857;
-  border-radius: 20px;
+  border: 2px solid #047857;
+  border-bottom: 5px solid #064e3b;
+  border-radius: 18px;
   padding: 22px 16px;
-  min-height: 172px;
+  min-height: 168px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(5, 150, 105, 0.22);
-  transition: transform 90ms ease, box-shadow 90ms ease;
+  transition: transform 70ms ease, border-bottom-width 70ms ease;
   text-decoration: none;
 }
 
-.scan-square:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 12px 26px rgba(5, 150, 105, 0.28);
-}
-
 .scan-square:active {
-  transform: translateY(2px);
+  transform: translateY(3px);
+  border-bottom-width: 2px;
 }
 
 .scan-reticle {
@@ -253,10 +260,10 @@ h1, h2, h3 {
 .tag {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   border: 1px solid #bbf7d0;
   background: #ecfdf5;
