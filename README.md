@@ -1,13 +1,16 @@
-# रोकड़ा · Rokda
+# Rokda
 
 **Sarvam AI Year-End Hackathon 2026 — Resolution 03: Save More Money**
 
-Rokda is a lightweight, Indian-native spend guard that interrupts impulse UPI & quick-commerce spending **before you pay** with silent, non-repeating, age-calibrated Indian 1-liner roasts — and learns your repeat micro-habits (`₹18` panthela, `₹125` Monster can) via 2-second voice confessions.
+**Live App:** https://rokda-nu.vercel.app
 
-## Sarvam AI Stack (3 Core APIs)
-1. **Sarvam Prism (`POST /v2/systemone`, `sarvam-prism`):** 50ms calibrated System-1 vice/habit classifier (`cigarette_pan`, `late_night_food`, `quick_commerce`, `drinks_party`, `subscription_trap`, `essential_need` + roast intensity `0–4`) and meme brand-safety router.
-2. **Sarvam 105B (`POST /v2/chat/completions`, `reasoning_effort: "none"`):** Generates strictly non-repeating, age-calibrated Indian 1-liner notifications across 9 regional accents into a pre-warmed `<50ms` cache.
-3. **Saaras v4 (`POST /speech-to-text`, `mode: "codemix"`):** 2-second Hinglish/Hindi/Marathi post-spend voice confessions processed in memory with zero raw audio retention.
+Pause before you tap Pay. Open GPay, Swiggy, Zepto, or Amazon and **Rokda Bhai** pops up with a sharp, non-repeating one-liner in your city's slang — across **10 Indian languages** (Hindi, Marathi, Gujarati, Bengali, Punjabi, Tamil, Telugu, Kannada, Malayalam, Odia). Track repeat micro-leaks in your Bahi-Khata Ledger (BKL) and split group bills free with instant WhatsApp reminders.
+
+## Sarvam AI Stack (4 Core APIs)
+1. **Sarvam Prism (`POST /v2/systemone`, `sarvam-prism`):** 50ms calibrated System-1 vice classifier and brand-safety gate for our live viral Indian meme scraper (`/api/cron/scrape-memes`).
+2. **Sarvam 105B (`POST /v2/chat/completions`, `reasoning_effort: "none"`):** Generates strictly non-repeating, taste-gated (`≤74 chars`) Indian one-liners across 10 regional accents + parses scanned restaurant/chai bills for instant Vasooli splits.
+3. **Saaras v4 (`POST /speech-to-text`, `mode: "codemix"`):** 2-second voice expense notes processed in memory with zero raw audio retention.
+4. **Mayura (`POST /translate`, `mayura:v1`):** Colloquial translation across all 10 supported Indian languages (`hi-IN`, `mr-IN`, `gu-IN`, `bn-IN`, `pa-IN`, `ta-IN`, `te-IN`, `kn-IN`, `ml-IN`, `od-IN`).
 
 ## Core Modules (Build Week Roadmap)
 - **Day 1 (Dec 25):** Core Sarvam 3-API engine (`src/lib/sarvam.ts`), DPDP OTP scrubber, UPI SMS/Gmail parser, tripwire smoke checks, and [COMPLIANCE.md](./COMPLIANCE.md).
