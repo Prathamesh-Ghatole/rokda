@@ -33,6 +33,7 @@ function ProfileSettingsContent() {
     setProfession,
     toggleWatchedApp,
     setNudgesPaused,
+    setVoiceRoastsEnabled,
     setAppLang,
     signInUser,
     signOutUser,
@@ -293,8 +294,33 @@ function ProfileSettingsContent() {
         </div>
       </section>
 
-      {/* Spend Alerts + Clear Data */}
+      {/* Spend Alerts + Voice Roasts + Clear Data */}
       <section className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <button
+          type="button"
+          onClick={() => setVoiceRoastsEnabled(!state.voiceRoastsEnabled)}
+          style={{
+            width: "100%",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "10px 12px",
+            borderRadius: 11,
+            border: "2px solid var(--border-ink)",
+            background: "var(--bg-canvas)",
+            cursor: "pointer",
+            fontFamily: "var(--font-display)",
+            fontSize: 13,
+            fontWeight: 800,
+            color: "var(--ink)",
+          }}
+        >
+          <span>Voice Roasts</span>
+          <span className={`tag ${state.voiceRoastsEnabled ? "green" : "red"}`}>
+            {state.voiceRoastsEnabled ? "ON" : "OFF"}
+          </span>
+        </button>
+
         <button
           type="button"
           onClick={() => setNudgesPaused(!state.nudgesPaused)}

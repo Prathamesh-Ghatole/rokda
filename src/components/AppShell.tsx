@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, BookOpen, IndianRupee, User, X } from "lucide-react";
+import { Home, BookOpen, IndianRupee, User, Volume2, VolumeX, X } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "./MascotAvatar";
 import { NoteGaddiIcon } from "./NoteGaddiIcon";
@@ -11,9 +11,56 @@ import { OnboardingGate } from "./OnboardingGate";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { state, persona, t, popup, dismissPopup, recordBackOut, recordPayAnyway, addHabit } = useRokda();
+  const { state, persona, t, popup, dismissPopup, recordBackOut, recordPayAnyway, addHabit, setVoiceRoastsEnabled } = useRokda();
   const [customOpen, setCustomOpen] = useState(false);
   const [customLabel, setCustomLabel] = useState("");
+  const [speaking, setSpeaking] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const stopAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+      audioRef.current = null;
+    }
+    setSpeaking(false);
+  };
+
+  useEffect(() => {
+    stopAudio();
+    if (!popup?.open || !state.voiceRoastsEnabled || !popup.roastLine) return;
+
+    const controller = new AbortController();
+    setSpeaking(true);
+
+    fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        text: popup.roastLine,
+        langCode: persona.langCode,
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data?.audioBase64 || controller.signal.aborted) {
+          setSpeaking(false);
+          return;
+        }
+        const audio = new Audio(`data:${data.mimeType || "audio/wav"};base64,${data.audioBase64}`);
+        audioRef.current = audio;
+        audio.onended = () => setSpeaking(false);
+        audio.onerror = () => setSpeaking(false);
+        audio.play().catch(() => setSpeaking(false));
+      })
+      .catch(() => setSpeaking(false));
+
+    return () => {
+      controller.abort();
+      stopAudio();
+    };
+  }, [popup?.open, popup?.roastLine, state.voiceRoastsEnabled, persona.langCode]);
 
   // Dynamic post-spend chips: user's top BKL habits + amount-aware suggestions (must run before early returns!)
   const dynamicChips = React.useMemo(() => {
@@ -116,17 +163,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <MascotAvatar persona={state.personaId} mood={popup.mood} size={54} />
             </div>
             <div style={{ flex: 1 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
                 <span style={{ fontSize: 10.5, fontWeight: 800, color: "#6ee7b7", letterSpacing: "0.05em" }}>
                   {popup.sourceTag}
                 </span>
-                <button
-                  onClick={dismissPopup}
-                  aria-label="Close popup"
-                  style={{ background: "none", border: "none", color: "#a8a29e", cursor: "pointer" }}
-                >
-                  <X size={16} />
-                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !state.voiceRoastsEnabled;
+                      if (!next) stopAudio();
+                      setVoiceRoastsEnabled(next);
+                    }}
+                    aria-label={state.voiceRoastsEnabled ? "Mute voice roast" : "Enable voice roast"}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      background: state.voiceRoastsEnabled ? "rgba(16, 185, 129, 0.2)" : "rgba(255,255,255,0.08)",
+                      border: `1px solid ${state.voiceRoastsEnabled ? "#34d399" : "rgba(255,255,255,0.18)"}`,
+                      borderRadius: 999,
+                      padding: "3px 8px",
+                      color: state.voiceRoastsEnabled ? "#6ee7b7" : "#a8a29e",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {state.voiceRoastsEnabled ? <Volume2 size={12} /> : <VolumeX size={12} />}
+                    {state.voiceRoastsEnabled ? (speaking ? "Speaking" : "Voice ON") : "Muted"}
+                  </button>
+                  <button
+                    onClick={() => {
+                      stopAudio();
+                      dismissPopup();
+                    }}
+                    aria-label="Close popup"
+                    style={{ background: "none", border: "none", color: "#a8a29e", cursor: "pointer" }}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
               </div>
               <div style={{ fontWeight: 800, fontSize: 15, lineHeight: 1.3, marginTop: 4 }}>
                 “{popup.roastLine}”

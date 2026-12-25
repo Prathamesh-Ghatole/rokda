@@ -104,20 +104,37 @@ export default function VasooliPage() {
           type="button"
           className="duo-btn"
           style={{ padding: "8px 12px", fontSize: 12 }}
+          disabled={scanning}
           onClick={() => fileInputRef.current?.click()}
         >
-          <Camera size={14} /> Scan Photo
+          <Camera size={14} /> {scanning ? "Scanning..." : "Scan Photo"}
         </button>
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.pdf"
           capture="environment"
           style={{ display: "none" }}
-          onChange={(e) => {
+          onChange={async (e) => {
             const file = e.target.files?.[0];
-            if (file) {
+            if (!file) return;
+            setScanning(true);
+            try {
+              const form = new FormData();
+              form.append("file", file);
+              const res = await fetch("/api/scan-bill", { method: "POST", body: form });
+              const data = await res.json();
+              if (data?.title) setReceiptTitle(String(data.title));
+              if (Array.isArray(data?.items) && data.items.length > 0) {
+                setItems(data.items);
+              } else if (data?.totalInr) {
+                setItems([{ name: "Bill Total", priceInr: Number(data.totalInr) }]);
+              }
+            } catch {
               setReceiptTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 28) || "Scanned Receipt");
+            } finally {
+              setScanning(false);
+              e.target.value = "";
             }
           }}
         />

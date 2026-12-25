@@ -72,6 +72,7 @@ export interface RokdaState {
   personaId: PersonaId;
   appLang: AppLang;
   nudgesPaused: boolean;
+  voiceRoastsEnabled: boolean;
   watchedApps: string[];
   savedInr: number;
   monthlyBudgetInr: number;
@@ -99,6 +100,7 @@ const DEFAULT_STATE: RokdaState = {
   personaId: "vasooli",
   appLang: "en",
   nudgesPaused: false,
+  voiceRoastsEnabled: true,
   watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto", "Amazon", "Flipkart"],
   savedInr: 2150,
   monthlyBudgetInr: 5000,
@@ -179,6 +181,7 @@ interface RokdaContextValue {
   setProfession: (profession: string) => void;
   toggleWatchedApp: (app: string) => void;
   setNudgesPaused: (paused: boolean) => void;
+  setVoiceRoastsEnabled: (enabled: boolean) => void;
   setAppLang: (lang: AppLang) => void;
   recordBackOut: () => void;
   recordPayAnyway: () => void;
@@ -269,6 +272,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const setAgeGroup = (ageGroup: AgeGroup) => setState((prev) => ({ ...prev, ageGroup }));
   const setProfession = (profession: string) => setState((prev) => ({ ...prev, profession }));
   const setNudgesPaused = (nudgesPaused: boolean) => setState((prev) => ({ ...prev, nudgesPaused }));
+  const setVoiceRoastsEnabled = (voiceRoastsEnabled: boolean) => setState((prev) => ({ ...prev, voiceRoastsEnabled }));
   const setAppLang = (appLang: AppLang) => setState((prev) => ({ ...prev, appLang }));
 
   const toggleWatchedApp = (app: string) => {
@@ -543,6 +547,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         setProfession,
         toggleWatchedApp,
         setNudgesPaused,
+        setVoiceRoastsEnabled,
         setAppLang,
         recordBackOut,
         recordPayAnyway,
