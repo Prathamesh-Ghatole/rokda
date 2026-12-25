@@ -216,6 +216,45 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* BHAI KI KAHANI — Canonical Origin Story */}
+      <section style={{ maxWidth: 1040, width: "100%", margin: "0 auto", padding: "48px 20px 12px" }}>
+        <div
+          className="card"
+          style={{
+            padding: "28px 30px",
+            borderLeft: "4px solid var(--accent-sindoor)",
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+            gap: 28,
+            alignItems: "center",
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: "var(--accent-sindoor)", marginBottom: 8 }}>
+              Bhai ki Kahani · Mumbai, 2019
+            </div>
+            <p style={{ fontSize: 15.5, color: "var(--ink)", lineHeight: 1.7 }}>
+              Mumbai, 2019. Bhai bhi aise hi tha. ₹18 wali tapri, 12 baje ki Zepto, Swiggy pe weekend ₹800.
+            </p>
+            <p style={{ fontSize: 15.5, color: "var(--ink)", lineHeight: 1.7, marginTop: 12 }}>
+              Ek din Siddhivinayak ke saamne card decline ho gaya. Prasad ka ₹51 bhi nahi tha. Mummy ne poocha &ldquo;paisa kidhar udaaya?&rdquo;. Jawab nahi tha.
+            </p>
+            <p style={{ fontSize: 15.5, color: "var(--ink-2)", lineHeight: 1.7, marginTop: 12 }}>
+              Us raat Bhai ne pehli baar bahi-khata kholi. Har ₹18 likha. Teen mahine me pocket bhar gayi.
+            </p>
+            <p style={{ fontSize: 15.5, color: "var(--ink)", fontWeight: 700, lineHeight: 1.7, marginTop: 12 }}>
+              Ab Bhai sab ko bolta hai. Chashma pehen ke, chain lagake. Kyunki jo cheez Bhai ko ₹12,000 me seekhni padi, tujhe free me bata raha hai.
+            </p>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 10 }}>
+            <MascotAvatar persona={activePersona} mood="suspicious" size={140} />
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink-muted)" }}>
+              Rokda Bhai · Earned the shades the hard way.
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* SINGLE VERTICAL EDITORIAL LEDGER (Replaces generic 4-card SaaS grid) */}
       <section id="ledger" style={{ maxWidth: 1040, width: "100%", margin: "0 auto", padding: "52px 20px" }}>
         <h2 style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", marginBottom: 24 }}>

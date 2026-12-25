@@ -132,7 +132,14 @@ export default function BklPage() {
         </div>
 
         {state.habits.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--ink-muted)" }}>No repeat spends yet.</p>
+          <div style={{ fontSize: 13, color: "var(--ink-2)", lineHeight: 1.65 }}>
+            <p>
+              Mumbai, 2019. Siddhivinayak ke saamne ₹51 prasad ke liye card decline ho gaya tha. Us raat Bhai ne pehli baar bahi-khata kholi.
+            </p>
+            <p style={{ marginTop: 8, fontWeight: 800, color: "var(--ink)" }}>
+              Teri kahani yahaan likhi jaayegi. Shuru kar.
+            </p>
+          </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column" }}>
             {state.habits.map((h, idx) => (
