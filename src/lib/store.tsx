@@ -1,0 +1,394 @@
+"use client";
+
+import React, { createContext, useContext, useEffect, useState } from "react";
+import type { AgeGroup } from "@/lib/sarvam";
+import { getPersona, type PersonaConfig, type PersonaId } from "@/lib/personas";
+import { getUiCopy, type AppLang, type UiCopy } from "@/lib/i18n";
+
+export interface HabitEntry {
+  id: string;
+  upiId: string;
+  label: string;
+  amountInr: number;
+  count: number;
+  source: "popup" | "voice" | "sms" | "gmail";
+  lastSeen: string;
+}
+
+export interface SplitFriend {
+  name: string;
+  shareInr: number;
+  paid: boolean;
+}
+
+export interface VasooliSplit {
+  id: string;
+  title: string;
+  totalInr: number;
+  createdAt: string;
+  friends: SplitFriend[];
+}
+
+export interface LivePopupState {
+  open: boolean;
+  type: "pre_spend" | "post_spend" | "meme";
+  appName?: string;
+  merchant?: string;
+  upiId?: string;
+  amountInr: number;
+  roastLine: string;
+  mood: "suspicious" | "unhinged" | "smug" | "proud";
+  sourceTag: string;
+}
+
+export interface RokdaState {
+  onboarded: boolean;
+  ageGroup: AgeGroup;
+  personaId: PersonaId;
+  appLang: AppLang;
+  nudgesPaused: boolean;
+  watchedApps: string[];
+  savedInr: number;
+  streakDays: number;
+  goalName: string;
+  goalTargetInr: number;
+  habits: HabitEntry[];
+  splits: VasooliSplit[];
+  recentRoasts: string[];
+}
+
+const DEFAULT_STATE: RokdaState = {
+  onboarded: false,
+  ageGroup: "18-22",
+  personaId: "vasooli",
+  appLang: "en",
+  nudgesPaused: false,
+  watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto"],
+  savedInr: 2150,
+  streakDays: 4,
+  goalName: "Goa Trip Goal",
+  goalTargetInr: 7500,
+  habits: [
+    {
+      id: "h1",
+      upiId: "raju.pan@okaxis",
+      label: "Cigarette",
+      amountInr: 18,
+      count: 14,
+      source: "popup",
+      lastSeen: "Today · 1:40 PM",
+    },
+    {
+      id: "h2",
+      upiId: "sharma.kirana@ybl",
+      label: "Monster Can",
+      amountInr: 125,
+      count: 6,
+      source: "voice",
+      lastSeen: "Yesterday · 9:15 PM",
+    },
+    {
+      id: "h3",
+      upiId: "swiggy.upi@axisbank",
+      label: "Late-night Biryani",
+      amountInr: 420,
+      count: 3,
+      source: "gmail",
+      lastSeen: "2 days ago · 11:52 PM",
+    },
+  ],
+  splits: [
+    {
+      id: "s1",
+      title: "Goa Biryani & Chai",
+      totalInr: 1800,
+      createdAt: "Today",
+      friends: [
+        { name: "You", shareInr: 450, paid: true },
+        { name: "Prathamesh", shareInr: 450, paid: true },
+        { name: "Rahul", shareInr: 450, paid: false },
+        { name: "Aman", shareInr: 450, paid: false },
+      ],
+    },
+  ],
+  recentRoasts: [],
+};
+
+const STORAGE_KEY = "rokda_state_v1";
+
+interface RokdaContextValue {
+  state: RokdaState;
+  persona: PersonaConfig;
+  t: UiCopy;
+  popup: LivePopupState | null;
+  completeOnboarding: (ageGroup: AgeGroup, personaId: PersonaId) => void;
+  resetOnboarding: () => void;
+  setPersonaId: (id: PersonaId) => void;
+  setAgeGroup: (age: AgeGroup) => void;
+  toggleWatchedApp: (app: string) => void;
+  setNudgesPaused: (paused: boolean) => void;
+  setAppLang: (lang: AppLang) => void;
+  recordBackOut: (savedDelta: number) => void;
+  recordPayAnyway: () => void;
+  addHabit: (entry: Omit<HabitEntry, "id" | "lastSeen">) => void;
+  addSplit: (split: Omit<VasooliSplit, "id" | "createdAt">) => void;
+  toggleFriendPaid: (splitId: string, friendName: string) => void;
+  triggerLivePopup: (mode: "gpay" | "tapri" | "postspend" | "meme") => Promise<void>;
+  dismissPopup: () => void;
+  wipeAllData: () => void;
+}
+
+const RokdaContext = createContext<RokdaContextValue | null>(null);
+
+export function RokdaProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<RokdaState>(DEFAULT_STATE);
+  const [hydrated, setHydrated] = useState(false);
+  const [popup, setPopup] = useState<LivePopupState | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setState((prev) => ({ ...prev, ...parsed }));
+      }
+    } catch {
+      // Ignore corrupt storage
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore quota issues
+    }
+  }, [state, hydrated]);
+
+  const persona = getPersona(state.personaId);
+  const t = getUiCopy(state.appLang);
+
+  const completeOnboarding = (ageGroup: AgeGroup, personaId: PersonaId) => {
+    setState((prev) => ({ ...prev, onboarded: true, ageGroup, personaId }));
+  };
+
+  const resetOnboarding = () => {
+    setState((prev) => ({ ...prev, onboarded: false }));
+  };
+
+  const setPersonaId = (personaId: PersonaId) => setState((prev) => ({ ...prev, personaId }));
+  const setAgeGroup = (ageGroup: AgeGroup) => setState((prev) => ({ ...prev, ageGroup }));
+  const setNudgesPaused = (nudgesPaused: boolean) => setState((prev) => ({ ...prev, nudgesPaused }));
+  const setAppLang = (appLang: AppLang) => setState((prev) => ({ ...prev, appLang }));
+
+  const toggleWatchedApp = (app: string) => {
+    setState((prev) => ({
+      ...prev,
+      watchedApps: prev.watchedApps.includes(app)
+        ? prev.watchedApps.filter((a) => a !== app)
+        : [...prev.watchedApps, app],
+    }));
+  };
+
+  const recordBackOut = (savedDelta: number) => {
+    setState((prev) => ({
+      ...prev,
+      savedInr: prev.savedInr + savedDelta,
+      streakDays: prev.streakDays + 1,
+    }));
+  };
+
+  const recordPayAnyway = () => {
+    setState((prev) => ({ ...prev, streakDays: 0 }));
+  };
+
+  const addHabit = (entry: Omit<HabitEntry, "id" | "lastSeen">) => {
+    setState((prev) => {
+      const existing = prev.habits.find(
+        (h) => h.upiId.toLowerCase() === entry.upiId.toLowerCase() && h.amountInr === entry.amountInr
+      );
+      if (existing) {
+        return {
+          ...prev,
+          habits: prev.habits.map((h) =>
+            h.id === existing.id
+              ? { ...h, count: h.count + entry.count, label: entry.label || h.label, lastSeen: "Just now" }
+              : h
+          ),
+        };
+      }
+      return {
+        ...prev,
+        habits: [
+          { ...entry, id: `h_${Date.now()}`, lastSeen: "Just now" },
+          ...prev.habits,
+        ],
+      };
+    });
+  };
+
+  const addSplit = (split: Omit<VasooliSplit, "id" | "createdAt">) => {
+    setState((prev) => ({
+      ...prev,
+      splits: [{ ...split, id: `s_${Date.now()}`, createdAt: "Just now" }, ...prev.splits],
+    }));
+  };
+
+  const toggleFriendPaid = (splitId: string, friendName: string) => {
+    setState((prev) => ({
+      ...prev,
+      splits: prev.splits.map((s) =>
+        s.id !== splitId
+          ? s
+          : {
+              ...s,
+              friends: s.friends.map((f) => (f.name === friendName ? { ...f, paid: !f.paid } : f)),
+            }
+      ),
+    }));
+  };
+
+  const triggerLivePopup = async (mode: "gpay" | "tapri" | "postspend" | "meme") => {
+    if (mode === "postspend") {
+      setPopup({
+        open: true,
+        type: "post_spend",
+        merchant: "Sharma Kirana",
+        upiId: "sharma.kirana@ybl",
+        amountInr: 125,
+        roastLine: `${persona.voiceSub} 1 tap kar, yaad rakh lunga.`,
+        mood: "suspicious",
+        sourceTag: "UPI ₹125 · sharma.kirana@ybl",
+      });
+      return;
+    }
+
+    // Pick a fresh unseen instant line so it NEVER repeats even before the live Sarvam 105B line arrives
+    const unseenLocal = persona.sampleRoasts.filter((r) => !state.recentRoasts.includes(r));
+    const fallback =
+      unseenLocal.length > 0
+        ? unseenLocal[Math.floor(Math.random() * unseenLocal.length)]
+        : persona.sampleRoasts[Math.floor(Math.random() * persona.sampleRoasts.length)];
+
+    setState((prev) => ({
+      ...prev,
+      recentRoasts: [fallback, ...prev.recentRoasts].slice(0, 25),
+    }));
+
+    const payload =
+      mode === "tapri"
+        ? {
+            triggerType: "payment" as const,
+            merchant: "Raju Panthela",
+            amountInr: 18,
+            repeatCount: 14,
+            sourceTag: "raju.pan@okaxis · 14×",
+            mood: "unhinged" as const,
+          }
+        : mode === "meme"
+          ? {
+              triggerType: "payment" as const,
+              merchant: "Swiggy",
+              amountInr: 420,
+              repeatCount: 3,
+              sourceTag: "ROKDA · SWIGGY",
+              mood: "smug" as const,
+            }
+          : {
+              triggerType: "app_open" as const,
+              appName: "Google Pay",
+              merchant: "Google Pay",
+              amountInr: 250,
+              repeatCount: 2,
+              sourceTag: "GPAY OPENED",
+              mood: "suspicious" as const,
+            };
+
+    setPopup({
+      open: true,
+      type: mode === "meme" ? "meme" : "pre_spend",
+      appName: payload.appName,
+      merchant: payload.merchant,
+      amountInr: payload.amountInr,
+      roastLine: fallback,
+      mood: payload.mood,
+      sourceTag: payload.sourceTag,
+    });
+
+    try {
+      const res = await fetch("/api/roast", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode,
+          triggerType: payload.triggerType,
+          appName: payload.appName,
+          merchant: payload.merchant,
+          amountInr: payload.amountInr,
+          repeatCount: payload.repeatCount,
+          monthlyViceInr: payload.amountInr * payload.repeatCount,
+          ageGroup: state.ageGroup,
+          slang: persona.slangKey,
+          langCode: state.appLang === "en" ? "en-IN" : state.appLang,
+          recentRoasts: state.recentRoasts,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.line) {
+          setPopup((curr) => (curr && curr.open ? { ...curr, roastLine: data.line } : curr));
+          setState((prev) => ({
+            ...prev,
+            recentRoasts: [data.line, ...prev.recentRoasts].slice(0, 20),
+          }));
+        }
+      }
+    } catch {
+      // Keep the instant pre-warmed line smoothly
+    }
+  };
+
+  const dismissPopup = () => setPopup(null);
+
+  const wipeAllData = () => {
+    localStorage.removeItem(STORAGE_KEY);
+    setState({ ...DEFAULT_STATE, onboarded: true, habits: [], splits: [], savedInr: 0, streakDays: 0, recentRoasts: [] });
+  };
+
+  return (
+    <RokdaContext.Provider
+      value={{
+        state,
+        persona,
+        t,
+        popup,
+        completeOnboarding,
+        resetOnboarding,
+        setPersonaId,
+        setAgeGroup,
+        toggleWatchedApp,
+        setNudgesPaused,
+        setAppLang,
+        recordBackOut,
+        recordPayAnyway,
+        addHabit,
+        addSplit,
+        toggleFriendPaid,
+        triggerLivePopup,
+        dismissPopup,
+        wipeAllData,
+      }}
+    >
+      {children}
+    </RokdaContext.Provider>
+  );
+}
+
+export function useRokda() {
+  const ctx = useContext(RokdaContext);
+  if (!ctx) throw new Error("useRokda must be used inside RokdaProvider");
+  return ctx;
+}

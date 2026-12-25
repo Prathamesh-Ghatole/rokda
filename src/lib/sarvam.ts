@@ -180,6 +180,21 @@ const SLANG_PERSONA: Record<SlangStyle, string> = {
   south_eng: "Bangalore / Chennai Macha-style Indian English ('ayyo macha', 'again da?!', 'rent due in 5 days bro').",
 };
 
+const ROAST_ANGLES = [
+  "bank balance crying right now",
+  "dad or mom finding out",
+  "month-end maggi survival mode",
+  "Goa trip getting cancelled again",
+  "salary vanishing before the 10th",
+  "pretending to be Ambani on a student budget",
+  "UPI PIN guilt trip",
+  "friends laughing at your BKL ledger",
+  "small spends silently adding up to thousands",
+  "late-night impulse regret tomorrow morning",
+  "SIP and savings account feeling betrayed",
+  "wallet begging for mercy",
+];
+
 /**
  * 2) Sarvam 105B (POST /v2/chat/completions) — Strictly non-repeating 1-liner roast generator.
  * Uses reasoning_effort: "none" for sub-second response & pre-warmed <50ms popup caching.
@@ -197,8 +212,9 @@ export async function generateOneLinerRoast(params: {
   monthlyViceInr: number;
   recentRoasts: string[];
 }): Promise<string> {
-  // mytail: keeping last 15 roasts in prompt handles session uniqueness; above ~500 lines use semantic dedupe.
-  const avoidList = params.recentRoasts.slice(0, 15);
+  // mytail: keeping last 20 roasts + rotating comedy angle handles session uniqueness; above ~500 lines use semantic dedupe.
+  const avoidList = params.recentRoasts.slice(0, 20);
+  const angle = ROAST_ANGLES[Math.floor(Math.random() * ROAST_ANGLES.length)];
 
   const res = await fetch(`${SARVAM_BASE}/v2/chat/completions`, {
     method: "POST",
@@ -213,9 +229,14 @@ export async function generateOneLinerRoast(params: {
         {
           role: "system",
           content: [
-            "You write ultra-short, funny, sarcastic Indian push notifications for Rokda to stop impulse spending.",
-            "Output ONLY ONE punchy sentence (max 15 words, max 115 chars). No quotes, no hashtags, no explanation.",
-            "Never repeat or closely paraphrase any line in RECENT_ROASTS_TO_AVOID.",
+            "You write ultra-short, sharp, funny Indian push notifications for Rokda to stop impulse spending.",
+            "HARD LIMIT: Output ONLY ONE punchy spoken Hinglish line — STRICTLY 6 to 10 words, MAX 68 characters. No quotes, no hashtags, no emojis, no financial advice.",
+            "Taste rules:",
+            "1. Sound like a real street-smart Indian friend texting in 1 breath (never corporate, never preachy, never broken Hindi/English).",
+            "2. Grammar and logic must make 100% real-world sense (e.g., 'kiraya kaise dega', NEVER 'kiraya kisko dega').",
+            "3. If trigger is 'app_open', the user has NOT paid yet — stop them BEFORE they pay.",
+            "4. Follow COMEDY_ANGLE so every line feels completely fresh.",
+            "5. NEVER reuse opening words or ideas from RECENT_ROASTS_TO_AVOID.",
           ].join("\n"),
         },
         {
@@ -224,7 +245,7 @@ export async function generateOneLinerRoast(params: {
             trigger: params.triggerType,
             app: params.appName || null,
             merchant: params.merchant || null,
-            amount_inr: params.amountInr ?? null,
+            amount_inr: params.triggerType === "app_open" ? null : (params.amountInr ?? null),
             note: params.note ? stripSensitiveOtps(params.note) : null,
             vice: params.verdict.category,
             repeat_count: params.repeatCount,
@@ -232,11 +253,12 @@ export async function generateOneLinerRoast(params: {
             roast_level: params.verdict.roastLevel,
             age_persona: AGE_PERSONA[params.ageGroup],
             slang_style: SLANG_PERSONA[params.slang],
+            COMEDY_ANGLE: angle,
             RECENT_ROASTS_TO_AVOID: avoidList,
           }),
         },
       ],
-      temperature: 0.92,
+      temperature: 0.78,
       max_tokens: 120,
     }),
   });
@@ -251,17 +273,30 @@ export async function generateOneLinerRoast(params: {
     .split(/\r?\n/)
     .map((s) => s.trim())
     .filter(Boolean)[0]
-    ?.replace(/^["']|["']$/g, "")
+    ?.replace(/^["'“]|["'”]$/g, "")
     .trim();
 
-  if (line && !avoidList.includes(line)) return line;
+  const passesTasteGate = (s: string | undefined): s is string => {
+    if (!s) return false;
+    const words = s.split(/\s+/).length;
+    if (s.length > 74 || words > 12 || words < 3) return false;
+    if (/#|budgeting|financial|savings tip|chill raha|kisko dega/i.test(s)) return false;
+    return !avoidList.includes(s);
+  };
+
+  if (passesTasteGate(line)) return line;
 
   const fallbacks = [
-    "Kya re mamu, zyada paisa aa gaya kya tere paas?",
-    `Phir se ₹${params.amountInr ?? 18}? Tere baap ko call karu kya?`,
-    "UPI PIN daalne se pehle apna bank balance dekh le ek baar.",
+    "Kya re mamu, zyada paisa aa gaya kya?",
+    "UPI PIN se pehle bank balance dekh le.",
+    "Band kar app, mahine ke 15 din baki hain.",
+    "Ambani ka beta nahi hai tu, phone neeche rakh.",
+    "Goa trip ke paise yahin uda dega kya?",
+    "Tera wallet ro raha hai, thoda reham kar.",
+    "Pay dabaya toh seedha papa ko call karunga.",
+    "Kal subah Maggi khani padegi, soch le.",
   ];
-  return fallbacks.find((f) => !avoidList.includes(f)) || fallbacks[0];
+  return fallbacks.find((f) => !avoidList.includes(f)) || fallbacks[Math.floor(Math.random() * fallbacks.length)];
 }
 
 /**
@@ -294,4 +329,153 @@ export async function transcribeConfession(audioBlob: Blob, filename = "confessi
     languageCode: String(data?.language_code ?? "hi-IN"),
     languageProbability: Number(data?.language_probability ?? 0),
   };
+}
+
+/**
+ * 4) Sarvam Mayura Translate (POST /translate) — On-demand translation across all 10 Indian languages.
+ */
+export async function translateWithMayura(params: {
+  input: string;
+  targetLanguageCode: string;
+  sourceLanguageCode?: string;
+}): Promise<string> {
+  if (!params.input.trim() || params.targetLanguageCode === "en-IN") {
+    return params.input;
+  }
+  const res = await fetch(`${SARVAM_BASE}/translate`, {
+    method: "POST",
+    headers: {
+      "api-subscription-key": getSarvamKey(),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      input: params.input,
+      source_language_code: params.sourceLanguageCode ?? "auto",
+      target_language_code: params.targetLanguageCode,
+      model: "mayura:v1",
+      mode: "colloquial",
+    }),
+  });
+  if (!res.ok) {
+    return params.input;
+  }
+  const data = await res.json();
+  return String(data?.translated_text ?? params.input).trim();
+}
+
+export interface ScannedBillResult {
+  title: string;
+  totalInr: number;
+  items: { name: string; priceInr: number }[];
+  source: "sarvam_105b" | "deterministic";
+}
+
+/**
+ * 5) Bill / Receipt Parser for Instant Vasooli Split (Big Square Scan Box).
+ * Extracts structured items & total from OCR/pasted receipt text via Sarvam 105B with deterministic fallback.
+ */
+export async function parseBillForVasooli(rawReceiptText: string): Promise<ScannedBillResult> {
+  const clean = stripSensitiveOtps(rawReceiptText.trim());
+  const deterministic = (): ScannedBillResult => {
+    const lines = clean.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const items: { name: string; priceInr: number }[] = [];
+    for (const line of lines) {
+      const m = line.match(/^(.+?)\s+(?:rs\.?|inr|₹)?\s*([0-9,]+(?:\.[0-9]{1,2})?)$/i);
+      if (m && !/total|gst|tax|subtotal/i.test(m[1])) {
+        items.push({ name: m[1].replace(/[-:]+$/, "").trim(), priceInr: Math.round(parseFloat(m[2].replace(/,/g, ""))) });
+      }
+    }
+    const totalMatch = clean.match(/(?:grand\s*total|total|payable|net)\s*[:=-]?\s*(?:rs\.?|inr|₹)?\s*([0-9,]+)/i);
+    const sum = items.reduce((acc, i) => acc + i.priceInr, 0);
+    const totalInr = totalMatch ? Math.round(parseFloat(totalMatch[1].replace(/,/g, ""))) : sum || 600;
+    return {
+      title: lines[0]?.slice(0, 36) || "Group Bill Split",
+      totalInr,
+      items: items.length > 0 ? items : [{ name: "Bill Total", priceInr: totalInr }],
+      source: "deterministic",
+    };
+  };
+
+  try {
+    const res = await fetch(`${SARVAM_BASE}/v2/chat/completions`, {
+      method: "POST",
+      headers: {
+        "api-subscription-key": getSarvamKey(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "sarvam-105b",
+        reasoning_effort: "none",
+        messages: [
+          {
+            role: "system",
+            content:
+              'Extract Indian bill details into strict JSON: {"title": string, "totalInr": number, "items": [{"name": string, "priceInr": number}]}. Return ONLY raw JSON.',
+          },
+          { role: "user", content: clean },
+        ],
+        temperature: 0.1,
+        max_tokens: 300,
+      }),
+    });
+    if (!res.ok) return deterministic();
+    const data = await res.json();
+    const content = String(data?.choices?.[0]?.message?.content ?? "").trim();
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return deterministic();
+    const parsed = JSON.parse(jsonMatch[0]);
+    if (typeof parsed.totalInr === "number" && parsed.totalInr > 0) {
+      return {
+        title: String(parsed.title || "Group Bill Split").slice(0, 42),
+        totalInr: Math.round(parsed.totalInr),
+        items: Array.isArray(parsed.items) ? parsed.items.slice(0, 12) : [],
+        source: "sarvam_105b",
+      };
+    }
+    return deterministic();
+  } catch {
+    return deterministic();
+  }
+}
+
+export const VIRAL_MEME_TEMPLATES = [
+  { id: "binod", hook: "Dekh raha hai Binod?", vice: "quick_commerce" },
+  { id: "paisa_barbaad", hook: "Paisa barbaad bc", vice: "late_night_food" },
+  { id: "utha_le", hook: "Utha le re baba, mereko nahi iske UPI ko!", vice: "cigarette_pan" },
+  { id: "doglapan", hook: "Yeh sab doglapan hai", vice: "subscription_trap" },
+  { id: "khatam", hook: "Khatam, tata, bye-bye, gaya tera salary!", vice: "drinks_party" },
+] as const;
+
+/**
+ * 6) Automatic Viral Meme-to-Roast Engine — mints fresh meme-anchored 1-liners via Sarvam 105B.
+ */
+export async function generateMemeRoast(params: {
+  amountInr: number;
+  merchant: string;
+  slang: SlangStyle;
+  ageGroup: AgeGroup;
+  recentRoasts: string[];
+}): Promise<{ line: string; memeId: string }> {
+  const pick = VIRAL_MEME_TEMPLATES[Math.floor(Math.random() * VIRAL_MEME_TEMPLATES.length)];
+  const verdict: PrismVerdict = {
+    isVice: true,
+    isViceProb: 0.91,
+    category: pick.vice as ViceCategory,
+    categoryProb: 0.88,
+    roastLevel: 3,
+    inputTokens: 0,
+  };
+  const line = await generateOneLinerRoast({
+    triggerType: "payment",
+    merchant: params.merchant,
+    amountInr: params.amountInr,
+    note: `Weave in the Indian viral meme vibe "${pick.hook}" naturally without quoting it robotically.`,
+    verdict,
+    ageGroup: params.ageGroup,
+    slang: params.slang,
+    repeatCount: 3,
+    monthlyViceInr: params.amountInr * 8,
+    recentRoasts: params.recentRoasts,
+  });
+  return { line, memeId: pick.id };
 }

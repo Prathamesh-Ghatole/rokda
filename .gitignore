@@ -10,3 +10,8 @@ build/
 .next/
 .DS_Store
 *.log
+.gemini/
+.impeccable/
+AGENT.md
+next-env.d.ts
+tsconfig.tsbuildinfo
