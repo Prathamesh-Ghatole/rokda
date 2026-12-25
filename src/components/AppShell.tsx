@@ -39,7 +39,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!state.onboarded) {
     return (
       <div className="app-shell">
-        <OnboardingGate />
+        <div style={{ flex: 1, overflowY: "auto" }}>
+          <OnboardingGate />
+        </div>
       </div>
     );
   }

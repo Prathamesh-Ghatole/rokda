@@ -60,18 +60,26 @@ h1, h2, h3 {
     background: #eef2f0;
   }
   .app-shell {
-    min-height: calc(100dvh - 32px);
+    height: calc(100dvh - 32px);
+    min-height: 0;
     margin: 16px auto;
     border-radius: 28px;
     border: 2px solid #cbd5cf;
     box-shadow: 0 20px 48px rgba(15, 23, 20, 0.1);
     overflow: hidden;
   }
+  .page-body {
+    overflow-y: auto;
+    padding-bottom: 24px;
+  }
   .bottom-nav {
-    border-bottom-left-radius: 26px;
-    border-bottom-right-radius: 26px;
-    bottom: 16px !important;
-    max-width: 436px !important;
+    position: relative;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    max-width: none;
+    flex-shrink: 0;
+    background: #ffffff;
   }
 }
 
