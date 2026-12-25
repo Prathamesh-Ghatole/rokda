@@ -60,38 +60,54 @@ export default function BklPage() {
     }
   };
 
+  const totalRepeatBurn = state.habits.reduce((sum, h) => sum + h.amountInr * h.count, 0);
+
   return (
     <>
-      {/* 1. Bahi-Khata Ledger (BKL) FIRST */}
-      <section className="card-khata">
-        <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 4 }}>Bahi-Khata Ledger (BKL)</h2>
-        <div style={{ fontSize: 12, color: "var(--ink-muted)", marginBottom: 12 }}>
-          Your repeat spends, remembered automatically.
+      {/* Page-Level Heading — Entire Page IS the Bahi-Khata Ledger */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "2px 2px 0" }}>
+        <div>
+          <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em" }}>Bahi-Khata Ledger</h1>
+          <p style={{ fontSize: 12.5, color: "var(--ink-muted)", marginTop: 2 }}>
+            Repeat leaks and recent spends in one place.
+          </p>
+        </div>
+        <div style={{ textAlign: "right" }}>
+          <div style={{ fontSize: 10.5, fontWeight: 700, color: "var(--ink-muted)" }}>Monthly leaks</div>
+          <div className="rupee" style={{ fontSize: 16, fontWeight: 800, color: "var(--accent-sindoor)" }}>
+            ₹{totalRepeatBurn.toLocaleString("en-IN")}
+          </div>
+        </div>
+      </div>
+
+      {/* Section 1: Repeat Spends (Clean list, human labels first, no card-in-card boxing) */}
+      <section className="card" style={{ padding: "14px 16px" }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: "var(--ink)", marginBottom: 10 }}>
+          Repeat Spends
         </div>
 
         {state.habits.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--ink-muted)" }}>Clean slate. No leaks logged yet.</p>
+          <p style={{ fontSize: 13, color: "var(--ink-muted)" }}>No repeat spends yet.</p>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-            {state.habits.map((h) => (
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {state.habits.map((h, idx) => (
               <div
                 key={h.id}
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
-                  padding: "10px 12px",
-                  background: "var(--bg-canvas)",
-                  border: "2px solid var(--border-ink)",
-                  borderRadius: 11,
+                  padding: "11px 0",
+                  borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
                 }}
               >
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: 13.5 }}>
-                    {h.upiId} <span className="tag red" style={{ marginLeft: 4 }}>{h.label} · {h.count}×</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontWeight: 800, fontSize: 14.5, color: "var(--ink)" }}>{h.label}</span>
+                    <span className="tag red" style={{ padding: "2px 8px", fontSize: 11 }}>{h.count}×</span>
                   </div>
-                  <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 3 }}>
-                    {h.lastSeen} · Monthly burn ₹{(h.amountInr * h.count).toLocaleString("en-IN")}
+                  <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 3 }}>
+                    {h.upiId} · ₹{(h.amountInr * h.count).toLocaleString("en-IN")}/mo
                   </div>
                 </div>
                 <div className="rupee" style={{ fontWeight: 800, fontSize: 16, color: "var(--accent-sindoor)" }}>
@@ -103,7 +119,7 @@ export default function BklPage() {
         )}
       </section>
 
-      {/* 2. Voice Expense Recorder SECOND */}
+      {/* Section 2: Voice Expense Note */}
       <section className="card" style={{ background: "#ecfdf5", borderColor: "#a7f3d0" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
           <div>
@@ -120,32 +136,32 @@ export default function BklPage() {
           </button>
         </div>
         {voiceStatus && (
-          <div style={{ marginTop: 10, fontSize: 12.5, fontWeight: 700, background: "rgba(255,255,255,0.7)", padding: "7px 10px", borderRadius: 8 }}>
+          <div style={{ marginTop: 10, fontSize: 12.5, fontWeight: 700, background: "rgba(255,255,255,0.8)", padding: "7px 10px", borderRadius: 8 }}>
             {voiceStatus}
           </div>
         )}
       </section>
 
-      {/* 3. Automated Recent Transactions (Replaces manual SMS paste box) */}
-      <section className="card">
-        <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 10 }}>Recent Transactions</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {state.transactions.map((tx) => (
+      {/* Section 3: Recent Transactions (Clean hairline rows, no nested boxes) */}
+      <section className="card" style={{ padding: "14px 16px" }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: "var(--ink)", marginBottom: 8 }}>
+          Recent Transactions
+        </div>
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {state.transactions.map((tx, idx) => (
             <div
               key={tx.id}
               style={{
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                padding: "9px 11px",
-                background: "var(--bg-canvas)",
-                border: "1.5px solid rgba(26, 19, 16, 0.25)",
-                borderRadius: 10,
+                padding: "10px 0",
+                borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
               }}
             >
               <div>
-                <div style={{ fontSize: 13.5, fontWeight: 800 }}>{tx.merchant}</div>
-                <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 2 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>{tx.merchant}</div>
+                <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
                   {tx.label} · {tx.createdAt}
                 </div>
               </div>
