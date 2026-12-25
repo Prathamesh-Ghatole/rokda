@@ -65,6 +65,7 @@ export interface RokdaState {
   userName: string;
   userEmail: string;
   userHandle: string;
+  userAvatarUrl?: string;
   signedIn: boolean;
   ageGroup: AgeGroup;
   profession: string;
@@ -186,6 +187,7 @@ interface RokdaContextValue {
   toggleFriendPaid: (splitId: string, friendName: string) => void;
   addFriend: (name: string, phone?: string) => Promise<void>;
   signInUser: (name: string, email: string, refHandle?: string) => Promise<{ invitedBy: string | null }>;
+  signOutUser: () => Promise<void>;
   triggerLivePopup: (mode: "gpay" | "swiggy" | "amazon" | "postspend" | "tapri" | "meme") => Promise<void>;
   dismissPopup: () => void;
   wipeAllData: () => void;
@@ -211,13 +213,24 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       setHydrated(true);
     }
 
-    // Hydrate server-persisted friends & splits so viral /join?ref= invites sync back cleanly
+    // Hydrate server-persisted Google OAuth session, friends & splits cleanly
     fetch("/api/auth")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!data) return;
         setState((prev) => ({
           ...prev,
+          ...(data.authenticated && data.user
+            ? {
+                onboarded: true,
+                signedIn: true,
+                userId: data.user.id,
+                userName: data.user.name,
+                userEmail: data.user.email,
+                userHandle: data.user.handle,
+                userAvatarUrl: data.user.avatarUrl,
+              }
+            : {}),
           friends: Array.isArray(data.friends) && data.friends.length > 0 ? data.friends : prev.friends,
           splits: Array.isArray(data.splits) && data.splits.length > 0 ? data.splits : prev.splits,
         }));
@@ -376,6 +389,19 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     return { invitedBy: null };
   };
 
+  const signOutUser = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Ignore network error
+    }
+    setState((prev) => ({
+      ...prev,
+      signedIn: false,
+      userAvatarUrl: undefined,
+    }));
+  };
+
   const triggerLivePopup = async (mode: "gpay" | "swiggy" | "amazon" | "postspend" | "tapri" | "meme") => {
     if (mode === "postspend") {
       setPopup({
@@ -525,6 +551,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         toggleFriendPaid,
         addFriend,
         signInUser,
+        signOutUser,
         triggerLivePopup,
         dismissPopup,
         wipeAllData,

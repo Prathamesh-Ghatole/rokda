@@ -1,10 +1,23 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { readDb, writeDb, type DbUser } from "@/lib/db";
 import { CURATED_CONTENT_BANK } from "@/lib/content-bank";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const email = searchParams.get("email")?.toLowerCase().trim();
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get("rokda_session")?.value;
+
+  let sessionUser: { id: string; name: string; email: string; handle: string; avatarUrl?: string } | null = null;
+  if (sessionCookie) {
+    try {
+      sessionUser = JSON.parse(Buffer.from(sessionCookie, "base64url").toString("utf8"));
+    } catch {
+      sessionUser = null;
+    }
+  }
+
+  const email = (sessionUser?.email || searchParams.get("email") || "").toLowerCase().trim();
   const db = readDb();
 
   const user = (email ? db.users.find((u) => u.email.toLowerCase() === email) : db.users[0]) ?? db.users[0];
@@ -13,7 +26,9 @@ export async function GET(req: Request) {
   const splits = db.splits.filter((s) => s.ownerUserId === user.id);
 
   return NextResponse.json({
-    user,
+    authenticated: Boolean(sessionUser),
+    googleConfigured: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+    user: sessionUser ? { ...user, ...sessionUser } : user,
     friends,
     transactions,
     splits,

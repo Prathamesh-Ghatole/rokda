@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
-import { User, Share2 } from "lucide-react";
+import React, { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { User, Share2, LogOut } from "lucide-react";
 import { PERSONAS } from "@/lib/personas";
 import { APP_LANGUAGES, type AppLang } from "@/lib/i18n";
 import { useRokda } from "@/lib/store";
@@ -9,7 +10,21 @@ import { MascotAvatar } from "@/components/MascotAvatar";
 
 const ALL_APPS = ["GPay", "PhonePe", "Paytm", "Swiggy", "Zomato", "Zepto", "Blinkit", "Amazon", "Flipkart", "Myntra"];
 
-export default function ProfileSettingsPage() {
+function GoogleGIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.89c2.28-2.1 3.53-5.19 3.53-8.87Z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.89-3c-1.08.72-2.45 1.15-4.04 1.15-3.11 0-5.75-2.1-6.69-4.92H1.3v3.09A12 12 0 0 0 12 24Z" />
+      <path fill="#FBBC05" d="M5.31 14.32A7.2 7.2 0 0 1 4.93 12c0-.8.14-1.59.38-2.32V6.59H1.3A12 12 0 0 0 0 12c0 1.94.46 3.77 1.3 5.41l4.01-3.09Z" />
+      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.3 6.59l4.01 3.09c.94-2.82 3.58-4.93 6.69-4.93Z" />
+    </svg>
+  );
+}
+
+function ProfileSettingsContent() {
+  const searchParams = useSearchParams();
+  const oauthError = searchParams.get("oauth_error");
+
   const {
     state,
     t,
@@ -20,6 +35,7 @@ export default function ProfileSettingsPage() {
     setNudgesPaused,
     setAppLang,
     signInUser,
+    signOutUser,
     wipeAllData,
   } = useRokda();
 
@@ -28,7 +44,7 @@ export default function ProfileSettingsPage() {
   const [authMsg, setAuthMsg] = useState("");
   const [copiedInvite, setCopiedInvite] = useState(false);
 
-  const handleSignIn = async (e: React.FormEvent) => {
+  const handleManualSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nameInput.trim() || !emailInput.trim()) return;
     await signInUser(nameInput.trim(), emailInput.trim());
@@ -61,13 +77,28 @@ export default function ProfileSettingsPage() {
               fontWeight: 900,
               fontSize: 18,
               flexShrink: 0,
+              overflow: "hidden",
             }}
           >
-            {state.signedIn ? state.userName.charAt(0).toUpperCase() : <User size={20} />}
+            {state.signedIn && state.userAvatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={state.userAvatarUrl}
+                alt={state.userName}
+                referrerPolicy="no-referrer"
+                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+              />
+            ) : state.signedIn ? (
+              state.userName.charAt(0).toUpperCase()
+            ) : (
+              <User size={20} />
+            )}
           </div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15.5, fontWeight: 800 }}>{state.userName}</div>
-            <div style={{ fontSize: 12, color: "#d6d3d1" }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 15.5, fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {state.userName}
+            </div>
+            <div style={{ fontSize: 12, color: "#d6d3d1", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {state.userEmail} · @{state.userHandle}
             </div>
           </div>
@@ -81,25 +112,72 @@ export default function ProfileSettingsPage() {
           </button>
         </div>
 
-        {!state.signedIn && (
-          <form onSubmit={handleSignIn} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <input
-              className="input-box"
-              placeholder="Your name"
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-            />
-            <input
-              className="input-box"
-              type="email"
-              placeholder="Email address"
-              value={emailInput}
-              onChange={(e) => setEmailInput(e.target.value)}
-            />
-            <button type="submit" className="duo-btn" style={{ width: "100%", padding: "10px 12px", fontSize: 13 }}>
-              Save Profile
+        {state.signedIn ? (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <span style={{ fontSize: 12, color: "#4ade80", fontWeight: 700 }}>Signed in</span>
+            <button
+              type="button"
+              onClick={signOutUser}
+              className="tag"
+              style={{ cursor: "pointer", padding: "6px 10px", background: "rgba(255,255,255,0.1)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)" }}
+            >
+              <LogOut size={12} /> Sign out
             </button>
-          </form>
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <a
+              href="/api/auth/google?next=/settings"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+                width: "100%",
+                padding: "11px 14px",
+                borderRadius: 11,
+                background: "#ffffff",
+                color: "#0f1f18",
+                fontWeight: 800,
+                fontSize: 13.5,
+                textDecoration: "none",
+                border: "1px solid #d1d5db",
+              }}
+            >
+              <GoogleGIcon /> Continue with Google
+            </a>
+
+            {oauthError && (
+              <div style={{ fontSize: 12, color: "#fca5a5", fontWeight: 600 }}>
+                Google Sign-In is almost ready. You can save your profile below for now.
+              </div>
+            )}
+
+            <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "2px 0" }}>
+              <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.16)" }} />
+              <span style={{ fontSize: 11, color: "#a7f3d0", fontWeight: 600 }}>or quick profile</span>
+              <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.16)" }} />
+            </div>
+
+            <form onSubmit={handleManualSave} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <input
+                className="input-box"
+                placeholder="Your name"
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+              />
+              <input
+                className="input-box"
+                type="email"
+                placeholder="Email address"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+              />
+              <button type="submit" className="duo-btn" style={{ width: "100%", padding: "10px 12px", fontSize: 13 }}>
+                Save Profile
+              </button>
+            </form>
+          </div>
         )}
         {authMsg && <div style={{ fontSize: 12, color: "#4ade80", marginTop: 8, fontWeight: 700 }}>{authMsg}</div>}
       </section>
@@ -175,7 +253,7 @@ export default function ProfileSettingsPage() {
                 <MascotAvatar persona={p.id} mood="smug" size={36} />
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 800, color: "var(--ink)" }}>{p.regionLabel}</div>
-                  <div style={{ fontSize: 10.5, color: "var(--ink-2)" }}>Rokda Bhai</div>
+                  <div style={{ fontSize: 12, color: "var(--ink-2)" }}>Rokda Bhai</div>
                 </div>
               </button>
             );
@@ -247,5 +325,13 @@ export default function ProfileSettingsPage() {
         </button>
       </section>
     </>
+  );
+}
+
+export default function ProfileSettingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <ProfileSettingsContent />
+    </Suspense>
   );
 }
