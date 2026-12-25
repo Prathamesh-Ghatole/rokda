@@ -151,10 +151,10 @@ export default function LandingPage() {
               <div className="card-dark" style={{ padding: "11px 13px", marginBottom: 10 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <div>
-                    <div style={{ fontSize: 9.5, color: "var(--accent-haldi)", fontWeight: 800 }}>SAVED THIS MONTH</div>
-                    <div className="rupee" style={{ fontSize: 24, fontWeight: 800, color: "#4ade80" }}>₹2,150</div>
+                    <div style={{ fontSize: 9.5, color: "#6ee7b7", fontWeight: 800 }}>SPENT THIS MONTH</div>
+                    <div className="rupee" style={{ fontSize: 24, fontWeight: 800, color: "#ffffff" }}>₹801</div>
                   </div>
-                  <span className="tag red">🔥 4 Streak</span>
+                  <span className="tag" style={{ background: "#064e3b", color: "#6ee7b7", borderColor: "#10b981" }}>🔥 4 Streak</span>
                 </div>
               </div>
 

@@ -202,11 +202,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="duo-btn"
                 style={{ flex: 1, padding: "9px 10px", fontSize: 12 }}
                 onClick={() => {
-                  recordBackOut(popup.amountInr > 0 ? popup.amountInr : 150);
+                  recordBackOut();
                   dismissPopup();
                 }}
               >
-                {popup.amountInr > 0 ? `${persona.backOutLabel} (+₹${popup.amountInr})` : persona.backOutLabel}
+                {persona.backOutLabel}
               </button>
               <button
                 className="duo-btn danger"

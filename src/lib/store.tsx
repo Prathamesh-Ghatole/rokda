@@ -73,6 +73,8 @@ export interface RokdaState {
   nudgesPaused: boolean;
   watchedApps: string[];
   savedInr: number;
+  monthlyBudgetInr: number;
+  skippedCount: number;
   streakDays: number;
   goalName: string;
   goalTargetInr: number;
@@ -97,6 +99,8 @@ const DEFAULT_STATE: RokdaState = {
   nudgesPaused: false,
   watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto", "Amazon", "Flipkart"],
   savedInr: 2150,
+  monthlyBudgetInr: 5000,
+  skippedCount: 9,
   streakDays: 4,
   goalName: "Goa Trip Goal",
   goalTargetInr: 7500,
@@ -173,7 +177,7 @@ interface RokdaContextValue {
   toggleWatchedApp: (app: string) => void;
   setNudgesPaused: (paused: boolean) => void;
   setAppLang: (lang: AppLang) => void;
-  recordBackOut: (savedDelta: number) => void;
+  recordBackOut: () => void;
   recordPayAnyway: () => void;
   addHabit: (entry: Omit<HabitEntry, "id" | "lastSeen">) => void;
   addSplit: (split: Omit<VasooliSplit, "id" | "createdAt">) => void;
@@ -241,10 +245,10 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
-  const recordBackOut = (savedDelta: number) => {
+  const recordBackOut = () => {
     setState((prev) => ({
       ...prev,
-      savedInr: prev.savedInr + savedDelta,
+      skippedCount: (prev.skippedCount ?? 0) + 1,
       streakDays: prev.streakDays + 1,
     }));
   };
@@ -365,18 +369,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Pick a fresh unseen instant line so it NEVER repeats even before the live Sarvam 105B line arrives
-    const unseenLocal = persona.sampleRoasts.filter((r) => !state.recentRoasts.includes(r));
-    const fallback =
-      unseenLocal.length > 0
-        ? unseenLocal[Math.floor(Math.random() * unseenLocal.length)]
-        : persona.sampleRoasts[Math.floor(Math.random() * persona.sampleRoasts.length)];
-
-    setState((prev) => ({
-      ...prev,
-      recentRoasts: [fallback, ...prev.recentRoasts].slice(0, 25),
-    }));
-
+    // Fetch the final line cleanly before showing popup (or fall back once) — NEVER overwrite a visible notification!
     const payload =
       mode === "tapri"
         ? {
@@ -428,17 +421,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
                   mood: "suspicious" as const,
                 };
 
-    setPopup({
-      open: true,
-      type: mode === "meme" ? "meme" : "pre_spend",
-      appName: payload.appName,
-      merchant: payload.merchant,
-      amountInr: payload.amountInr,
-      roastLine: fallback,
-      mood: payload.mood,
-      sourceTag: payload.sourceTag,
-    });
-
+    let finalLine = "";
     try {
       const res = await fetch("/api/roast", {
         method: "POST",
@@ -460,17 +443,35 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       });
       if (res.ok) {
         const data = await res.json();
-        if (data?.line) {
-          setPopup((curr) => (curr && curr.open ? { ...curr, roastLine: data.line } : curr));
-          setState((prev) => ({
-            ...prev,
-            recentRoasts: [data.line, ...prev.recentRoasts].slice(0, 20),
-          }));
-        }
+        if (data?.line) finalLine = String(data.line);
       }
     } catch {
-      // Keep the instant pre-warmed line smoothly
+      // Fall back to unseen local line below
     }
+
+    if (!finalLine) {
+      const unseenLocal = persona.sampleRoasts.filter((r) => !state.recentRoasts.includes(r));
+      finalLine =
+        unseenLocal.length > 0
+          ? unseenLocal[Math.floor(Math.random() * unseenLocal.length)]
+          : persona.sampleRoasts[Math.floor(Math.random() * persona.sampleRoasts.length)];
+    }
+
+    setState((prev) => ({
+      ...prev,
+      recentRoasts: [finalLine, ...prev.recentRoasts].slice(0, 25),
+    }));
+
+    setPopup({
+      open: true,
+      type: mode === "meme" ? "meme" : "pre_spend",
+      appName: payload.appName,
+      merchant: payload.merchant,
+      amountInr: payload.amountInr,
+      roastLine: finalLine,
+      mood: payload.mood,
+      sourceTag: payload.sourceTag,
+    });
   };
 
   const dismissPopup = () => setPopup(null);

@@ -20,23 +20,37 @@ export default function MobileHomePage() {
           .join(" & ")
       : "All settled";
 
-  const goalPct = Math.min(100, Math.round((state.savedInr / Math.max(1, state.goalTargetInr)) * 100));
+  const spentThisMonth = state.transactions.reduce((sum, tx) => sum + tx.amountInr, 0);
+  const budgetLeft = Math.max(0, (state.monthlyBudgetInr || 5000) - spentThisMonth);
+  const budgetUsedPct = Math.min(100, Math.round((spentThisMonth / Math.max(1, state.monthlyBudgetInr || 5000)) * 100));
+  const goalPct = Math.max(0, 100 - budgetUsedPct);
 
   return (
     <>
-      <section className="card-dark" style={{ padding: "14px 16px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <section className="card-dark" style={{ padding: "15px 16px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
-            <div style={{ fontSize: 10.5, color: "var(--accent-haldi)", fontWeight: 800, letterSpacing: "0.06em" }}>
-              {t.savedThisMonth}
+            <div style={{ fontSize: 10.5, color: "#6ee7b7", fontWeight: 800, letterSpacing: "0.06em" }}>
+              SPENT THIS MONTH
             </div>
-            <div className="rupee" style={{ fontSize: 30, fontWeight: 800, color: "#4ade80", marginTop: 2 }}>
-              ₹{state.savedInr.toLocaleString("en-IN")}
+            <div className="rupee" style={{ fontSize: 30, fontWeight: 800, color: "#ffffff", marginTop: 2 }}>
+              ₹{spentThisMonth.toLocaleString("en-IN")}
+            </div>
+            <div style={{ fontSize: 12, color: "#a7f3d0", marginTop: 2 }}>
+              ₹{budgetLeft.toLocaleString("en-IN")} left of ₹{(state.monthlyBudgetInr || 5000).toLocaleString("en-IN")} budget
             </div>
           </div>
-          <span className="tag red" style={{ fontSize: 12.5, padding: "6px 11px" }}>
-            🔥 {state.streakDays} Streak
-          </span>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
+            <span className="tag" style={{ fontSize: 12, padding: "5px 10px", background: "#064e3b", color: "#6ee7b7", borderColor: "#10b981" }}>
+              🔥 {state.streakDays} Streak
+            </span>
+            <span style={{ fontSize: 11.5, color: "#d1fae5", fontWeight: 700 }}>
+              {state.skippedCount ?? 9} impulses skipped
+            </span>
+          </div>
+        </div>
+        <div style={{ height: 6, background: "#1b362a", borderRadius: 99, marginTop: 12, overflow: "hidden" }}>
+          <div style={{ width: `${budgetUsedPct}%`, height: "100%", background: budgetUsedPct > 80 ? "#ef4444" : "#34d399" }} />
         </div>
       </section>
 
