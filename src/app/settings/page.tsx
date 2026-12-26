@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { User, Share2, LogOut } from "lucide-react";
 import { PERSONAS } from "@/lib/personas";
@@ -31,19 +31,27 @@ function ProfileSettingsContent() {
     setPersonaId,
     setAgeGroup,
     setProfession,
+    setWeeklyBudgetInr,
     toggleWatchedApp,
     setNudgesPaused,
     setVoiceRoastsEnabled,
+    setRoundUpEnabled,
+    setDevanagariDigits,
     setAppLang,
     signInUser,
     signOutUser,
+    seedDemoData,
     wipeAllData,
   } = useRokda();
 
   const [nameInput, setNameInput] = useState(state.userName);
   const [emailInput, setEmailInput] = useState(state.userEmail);
+  const [budgetDraft, setBudgetDraft] = useState(String(state.weeklyBudgetInr || 1500));
   const [authMsg, setAuthMsg] = useState("");
   const [copiedInvite, setCopiedInvite] = useState(false);
+  const [demoToolsVisible, setDemoToolsVisible] = useState(false);
+  const [demoSeededMsg, setDemoSeededMsg] = useState(false);
+  const longPressRef = useRef<number | null>(null);
 
   const handleManualSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -258,6 +266,32 @@ function ProfileSettingsContent() {
         </div>
       </section>
 
+      {/* Weekly Budget (Keyboard-dismiss on Enter) */}
+      <section className="card">
+        <label htmlFor="settings-weekly-budget" className="card-title" style={{ display: "block", fontSize: 13.5, marginBottom: 8 }}>
+          {t.weeklyBudgetLabel}
+        </label>
+        <input
+          id="settings-weekly-budget"
+          className="input-box"
+          type="number"
+          inputMode="numeric"
+          min={100}
+          step={100}
+          value={budgetDraft}
+          onChange={(e) => {
+            setBudgetDraft(e.target.value);
+            const parsed = Number(e.target.value);
+            if (parsed >= 100) setWeeklyBudgetInr(parsed);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.currentTarget.blur();
+            }
+          }}
+        />
+      </section>
+
       {/* What do you do? */}
       <section className="card">
         <label htmlFor="settings-work" className="card-title" style={{ display: "block", fontSize: 13.5, marginBottom: 8 }}>
@@ -310,8 +344,74 @@ function ProfileSettingsContent() {
         </p>
       </section>
 
-      {/* Spend Alerts + Voice Roasts (Hardware-style stepped toggles) + Clear Data */}
+      {/* Spend Alerts + Voice Roasts + Round-Up + Devanagari Numerals + Clear Data */}
       <section className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={state.roundUpEnabled}
+          onClick={() => setRoundUpEnabled(!state.roundUpEnabled)}
+          style={{
+            width: "100%",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 10,
+            padding: "10px 12px",
+            borderRadius: 8,
+            border: "1.5px solid var(--border-ink)",
+            background: "#ffffff",
+            cursor: "pointer",
+            textAlign: "left",
+            color: "var(--ink)",
+          }}
+        >
+          <div>
+            <div style={{ fontFamily: "var(--font-display)", fontSize: 13.5, fontWeight: 800 }}>
+              {t.roundUpLabel}
+            </div>
+            <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
+              {t.roundUpSub}
+            </div>
+          </div>
+          <span className={`hw-toggle ${state.roundUpEnabled ? "on" : ""}`} aria-hidden="true">
+            <span className="hw-toggle-knob" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={state.devanagariDigits}
+          onClick={() => setDevanagariDigits(!state.devanagariDigits)}
+          style={{
+            width: "100%",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 10,
+            padding: "10px 12px",
+            borderRadius: 8,
+            border: "1.5px solid var(--border-ink)",
+            background: "#ffffff",
+            cursor: "pointer",
+            textAlign: "left",
+            color: "var(--ink)",
+          }}
+        >
+          <div>
+            <div style={{ fontFamily: "var(--font-display)", fontSize: 13.5, fontWeight: 800 }}>
+              {t.devanagariDigitsLabel}
+            </div>
+            <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
+              {t.devanagariDigitsSub}
+            </div>
+          </div>
+          <span className={`hw-toggle ${state.devanagariDigits ? "on" : ""}`} aria-hidden="true">
+            <span className="hw-toggle-knob" />
+          </span>
+        </button>
+
         <button
           type="button"
           role="switch"
@@ -369,6 +469,44 @@ function ProfileSettingsContent() {
         <button className="duo-btn danger" style={{ width: "100%", fontSize: 12 }} onClick={wipeAllData}>
           {t.clearData}
         </button>
+
+        {demoToolsVisible && (
+          <button
+            type="button"
+            className="duo-btn ghost step-in"
+            style={{ width: "100%", fontSize: 12 }}
+            onClick={() => {
+              seedDemoData();
+              setDemoSeededMsg(true);
+              setTimeout(() => setDemoSeededMsg(false), 2500);
+            }}
+          >
+            {demoSeededMsg ? "Demo seed data restored!" : "Restore Demo Seed Data"}
+          </button>
+        )}
+
+        <div
+          style={{
+            textAlign: "center",
+            fontFamily: "var(--font-mono)",
+            fontSize: 11,
+            color: "var(--ink-muted)",
+            paddingTop: 4,
+            userSelect: "none",
+            cursor: "pointer",
+          }}
+          onPointerDown={() => {
+            longPressRef.current = window.setTimeout(() => setDemoToolsVisible((v) => !v), 550);
+          }}
+          onPointerUp={() => {
+            if (longPressRef.current) window.clearTimeout(longPressRef.current);
+          }}
+          onPointerLeave={() => {
+            if (longPressRef.current) window.clearTimeout(longPressRef.current);
+          }}
+        >
+          Rokda v1.0 · hold for demo mode
+        </div>
       </section>
     </>
   );

@@ -303,8 +303,10 @@ h1, h2, h3, .card-title {
   to { transform: translateY(13px); }
 }
 
-/* Tactile Stepped Buttons in RBI ₹500 Emerald */
+/* Tactile Stepped Buttons in RBI ₹500 Emerald + 200ms Brush-Stroke Ink Splash */
 .duo-btn {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -324,6 +326,26 @@ h1, h2, h3, .card-title {
   transition: transform 80ms steps(2), border-bottom-width 80ms steps(2), background 100ms steps(2);
 }
 
+.duo-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle at center, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.14) 48%, transparent 62%);
+  transform: scale(0);
+  opacity: 0;
+}
+
+.duo-btn:active::after {
+  animation: ink-splash 200ms steps(3) forwards;
+}
+
+@keyframes ink-splash {
+  0% { transform: scale(0.15); opacity: 0.9; }
+  70% { transform: scale(1.25); opacity: 0.45; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
 .duo-btn:hover {
   background: var(--accent-emerald-deep);
 }
@@ -337,6 +359,13 @@ h1, h2, h3, .card-title {
   background: var(--accent-sindoor);
   border-color: #991b1b;
   color: #ffffff;
+  transition: transform 150ms steps(2), border-bottom-width 150ms steps(2), filter 150ms steps(2);
+}
+
+.duo-btn.danger:active {
+  transform: translateY(1px);
+  border-bottom-width: 2px;
+  filter: brightness(0.92);
 }
 
 .duo-btn.safe {
@@ -691,12 +720,74 @@ h1, h2, h3, .card-title {
   transform: rotate(-18deg);
 }
 
+/* Daily ₹-Cap Breach Thermal Banner */
+.thermal-banner {
+  background: #ffffff;
+  border: 1.5px solid var(--accent-sindoor);
+  border-left: 4px solid var(--accent-sindoor);
+  border-radius: 0;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Bahi-Khata Ruled Skeleton Rows (Zero CLS while localStorage hydrates) */
+.skeleton-row {
+  min-height: 56px;
+  padding: 10px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid rgba(15, 23, 20, 0.08);
+}
+
+.skeleton-bar {
+  height: 12px;
+  background: #e4eae6;
+  border-radius: 3px;
+  animation: skel-pulse 900ms steps(3) infinite alternate;
+}
+
+@keyframes skel-pulse {
+  from { opacity: 0.45; }
+  to { opacity: 0.95; }
+}
+
+@keyframes coin-pop {
+  0% { transform: translateY(4px) scale(0.85); opacity: 0; }
+  60% { transform: translateY(-2px) scale(1.06); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.coin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1.5px solid var(--accent-gold);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #92400e;
+  background: #ffffff;
+  animation: coin-pop 280ms steps(3) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .streak-flame,
   .streak-flame-icon,
   .nyt-svg,
   .step-in,
-  .scan-line {
+  .scan-line,
+  .duo-btn::after,
+  .skeleton-bar,
+  .coin-badge {
     animation: none !important;
     transition: none !important;
   }

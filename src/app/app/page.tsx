@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Mic, Flame } from "lucide-react";
+import { Mic, Flame, X } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { WrappedModal } from "@/components/WrappedModal";
 import { MascotAvatar, getBudgetMood } from "@/components/MascotAvatar";
@@ -13,7 +13,7 @@ const DEMO_CYCLE: ("gpay" | "swiggy" | "amazon" | "postspend")[] = ["gpay", "swi
 const WEEK_DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
 export default function MobileHomePage() {
-  const { state, persona, t, triggerLivePopup } = useRokda();
+  const { state, persona, t, triggerLivePopup, dismissDailyBanner } = useRokda();
   const [wrappedOpen, setWrappedOpen] = useState(false);
   const [demoIdx, setDemoIdx] = useState(0);
 
@@ -36,6 +36,19 @@ export default function MobileHomePage() {
   const liveMood = getBudgetMood(spentThisWeek, weeklyBudget);
   const flame = getStreakFlameState(state.transactions, weeklyBudget);
 
+  // Rolling 7-day "You could've saved ₹X this week" = skippedCount * avgHabitAmount
+  const avgHabitAmount =
+    state.habits.length > 0
+      ? Math.round(state.habits.reduce((s, h) => s + h.amountInr, 0) / state.habits.length)
+      : 45;
+  const couldHaveSavedInr = (state.skippedCount ?? 0) * avgHabitAmount;
+
+  // Daily ₹-cap breach banner (todaySpend > weeklyBudget / 7), dismissable per day
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const dailyCap = weeklyBudget / 7;
+  const showDailyBreachBanner =
+    flame.todaySpendInr > dailyCap && state.dailyBannerDismissedDay !== todayIso;
+
   const handleCycleDemo = () => {
     const mode = DEMO_CYCLE[demoIdx % DEMO_CYCLE.length];
     setDemoIdx((i) => i + 1);
@@ -44,6 +57,25 @@ export default function MobileHomePage() {
 
   return (
     <>
+      {/* P0: Slim Thermal-Paper Daily ₹-Cap Breach Banner (Dismissable, 24h) */}
+      {showDailyBreachBanner && (
+        <div className="thermal-banner step-in" role="status">
+          <div style={{ display: "flex", alignItems: "baseline", gap: 5, flexWrap: "wrap" }}>
+            <span>{t.dailyCapBreached}</span>
+            <Rupee amount={budgetLeft} size={12.5} color="var(--accent-sindoor)" />
+            <span style={{ color: "var(--ink-muted)" }}>{t.leftThisWeek}</span>
+          </div>
+          <button
+            type="button"
+            onClick={dismissDailyBanner}
+            aria-label="Dismiss daily limit banner"
+            style={{ background: "none", border: "none", color: "var(--ink-muted)", cursor: "pointer", padding: 2 }}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       {/* Bilingual Weekly Budget Hero — White card + emerald top-rule + Bhai peeking over the number */}
       <section className="card-top-rule" style={{ padding: "14px 16px 14px", position: "relative" }}>
         {overBudget && (
@@ -115,6 +147,22 @@ export default function MobileHomePage() {
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* P0: "You could've saved ₹X this week" Rolling 7-day Counter */}
+      <section className="card-khata" style={{ padding: "11px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+        <div>
+          <div className="devanagari-eyebrow">{t.couldHaveSavedDeva}</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", marginTop: 1 }}>
+            {t.couldHaveSaved}
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+          <Rupee amount={couldHaveSavedInr} size={22} color="var(--accent-emerald-deep)" />
+          {state.roundUpEnabled && state.lastRoundUpDeltaInr > 0 && (
+            <span className="coin-badge">+₹{state.lastRoundUpDeltaInr} → {state.goalName}</span>
+          )}
         </div>
       </section>
 

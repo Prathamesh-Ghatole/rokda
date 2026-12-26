@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import { ScanLine, Check, UserPlus, Camera, Pencil, Hourglass } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { Rupee } from "@/components/Rupee";
+import { NoteGaddiIcon } from "@/components/NoteGaddiIcon";
 
 interface ReceiptItem {
   name: string;
@@ -41,7 +42,7 @@ function ReceiptTearEdge() {
 }
 
 export default function VasooliPage() {
-  const { state, addSplit, toggleFriendPaid, addFriend } = useRokda();
+  const { state, t, addSplit, toggleFriendPaid, addFriend } = useRokda();
   const [receiptTitle, setReceiptTitle] = useState(DEFAULT_RECEIPT.title);
   const [items, setItems] = useState<ReceiptItem[]>(DEFAULT_RECEIPT.items);
   const [editMode, setEditMode] = useState(false);
@@ -326,6 +327,17 @@ export default function VasooliPage() {
         </div>
 
         <div style={{ display: "flex", flexDirection: "column" }}>
+          {state.splits.length === 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0" }}>
+              <NoteGaddiIcon size={26} />
+              <div>
+                <div className="devanagari-eyebrow">कोई बाकी वसूली नहीं</div>
+                <div style={{ fontSize: 12.5, color: "var(--ink-muted)", marginTop: 2 }}>
+                  {t.emptyVasooliPrompt}
+                </div>
+              </div>
+            </div>
+          )}
           {state.splits.map((split, idx) => {
             const unpaid = split.friends.filter((f) => !f.paid);
             const paidOthers = split.friends.filter((f) => f.paid && f.name !== "You");

@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { useCountUp } from "@/lib/countup";
+import { useRokda } from "@/lib/store";
 
 interface RupeeProps {
   amount: number;
@@ -15,7 +17,8 @@ interface RupeeProps {
 /**
  * The Rokda ₹ Lockup:
  * - ₹ glyph in Bricolage Grotesque 800 with 1px tracking kern
- * - Digits in JetBrains Mono tabular-nums
+ * - Digits in JetBrains Mono tabular-nums with 400ms easeOutQuart count-up
+ * - Optional Devanagari numerals (१,२,३) when enabled in Settings
  * - Optional tiny sindoor red "leak dot" prefix when matched to a repeat-UPI in the ledger
  */
 export function Rupee({
@@ -27,8 +30,18 @@ export function Rupee({
   className = "",
   style,
 }: RupeeProps) {
-  const formatted = Math.abs(Math.round(amount)).toLocaleString("en-IN");
-  const isNeg = amount < 0;
+  const animated = useCountUp(Math.round(amount), 400);
+  let useDeva = false;
+  try {
+    const { state } = useRokda();
+    useDeva = Boolean(state.devanagariDigits);
+  } catch {
+    useDeva = false;
+  }
+
+  const locale = useDeva ? "hi-IN-u-nu-deva" : "en-IN";
+  const formatted = Math.abs(animated).toLocaleString(locale);
+  const isNeg = animated < 0;
 
   return (
     <span

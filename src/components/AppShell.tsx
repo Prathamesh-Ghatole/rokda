@@ -306,6 +306,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="duo-btn danger"
                 style={{ padding: "9px 12px", fontSize: 12 }}
                 onClick={() => {
+                  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+                    navigator.vibrate(30);
+                  }
                   recordPayAnyway();
                   dismissPopup();
                 }}

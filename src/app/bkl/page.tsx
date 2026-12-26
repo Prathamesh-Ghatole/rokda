@@ -5,9 +5,10 @@ import { Mic, Square } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "@/components/MascotAvatar";
 import { Rupee } from "@/components/Rupee";
+import { NoteGaddiIcon } from "@/components/NoteGaddiIcon";
 
 export default function BklPage() {
-  const { state, persona, addHabit } = useRokda();
+  const { state, hydrated, persona, t, addHabit } = useRokda();
   const [recording, setRecording] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("");
   const [brokeVerdict, setBrokeVerdict] = useState("");
@@ -176,14 +177,25 @@ export default function BklPage() {
           </span>
         </div>
 
-        {state.habits.length === 0 ? (
-          <div style={{ fontSize: 13, color: "var(--ink-2)", lineHeight: "28px" }}>
-            <p>
-              Mumbai, 2019. Siddhivinayak ke saamne ₹51 prasad ke liye card decline ho gaya tha. Us raat Bhai ne pehli baar bahi-khata kholi.
-            </p>
-            <p style={{ marginTop: 8, fontWeight: 800, color: "var(--ink)" }}>
-              Teri kahani yahaan likhi jaayegi. Shuru kar.
-            </p>
+        {!hydrated ? (
+          <div style={{ display: "flex", flexDirection: "column" }} aria-label="Loading ledger">
+            {[0, 1, 2].map((n) => (
+              <div key={n} className="skeleton-row" style={{ borderTop: n === 0 ? "none" : undefined }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, width: "62%" }}>
+                  <div className="skeleton-bar" style={{ width: "75%" }} />
+                  <div className="skeleton-bar" style={{ width: "48%", height: 9 }} />
+                </div>
+                <div className="skeleton-bar" style={{ width: 46, height: 15 }} />
+              </div>
+            ))}
+          </div>
+        ) : state.habits.length === 0 ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0" }}>
+            <NoteGaddiIcon size={28} />
+            <div style={{ fontSize: 12.5, color: "var(--ink-2)", lineHeight: 1.5 }}>
+              <div className="devanagari-eyebrow">खाता अभी खाली है</div>
+              <div>Teri kahani yahaan likhi jaayegi. Shuru kar.</div>
+            </div>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column" }}>
@@ -267,10 +279,28 @@ export default function BklPage() {
         <div className="card-title" style={{ marginBottom: 8 }}>
           Recent Transactions
         </div>
-        {state.transactions.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--ink-muted)" }}>
-            No transactions yet. New UPI and bank email alerts appear here automatically.
-          </p>
+        {!hydrated ? (
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {[0, 1, 2].map((n) => (
+              <div key={n} className="skeleton-row" style={{ borderTop: n === 0 ? "none" : undefined }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, width: "60%" }}>
+                  <div className="skeleton-bar" style={{ width: "70%" }} />
+                  <div className="skeleton-bar" style={{ width: "44%", height: 9 }} />
+                </div>
+                <div className="skeleton-bar" style={{ width: 42, height: 14 }} />
+              </div>
+            ))}
+          </div>
+        ) : state.transactions.length === 0 ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0" }}>
+            <NoteGaddiIcon size={26} />
+            <div>
+              <div className="devanagari-eyebrow">कोई लेन-देन नहीं</div>
+              <p style={{ fontSize: 12.5, color: "var(--ink-muted)", marginTop: 2 }}>
+                {t.emptyBklPrompt}
+              </p>
+            </div>
+          </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column" }}>
             {state.transactions.map((tx, idx) => {

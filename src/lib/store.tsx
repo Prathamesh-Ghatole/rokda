@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import type { AgeGroup } from "@/lib/sarvam";
 import { getPersona, type PersonaConfig, type PersonaId } from "@/lib/personas";
 import { getUiCopy, type AppLang, type UiCopy } from "@/lib/i18n";
+import { calcRoundUpDelta } from "@/lib/countup";
 
 export interface HabitEntry {
   id: string;
@@ -73,6 +74,10 @@ export interface RokdaState {
   appLang: AppLang;
   nudgesPaused: boolean;
   voiceRoastsEnabled: boolean;
+  roundUpEnabled: boolean;
+  devanagariDigits: boolean;
+  dailyBannerDismissedDay?: string;
+  lastRoundUpDeltaInr: number;
   watchedApps: string[];
   savedInr: number;
   monthlyBudgetInr: number;
@@ -98,9 +103,12 @@ const DEFAULT_STATE: RokdaState = {
   ageGroup: "18-22",
   profession: "",
   personaId: "vasooli",
-  appLang: "en",
+  appLang: "hinglish",
   nudgesPaused: false,
   voiceRoastsEnabled: true,
+  roundUpEnabled: false,
+  devanagariDigits: false,
+  lastRoundUpDeltaInr: 0,
   watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto", "Amazon", "Flipkart"],
   savedInr: 2150,
   monthlyBudgetInr: 5000,
@@ -171,6 +179,7 @@ const STORAGE_KEY = "rokda_state_v1";
 
 interface RokdaContextValue {
   state: RokdaState;
+  hydrated: boolean;
   persona: PersonaConfig;
   t: UiCopy;
   popup: LivePopupState | null;
@@ -179,9 +188,13 @@ interface RokdaContextValue {
   setPersonaId: (id: PersonaId) => void;
   setAgeGroup: (age: AgeGroup) => void;
   setProfession: (profession: string) => void;
+  setWeeklyBudgetInr: (budget: number) => void;
   toggleWatchedApp: (app: string) => void;
   setNudgesPaused: (paused: boolean) => void;
   setVoiceRoastsEnabled: (enabled: boolean) => void;
+  setRoundUpEnabled: (enabled: boolean) => void;
+  setDevanagariDigits: (enabled: boolean) => void;
+  dismissDailyBanner: () => void;
   setAppLang: (lang: AppLang) => void;
   recordBackOut: () => void;
   recordPayAnyway: () => void;
@@ -193,6 +206,7 @@ interface RokdaContextValue {
   signOutUser: () => Promise<void>;
   triggerLivePopup: (mode: "gpay" | "swiggy" | "amazon" | "postspend" | "tapri" | "meme") => Promise<void>;
   dismissPopup: () => void;
+  seedDemoData: () => void;
   wipeAllData: () => void;
 }
 
@@ -209,6 +223,11 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       if (raw) {
         const parsed = JSON.parse(raw);
         setState((prev) => ({ ...prev, ...parsed }));
+      } else if (typeof navigator !== "undefined") {
+        // Default to Hinglish for Indian locales (en-IN, hi*, mr*), English otherwise
+        const lang = (navigator.language || "").toLowerCase();
+        const isIndianLocale = lang.startsWith("en-in") || lang.startsWith("hi") || lang.startsWith("mr");
+        setState((prev) => ({ ...prev, appLang: isIndianLocale ? "hinglish" : "en" }));
       }
     } catch {
       // Ignore corrupt storage
@@ -271,8 +290,14 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const setPersonaId = (personaId: PersonaId) => setState((prev) => ({ ...prev, personaId }));
   const setAgeGroup = (ageGroup: AgeGroup) => setState((prev) => ({ ...prev, ageGroup }));
   const setProfession = (profession: string) => setState((prev) => ({ ...prev, profession }));
+  const setWeeklyBudgetInr = (weeklyBudgetInr: number) =>
+    setState((prev) => ({ ...prev, weeklyBudgetInr: Math.max(100, Math.round(weeklyBudgetInr) || 1500) }));
   const setNudgesPaused = (nudgesPaused: boolean) => setState((prev) => ({ ...prev, nudgesPaused }));
   const setVoiceRoastsEnabled = (voiceRoastsEnabled: boolean) => setState((prev) => ({ ...prev, voiceRoastsEnabled }));
+  const setRoundUpEnabled = (roundUpEnabled: boolean) => setState((prev) => ({ ...prev, roundUpEnabled }));
+  const setDevanagariDigits = (devanagariDigits: boolean) => setState((prev) => ({ ...prev, devanagariDigits }));
+  const dismissDailyBanner = () =>
+    setState((prev) => ({ ...prev, dailyBannerDismissedDay: new Date().toISOString().slice(0, 10) }));
   const setAppLang = (appLang: AppLang) => setState((prev) => ({ ...prev, appLang }));
 
   const toggleWatchedApp = (app: string) => {
@@ -298,12 +323,16 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
   const addHabit = (entry: Omit<HabitEntry, "id" | "lastSeen">) => {
     setState((prev) => {
+      const roundUpDelta = prev.roundUpEnabled ? calcRoundUpDelta(entry.amountInr) : 0;
+      const savedInr = prev.savedInr + roundUpDelta;
       const existing = prev.habits.find(
         (h) => h.upiId.toLowerCase() === entry.upiId.toLowerCase() && h.amountInr === entry.amountInr
       );
       if (existing) {
         return {
           ...prev,
+          savedInr,
+          lastRoundUpDeltaInr: roundUpDelta,
           habits: prev.habits.map((h) =>
             h.id === existing.id
               ? { ...h, count: h.count + entry.count, label: entry.label || h.label, lastSeen: "Just now" }
@@ -313,6 +342,8 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       }
       return {
         ...prev,
+        savedInr,
+        lastRoundUpDeltaInr: roundUpDelta,
         habits: [
           { ...entry, id: `h_${Date.now()}`, lastSeen: "Just now" },
           ...prev.habits,
@@ -528,15 +559,29 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
   const dismissPopup = () => setPopup(null);
 
+  const seedDemoData = () => {
+    setState((prev) => ({
+      ...DEFAULT_STATE,
+      onboarded: true,
+      signedIn: prev.signedIn,
+      userName: prev.userName,
+      userEmail: prev.userEmail,
+      userHandle: prev.userHandle,
+      appLang: prev.appLang,
+      personaId: prev.personaId,
+    }));
+  };
+
   const wipeAllData = () => {
     localStorage.removeItem(STORAGE_KEY);
-    setState({ ...DEFAULT_STATE, onboarded: true, habits: [], splits: [], savedInr: 0, streakDays: 0, recentRoasts: [] });
+    setState({ ...DEFAULT_STATE, onboarded: true, habits: [], transactions: [], splits: [], savedInr: 0, streakDays: 0, recentRoasts: [] });
   };
 
   return (
     <RokdaContext.Provider
       value={{
         state,
+        hydrated,
         persona,
         t,
         popup,
@@ -545,9 +590,13 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         setPersonaId,
         setAgeGroup,
         setProfession,
+        setWeeklyBudgetInr,
         toggleWatchedApp,
         setNudgesPaused,
         setVoiceRoastsEnabled,
+        setRoundUpEnabled,
+        setDevanagariDigits,
+        dismissDailyBanner,
         setAppLang,
         recordBackOut,
         recordPayAnyway,
@@ -559,6 +608,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         signOutUser,
         triggerLivePopup,
         dismissPopup,
+        seedDemoData,
         wipeAllData,
       }}
     >
