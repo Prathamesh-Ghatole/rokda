@@ -132,17 +132,30 @@ export default function LandingPage() {
     const audio = new Audio(LANDING_MUMMY_AUDIO);
     callAudioRef.current = audio;
 
-    const fallbackEnd = window.setTimeout(() => finishLandingCall(), 11_000);
+    // Only use a fallback timer if playback fails or stalls — never cut off playing audio mid-sentence!
+    const fallbackEnd = window.setTimeout(() => finishLandingCall(), 24_000);
     callTimerRef.current = fallbackEnd;
 
-    audio.onended = () => {
+    audio.onplaying = () => {
       window.clearTimeout(fallbackEnd);
-      callTimerRef.current = window.setTimeout(() => finishLandingCall(), 300);
+      const durMs =
+        Number.isFinite(audio.duration) && audio.duration > 0
+          ? Math.ceil(audio.duration * 1000) + 1500
+          : 24_000;
+      callTimerRef.current = window.setTimeout(() => finishLandingCall(), durMs);
+    };
+    audio.onended = () => {
+      if (callTimerRef.current) window.clearTimeout(callTimerRef.current);
+      callTimerRef.current = window.setTimeout(() => finishLandingCall(), 350);
     };
     audio.onerror = () => {
-      // Fallback timer cleanly finishes and reveals feature card
+      window.clearTimeout(fallbackEnd);
+      callTimerRef.current = window.setTimeout(() => finishLandingCall(), 4000);
     };
-    audio.play().catch(() => {});
+    audio.play().catch(() => {
+      window.clearTimeout(fallbackEnd);
+      callTimerRef.current = window.setTimeout(() => finishLandingCall(), 4000);
+    });
   };
 
   // Two-stage hard-stop scroll gate:
