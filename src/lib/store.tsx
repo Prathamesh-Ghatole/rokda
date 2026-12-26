@@ -113,8 +113,8 @@ const DEFAULT_STATE: RokdaState = {
   habits: [
     {
       id: "h1",
-      upiId: "raju.pan@okaxis",
-      label: "Cigarette",
+      upiId: "raju.tapri@okaxis",
+      label: "Tapri Chai",
       amountInr: 18,
       count: 14,
       source: "popup",
@@ -146,7 +146,7 @@ const DEFAULT_STATE: RokdaState = {
     { id: "f4", friendName: "Riya", friendHandle: "riya", joined: true },
   ],
   transactions: [
-    { id: "tx1", upiId: "raju.pan@okaxis", merchant: "Raju Panthela", label: "Tapri", amountInr: 18, source: "android_notification", createdAt: "35m ago" },
+    { id: "tx1", upiId: "raju.tapri@okaxis", merchant: "Raju Tapri", label: "Tapri Chai", amountInr: 18, source: "android_notification", createdAt: "35m ago" },
     { id: "tx2", upiId: "sharma.kirana@ybl", merchant: "Sharma Kirana", label: "Monster Can", amountInr: 125, source: "voice", createdAt: "5h ago" },
     { id: "tx3", upiId: "swiggy.upi@axisbank", merchant: "Swiggy · Behrouz", label: "Late-night Food", amountInr: 420, source: "gmail_sync", createdAt: "Yesterday" },
     { id: "tx4", upiId: "zepto.pay@icici", merchant: "Zepto", label: "Midnight Snacks", amountInr: 238, source: "android_notification", createdAt: "2d ago" },
