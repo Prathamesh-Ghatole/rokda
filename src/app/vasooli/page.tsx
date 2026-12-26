@@ -57,6 +57,10 @@ export default function VasooliPage() {
   const participantCount = selectedFriends.length + 1; // + You
   const perHeadLive = Math.round(totalInr / Math.max(1, participantCount));
 
+  // Synced 1-to-1 with /app Vasooli pending counter
+  const pendingFriendsAll = state.splits.flatMap((s) => s.friends.filter((f) => !f.paid));
+  const pendingTotalAll = pendingFriendsAll.reduce((sum, f) => sum + f.shareInr, 0);
+
   const toggleSelectFriend = (name: string) => {
     setSelectedFriends((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
   };
@@ -322,8 +326,17 @@ export default function VasooliPage() {
 
       {/* Active Vasooli Splits */}
       <section className="card" style={{ padding: "14px 16px" }}>
-        <div className="card-title" style={{ marginBottom: 10 }}>
-          Active Splits
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
+          <div className="card-title">Active Splits</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", display: "inline-flex", alignItems: "baseline", gap: 4 }}>
+            <span>Pending ({pendingFriendsAll.length}):</span>
+            <Rupee
+              amount={pendingTotalAll}
+              leak={pendingTotalAll > 0}
+              size={13.5}
+              color={pendingTotalAll > 0 ? "var(--accent-sindoor)" : "var(--accent-emerald-deep)"}
+            />
+          </div>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column" }}>
@@ -357,8 +370,15 @@ export default function VasooliPage() {
                   borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                  <span className="card-title" style={{ fontSize: 14.5 }}>{split.title}</span>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
+                  <div>
+                    <span className="card-title" style={{ fontSize: 14.5 }}>{split.title}</span>
+                    {unpaid.length > 0 && (
+                      <div style={{ fontSize: 11.5, color: "var(--accent-sindoor)", fontWeight: 700, marginTop: 1 }}>
+                        ₹{unpaid.reduce((s, f) => s + f.shareInr, 0).toLocaleString("en-IN")} pending · {unpaid.length} left
+                      </div>
+                    )}
+                  </div>
                   <Rupee amount={split.totalInr} size={15} color="var(--ink)" />
                 </div>
 
