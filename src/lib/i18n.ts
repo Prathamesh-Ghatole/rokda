@@ -41,6 +41,8 @@ export interface UiCopy {
   spendAlerts: string;
   clearData: string;
   age: string;
+  streakUnit: string;
+  streakDecayedHint: string;
 }
 
 const EN: UiCopy = {
@@ -59,6 +61,8 @@ const EN: UiCopy = {
   spendAlerts: "Spend Alerts",
   clearData: "Clear All Data",
   age: "Age",
+  streakUnit: "d streak",
+  streakDecayedHint: "Daily cap crossed, streak tilting",
 };
 
 const DICT: Record<AppLang, UiCopy> = {
@@ -79,6 +83,8 @@ const DICT: Record<AppLang, UiCopy> = {
     spendAlerts: "खर्चा अलर्ट",
     clearData: "सारा डेटा साफ़ करें",
     age: "उम्र",
+    streakUnit: "दिन स्ट्रीक",
+    streakDecayedHint: "आज की सीमा पार, स्ट्रीक खतरे में",
   },
   "mr-IN": {
     brand: "रोकडा",
@@ -96,6 +102,8 @@ const DICT: Record<AppLang, UiCopy> = {
     spendAlerts: "खर्च अलर्ट",
     clearData: "सर्व डेटा काढा",
     age: "वय",
+    streakUnit: "दिवस स्ट्रीक",
+    streakDecayedHint: "आजची मर्यादा ओलांडली",
   },
   "gu-IN": {
     brand: "રોકડા",
@@ -113,6 +121,8 @@ const DICT: Record<AppLang, UiCopy> = {
     spendAlerts: "ખર્ચ એલર્ટ",
     clearData: "બધો ડેટા સાફ કરો",
     age: "ઉંમર",
+    streakUnit: "દિવસ સ્ટ્રીક",
+    streakDecayedHint: "આજની મર્યાદા પાર",
   },
   "bn-IN": {
     brand: "রোকড়া",
@@ -130,6 +140,8 @@ const DICT: Record<AppLang, UiCopy> = {
     spendAlerts: "খরচের অ্যালার্ট",
     clearData: "সব ডেটা মুছুন",
     age: "বয়স",
+    streakUnit: "দিন স্ট্রিক",
+    streakDecayedHint: "আজকের সীমা পার হয়েছে",
   },
   "pa-IN": {
     brand: "ਰੋਕੜਾ",
@@ -147,6 +159,8 @@ const DICT: Record<AppLang, UiCopy> = {
     spendAlerts: "ਖਰਚਾ ਅਲਰਟ",
     clearData: "ਸਾਰਾ ਡਾਟਾ ਮਿਟਾਓ",
     age: "ਉਮਰ",
+    streakUnit: "ਦਿਨ ਸਟ੍ਰੀਕ",
+    streakDecayedHint: "ਅੱਜ ਦੀ ਹੱਦ ਪਾਰ",
   },
   "ta-IN": {
     brand: "ரோக்டா",
@@ -164,6 +178,8 @@ const DICT: Record<AppLang, UiCopy> = {
     spendAlerts: "செலவு எச்சரிக்கை",
     clearData: "அனைத்து தரவையும் அழி",
     age: "வயது",
+    streakUnit: "நாள் ஸ்ட்ரீக்",
+    streakDecayedHint: "இன்றைய வரம்பு தாண்டியது",
   },
   "te-IN": {
     brand: "రోక్డా",
@@ -181,6 +197,8 @@ const DICT: Record<AppLang, UiCopy> = {
     spendAlerts: "ఖర్చు అలర్ట్స్",
     clearData: "మొత్తం డేటా క్లియర్",
     age: "వయసు",
+    streakUnit: "రోజుల స్ట్రీక్",
+    streakDecayedHint: "నేటి పరిమితి దాటింది",
   },
   "kn-IN": {
     brand: "ರೋಕ್ಡಾ",
@@ -198,6 +216,8 @@ const DICT: Record<AppLang, UiCopy> = {
     spendAlerts: "ವೆಚ್ಚದ ಎಚ್ಚರಿಕೆ",
     clearData: "ಎಲ್ಲಾ ಡೇಟಾ ಅಳಿಸಿ",
     age: "ವಯಸ್ಸು",
+    streakUnit: "ದಿನದ ಸ್ಟ್ರೀಕ್",
+    streakDecayedHint: "ಇಂದಿನ ಮಿತಿ ಮೀರಿದೆ",
   },
   "ml-IN": {
     brand: "റോക്ഡ",
@@ -215,6 +235,8 @@ const DICT: Record<AppLang, UiCopy> = {
     spendAlerts: "ചെലവ് അലർട്ട്",
     clearData: "എല്ലാ ഡാറ്റയും മായ്ക്കുക",
     age: "പ്രായം",
+    streakUnit: "ദിവസം സ്ട്രീക്ക്",
+    streakDecayedHint: "ഇന്നത്തെ പരിധി കടന്നു",
   },
   "od-IN": {
     brand: "ରୋକଡ଼ା",
@@ -232,6 +254,8 @@ const DICT: Record<AppLang, UiCopy> = {
     spendAlerts: "ଖର୍ଚ୍ଚ ଆଲର୍ଟ",
     clearData: "ସବୁ ଡାଟା ସଫା କରନ୍ତୁ",
     age: "ବୟସ",
+    streakUnit: "ଦିନ ଷ୍ଟ୍ରିକ୍",
+    streakDecayedHint: "ଆଜିର ସୀମା ଅତିକ୍ରମ",
   },
 };
 

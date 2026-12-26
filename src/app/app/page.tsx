@@ -2,11 +2,12 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Mic } from "lucide-react";
+import { Mic, Flame } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { WrappedModal } from "@/components/WrappedModal";
 import { MascotAvatar, getBudgetMood } from "@/components/MascotAvatar";
 import { Rupee } from "@/components/Rupee";
+import { getStreakFlameState } from "@/lib/streak";
 
 const DEMO_CYCLE: ("gpay" | "swiggy" | "amazon" | "postspend")[] = ["gpay", "swiggy", "amazon", "postspend"];
 const WEEK_DAYS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -33,6 +34,7 @@ export default function MobileHomePage() {
   const overBudget = spentThisWeek > weeklyBudget;
   const filledTicks = Math.min(7, Math.ceil((spentThisWeek / Math.max(1, weeklyBudget)) * 7));
   const liveMood = getBudgetMood(spentThisWeek, weeklyBudget);
+  const flame = getStreakFlameState(state.transactions, weeklyBudget);
 
   const handleCycleDemo = () => {
     const mode = DEMO_CYCLE[demoIdx % DEMO_CYCLE.length];
@@ -74,8 +76,20 @@ export default function MobileHomePage() {
 
           {/* Rokda Bhai integrated directly into hero — mood live-bound to weekly budget */}
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <span className="tag green">{state.streakDays}-day streak</span>
+            <div
+              className={`streak-flame ${flame.decayed ? "decayed" : ""}`}
+              title={flame.decayed ? t.streakDecayedHint : `${state.streakDays}${t.streakUnit}`}
+              aria-label={
+                flame.decayed
+                  ? `${state.streakDays}${t.streakUnit} (${t.streakDecayedHint})`
+                  : `${state.streakDays}${t.streakUnit}`
+              }
+            >
+              <Flame size={14} className="streak-flame-icon" aria-hidden="true" />
+              <span>
+                {state.streakDays}
+                {t.streakUnit}
+              </span>
             </div>
             <div style={{ marginBottom: -8, marginRight: -6 }}>
               <MascotAvatar persona={state.personaId} mood={liveMood} size={76} />
