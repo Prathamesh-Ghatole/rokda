@@ -8,6 +8,7 @@ import { MascotAvatar, type MascotMood } from "@/components/MascotAvatar";
 import { Rupee } from "@/components/Rupee";
 import { PERSONAS, type PersonaId } from "@/lib/personas";
 import { getGharWaliDaysLeft, isGharWaliAwazWindowOpen } from "@/lib/ghar-wali-lines";
+import { startPhoneRingtone, stopPhoneRingtone, unlockRingtoneAudio } from "@/lib/ringtone";
 
 const LEDGER_ENTRIES = [
   {
@@ -53,8 +54,6 @@ export default function LandingPage() {
   const [callSec, setCallSec] = useState(0);
   const [featureRevealed, setFeatureRevealed] = useState(false);
   const callAudioRef = useRef<HTMLAudioElement | null>(null);
-  const ringCtxRef = useRef<AudioContext | null>(null);
-  const ringLoopRef = useRef<number | null>(null);
   const callTimerRef = useRef<number | null>(null);
   const scrollTriggerRef = useRef<HTMLDivElement | null>(null);
   const featureCardRef = useRef<HTMLDivElement | null>(null);
@@ -63,62 +62,19 @@ export default function LandingPage() {
   const betaOpen = isGharWaliAwazWindowOpen();
   const betaDaysLeft = getGharWaliDaysLeft();
 
-  const stopRingtone = () => {
-    if (ringLoopRef.current) {
-      window.clearInterval(ringLoopRef.current);
-      ringLoopRef.current = null;
-    }
-    if (ringCtxRef.current) {
-      ringCtxRef.current.close().catch(() => {});
-      ringCtxRef.current = null;
-    }
-  };
-
-  const startRingtone = () => {
-    stopRingtone();
-    try {
-      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!Ctx) return;
-      const ctx = new Ctx();
-      ringCtxRef.current = ctx;
-
-      const playBurst = (offsetSec: number, durationSec: number) => {
-        const now = ctx.currentTime + offsetSec;
-        const osc1 = ctx.createOscillator();
-        const osc2 = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc1.type = "sine";
-        osc2.type = "sine";
-        osc1.frequency.setValueAtTime(440, now);
-        osc2.frequency.setValueAtTime(480, now);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.11, now + 0.03);
-        gain.gain.setValueAtTime(0.11, now + durationSec - 0.04);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
-        osc1.connect(gain);
-        osc2.connect(gain);
-        gain.connect(ctx.destination);
-        osc1.start(now);
-        osc2.start(now);
-        osc1.stop(now + durationSec + 0.02);
-        osc2.stop(now + durationSec + 0.02);
-      };
-
-      const ringCadence = () => {
-        if (ctx.state === "suspended") ctx.resume().catch(() => {});
-        playBurst(0, 0.42);
-        playBurst(0.58, 0.42);
-      };
-
-      ringCadence();
-      ringLoopRef.current = window.setInterval(ringCadence, 2400);
-    } catch {
-      // Browser autoplay policy may block audio before first click; silent vibrate still runs
-    }
-  };
+  // Unlock browser AudioContext on first user tap/keypress so scroll-triggered ringtone plays aloud
+  useEffect(() => {
+    const unlock = () => unlockRingtoneAudio();
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
 
   const stopLandingCallMedia = () => {
-    stopRingtone();
+    stopPhoneRingtone();
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       navigator.vibrate(0);
     }
@@ -150,7 +106,7 @@ export default function LandingPage() {
     setCallMuted(false);
     setShutterWiping(true);
     setCallStage("ringing");
-    startRingtone();
+    startPhoneRingtone();
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       try {
         navigator.vibrate([700, 350, 700, 350, 700, 350]);
@@ -162,7 +118,7 @@ export default function LandingPage() {
   };
 
   const handleAcceptMummyDemo = () => {
-    stopRingtone();
+    stopPhoneRingtone();
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       navigator.vibrate(0);
     }

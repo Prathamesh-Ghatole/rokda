@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Phone, PhoneOff, MicOff, Mic } from "lucide-react";
 import { useRokda } from "@/lib/store";
+import { startPhoneRingtone, stopPhoneRingtone } from "@/lib/ringtone";
 
 const RING_VIBRATION_PATTERN = [800, 400, 800, 400, 800, 400, 800, 400, 800, 400];
 
@@ -24,6 +25,7 @@ export function IncomingCallOverlay() {
   const endTimerRef = useRef<number | null>(null);
 
   const stopMedia = () => {
+    stopPhoneRingtone();
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       navigator.vibrate(0);
     }
@@ -57,6 +59,7 @@ export function IncomingCallOverlay() {
     setMuted(false);
     setElapsedSec(0);
     setTypedCount(0);
+    startPhoneRingtone();
 
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       try {
@@ -171,6 +174,7 @@ export function IncomingCallOverlay() {
   const callerInitial = isPapa ? "P" : "M";
 
   const handleAccept = () => {
+    stopPhoneRingtone();
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       navigator.vibrate(0);
     }
