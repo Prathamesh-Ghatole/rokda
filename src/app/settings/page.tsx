@@ -425,26 +425,6 @@ function ProfileSettingsContent() {
         </div>
       </section>
 
-      {/* About Rokda Bhai — Canonical Origin */}
-      <section className="card-red-rule">
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-          <MascotAvatar persona={state.personaId} mood="suspicious" size={48} />
-          <div>
-            <div className="card-title" style={{ fontSize: 14 }}>About Rokda Bhai</div>
-            <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>Mumbai, 2019</div>
-          </div>
-        </div>
-        <p style={{ fontSize: 13, color: "var(--ink-2)", lineHeight: 1.65 }}>
-          Mumbai, 2019. Bhai bhi aise hi tha. ₹18 wali tapri, 12 baje ki Zepto, Swiggy pe weekend ₹800.
-        </p>
-        <p style={{ fontSize: 13, color: "var(--ink-2)", lineHeight: 1.65, marginTop: 8 }}>
-          Ek din Siddhivinayak ke saamne card decline ho gaya. Prasad ka ₹51 bhi nahi tha. Mummy ne poocha &ldquo;paisa kidhar udaaya?&rdquo;. Jawab nahi tha.
-        </p>
-        <p style={{ fontSize: 13, color: "var(--ink)", fontWeight: 700, lineHeight: 1.65, marginTop: 8 }}>
-          Us raat Bhai ne pehli baar bahi-khata kholi. Jo ₹12,000 me seekha, tujhe free me bata raha hai.
-        </p>
-      </section>
-
       {/* Spend Alerts + Voice Roasts + Clear Data */}
       <section className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <button
