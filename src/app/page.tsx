@@ -34,7 +34,7 @@ const LEDGER_ENTRIES = [
   {
     num: "05",
     title: "Ghar Wali Awaz",
-    desc: "Tap Pay Anyway once too often, and your phone rings with a call from Mummy or Papa. Pick up for a real-voice scolding before you burn your budget.",
+    desc: "Tap Pay Anyway once too often, and your phone rings with a call from Mummy, Papa, Dadi, or anyone you actually listen to.",
   },
 ];
 
@@ -53,7 +53,7 @@ export default function LandingPage() {
   const [callMuted, setCallMuted] = useState(false);
   const [callSec, setCallSec] = useState(0);
   const [featureRevealed, setFeatureRevealed] = useState(false);
-  const [previewPhoneCaller, setPreviewPhoneCaller] = useState<"mummy" | "papa">("mummy");
+  const [previewPhoneCaller, setPreviewPhoneCaller] = useState<"mummy" | "papa" | "dadi" | "bestie">("mummy");
   const [atBottomReady, setAtBottomReady] = useState(false);
   const callAudioRef = useRef<HTMLAudioElement | null>(null);
   const callTimerRef = useRef<number | null>(null);
@@ -322,7 +322,7 @@ export default function LandingPage() {
               style={{ color: "var(--ink)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}
             >
               <span className="tag red" style={{ padding: "1px 6px", fontSize: 10.5 }}>NAYA BETA</span>
-              <span>Mummy aur Papa ab bula sakte hain · {betaDaysLeft} din baaki →</span>
+              <span>Mummy, Papa, ya kisi bhi apne ki awaaz mein call · {betaDaysLeft} din baaki →</span>
             </Link>
             <button
               type="button"
@@ -652,22 +652,22 @@ export default function LandingPage() {
                   <span className="devanagari-eyebrow" style={{ color: "var(--accent-sindoor)" }}>
                     घर वाली आवाज़ · {betaDaysLeft} दिन बाकी
                   </span>
-                  <span className="rubber-stamp sm">MUMMY &amp; PAPA</span>
+                  <span className="rubber-stamp sm">APNO KI AWAZ</span>
                 </div>
 
                 <h3 style={{ fontSize: "clamp(26px, 3.2vw, 34px)", fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.025em", color: "var(--ink)" }}>
-                  Ab phone seedha ghar se aata hai.
+                  Ab phone seedha apno se aata hai.
                 </h3>
                 <p style={{ fontSize: 15, color: "var(--ink-2)", lineHeight: 1.6, marginTop: 10, maxWidth: 520 }}>
-                  Jab Rokda Bhai ke bolne par bhi tum nahi rukte, toh seedha Mummy ya Papa ka call aata hai, unki apni awaaz mein.
+                  Jab Rokda Bhai ke bolne par bhi tum nahi rukte, toh seedha unka call aata hai jinki baat tum maante ho: Mummy, Papa, Dadi, Partner, ya Best Friend.
                 </p>
 
                 <div style={{ marginTop: 22, borderTop: "1.5px solid var(--border-ink)" }}>
                   {[
                     {
                       num: "01",
-                      title: "10-second script se awaaz train karo",
-                      desc: "Settings mein Mummy ya Papa ko 10 second ka simple script padhwa ke record karo.",
+                      title: "Kisi ki bhi awaaz train karo (10 sec)",
+                      desc: "Mummy, Papa, Dadi, Partner, ya Best Friend. Bas Settings mein 10 second ka simple script padhwa ke record karo.",
                     },
                     {
                       num: "02",
@@ -676,8 +676,8 @@ export default function LandingPage() {
                     },
                     {
                       num: "03",
-                      title: "Mummy ya Papa, Rokda khud decide karta hai",
-                      desc: "Late-night food aur tapri pe Mummy, bade shopping order pe seedha Papa.",
+                      title: "Apna Caller Name aur Nickname set karo",
+                      desc: "Call screen pe wahi naam aayega jo tum save karoge, aur woh tumhe tumhare ghar ke naam se daantenge.",
                     },
                     {
                       num: "04",
@@ -754,10 +754,10 @@ export default function LandingPage() {
                       INCOMING CALL
                     </div>
                     <div style={{ fontFamily: "var(--font-display)", fontSize: 30, fontWeight: 800, marginTop: 4, letterSpacing: "-0.02em" }}>
-                      {previewPhoneCaller === "mummy" ? "MUMMY" : "PAPA"}
+                      {previewPhoneCaller.toUpperCase()}
                     </div>
                     <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.62)", marginTop: 2, fontWeight: 600 }}>
-                      Mobile · HOME
+                      {previewPhoneCaller === "bestie" ? "Mobile · SPEED DIAL" : "Mobile · HOME"}
                     </div>
                   </div>
 
@@ -768,7 +768,14 @@ export default function LandingPage() {
                         width: 86,
                         height: 86,
                         borderRadius: "50%",
-                        background: previewPhoneCaller === "mummy" ? "#3f2424" : "#1f2937",
+                        background:
+                          previewPhoneCaller === "mummy"
+                            ? "#3f2424"
+                            : previewPhoneCaller === "papa"
+                              ? "#1f2937"
+                              : previewPhoneCaller === "dadi"
+                                ? "#3b2f1e"
+                                : "#163529",
                         border: "2px solid rgba(255,255,255,0.28)",
                         display: "flex",
                         alignItems: "center",
@@ -778,10 +785,16 @@ export default function LandingPage() {
                         fontWeight: 800,
                       }}
                     >
-                      {previewPhoneCaller === "mummy" ? "M" : "P"}
+                      {previewPhoneCaller.charAt(0).toUpperCase()}
                     </div>
                     <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.7)", fontWeight: 600 }}>
-                      {previewPhoneCaller === "mummy" ? "Swiggy · 11:45 PM" : "Amazon · ₹2,499"}
+                      {previewPhoneCaller === "mummy"
+                        ? "Swiggy · 11:45 PM"
+                        : previewPhoneCaller === "papa"
+                          ? "Amazon · ₹2,499"
+                          : previewPhoneCaller === "dadi"
+                            ? "Tapri · 4× today"
+                            : "Zepto · 1:10 AM"}
                     </div>
                   </div>
 
@@ -834,16 +847,23 @@ export default function LandingPage() {
                 </div>
 
                 {/* Caller Switcher Pill */}
-                <div style={{ display: "flex", gap: 6 }}>
-                  {(["mummy", "papa"] as const).map((c) => (
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
+                  {(
+                    [
+                      { id: "mummy", label: "Mummy" },
+                      { id: "papa", label: "Papa" },
+                      { id: "dadi", label: "Dadi" },
+                      { id: "bestie", label: "Bestie" },
+                    ] as const
+                  ).map((c) => (
                     <button
-                      key={c}
+                      key={c.id}
                       type="button"
-                      onClick={() => setPreviewPhoneCaller(c)}
-                      className={`tag ${previewPhoneCaller === c ? "green" : ""}`}
-                      style={{ cursor: "pointer", padding: "4px 12px" }}
+                      onClick={() => setPreviewPhoneCaller(c.id)}
+                      className={`tag ${previewPhoneCaller === c.id ? "green" : ""}`}
+                      style={{ cursor: "pointer", padding: "4px 10px" }}
                     >
-                      {c === "mummy" ? "Mummy" : "Papa"}
+                      {c.label}
                     </button>
                   ))}
                 </div>
