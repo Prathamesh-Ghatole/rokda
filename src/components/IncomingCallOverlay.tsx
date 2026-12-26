@@ -21,8 +21,17 @@ export function IncomingCallOverlay() {
   const [typedCount, setTypedCount] = useState(0);
 
   const audioElRef = useRef<HTMLAudioElement | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
   const endTimerRef = useRef<number | null>(null);
+
+  // Preload demo MP3s on mount so Test Call & Demo play at 0ms latency
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    ["/audio/incoming-call/test-call.mp3", "/audio/landing-mummy-call.mp3"].forEach((url) => {
+      const a = new Audio(url);
+      a.preload = "auto";
+      a.load();
+    });
+  }, []);
 
   const stopMedia = () => {
     stopPhoneRingtone();
@@ -37,10 +46,6 @@ export function IncomingCallOverlay() {
       audioElRef.current.pause();
       audioElRef.current.src = "";
       audioElRef.current = null;
-    }
-    if (audioCtxRef.current) {
-      audioCtxRef.current.close().catch(() => {});
-      audioCtxRef.current = null;
     }
   };
 
@@ -101,7 +106,7 @@ export function IncomingCallOverlay() {
     };
   }, [incomingCall?.open, incomingCall?.text, phase]);
 
-  // Play cloned audio or pre-baked MP3 through Web Audio bandpass phone-EQ filter (1700Hz, Q 0.5)
+  // Play cloned audio or preloaded MP3 directly so audio starts at 0ms with zero muted-AudioContext traps
   useEffect(() => {
     if (!incomingCall?.open || phase !== "in_call") return;
     if (incomingCall.loadingLiveAudio) return;
@@ -124,34 +129,16 @@ export function IncomingCallOverlay() {
     }
 
     const audio = new Audio(src);
-    audio.crossOrigin = "anonymous";
+    audio.preload = "auto";
     audioElRef.current = audio;
-
-    try {
-      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (Ctx) {
-        const ctx = new Ctx();
-        audioCtxRef.current = ctx;
-        const source = ctx.createMediaElementSource(audio);
-        const filter = ctx.createBiquadFilter();
-        filter.type = "bandpass";
-        filter.frequency.value = 1700;
-        filter.Q.value = 0.5;
-        source.connect(filter);
-        filter.connect(ctx.destination);
-      }
-    } catch {
-      // Fall back to direct audio element playback if Web Audio routing is blocked
-    }
 
     audio.onended = () => {
       endTimerRef.current = window.setTimeout(() => {
         stopMedia();
         finishIncomingCall();
-      }, 450);
+      }, 400);
     };
     audio.onerror = () => {
-      // No pre-baked MP3 or offline: continue call theater with live Hinglish subtitles (never fake TTS!)
       scheduleSubtitleOnlyEnd();
     };
     audio.play().catch(() => {
@@ -170,8 +157,8 @@ export function IncomingCallOverlay() {
   if (!incomingCall?.open) return null;
 
   const isPapa = incomingCall.caller === "papa";
-  const callerLabel = isPapa ? "PAPA" : "MUMMY";
-  const callerInitial = isPapa ? "P" : "M";
+  const callerLabel = (incomingCall.callerDisplayName || (isPapa ? "PAPA" : "MUMMY")).toUpperCase();
+  const callerInitial = callerLabel.charAt(0) || "M";
 
   const handleAccept = () => {
     stopPhoneRingtone();

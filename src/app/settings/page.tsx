@@ -41,6 +41,7 @@ function ProfileSettingsContent() {
     setNudgesPaused,
     setVoiceRoastsEnabled,
     setGharWaliEnabled,
+    setCustomCallerName,
     setGharWaliProfile,
     saveCustomParentVoice,
     clearCustomParentVoice,
@@ -71,19 +72,22 @@ function ProfileSettingsContent() {
   const betaOpen = isGharWaliAwazWindowOpen();
   const betaDaysLeft = getGharWaliDaysLeft();
 
+  const callerSlot: GharWaliCaller = /papa|dad|baba|pitaji/i.test(state.customCallerName || "") ? "papa" : "mummy";
+  const callerDisplay = state.customCallerName.trim() || "Mummy";
+
   const uploadVoiceSample = async (blob: Blob, filename: string) => {
-    setCloningStatus(`Training ${trainCaller === "mummy" ? "Mummy" : "Papa"}'s voice on Sarvam...`);
+    setCloningStatus(`Training ${callerDisplay}'s voice on Sarvam...`);
     try {
       const form = new FormData();
       form.append("file", blob, filename);
-      form.append("caller", trainCaller);
-      form.append("name", `rokda-${trainCaller}-${state.userHandle}`);
+      form.append("caller", callerSlot);
+      form.append("name", `rokda-${callerSlot}-${state.userHandle}`);
       form.append("language", "hi-IN");
       const res = await fetch("/api/voice-clone", { method: "POST", body: form });
       const data = await res.json();
       if (res.ok && data?.voiceId) {
-        saveCustomParentVoice(trainCaller, String(data.voiceId));
-        setCloningStatus(`${trainCaller === "mummy" ? "Mummy" : "Papa"} voice trained! Tap Test call above.`);
+        saveCustomParentVoice(callerSlot, String(data.voiceId));
+        setCloningStatus(`${callerDisplay}'s voice trained! Tap Test call above.`);
       } else {
         setCloningStatus(data?.error || "Voice training failed. Try a clearer 10s clip.");
       }
@@ -112,7 +116,7 @@ function ProfileSettingsContent() {
       mr.onstop = async () => {
         stream.getTracks().forEach((tr) => tr.stop());
         const blob = new Blob(parentChunksRef.current, { type: "audio/webm" });
-        await uploadVoiceSample(blob, `${trainCaller}-clip.webm`);
+        await uploadVoiceSample(blob, `${callerSlot}-clip.webm`);
       };
       mr.start();
       parentMediaRef.current = mr;
@@ -499,7 +503,7 @@ function ProfileSettingsContent() {
                 style={{ width: "100%", fontSize: 12.5, padding: "10px 12px" }}
                 onClick={triggerTestGharWaliCall}
               >
-                <PhoneCall size={14} /> Test call sun lo (Papa bolenge)
+                <PhoneCall size={14} /> Test call sun lo ({callerDisplay})
               </button>
             </div>
           )}
@@ -559,28 +563,25 @@ function ProfileSettingsContent() {
                   gap: 12,
                 }}
               >
-                {/* Who is recording */}
-                <div style={{ display: "flex", gap: 6 }}>
-                  {(["mummy", "papa"] as const).map((c) => {
-                    const trained = c === "mummy" ? Boolean(state.mummyVoiceId) : Boolean(state.papaVoiceId);
-                    return (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setTrainCaller(c)}
-                        className={`tag ${trainCaller === c ? "green" : ""}`}
-                        style={{ flex: 1, justifyContent: "center", cursor: "pointer", padding: "7px 8px" }}
-                      >
-                        {c === "mummy" ? "Mummy" : "Papa"} {trained ? "✓" : ""}
-                      </button>
-                    );
-                  })}
+                {/* Step 1: Caller Name (Any caller — Mummy, Papa, Dadi, Bestie, etc.) */}
+                <div>
+                  <label htmlFor="ghar-caller-name" className="card-title" style={{ display: "block", fontSize: 12.5, marginBottom: 5 }}>
+                    1. Caller Name
+                  </label>
+                  <input
+                    id="ghar-caller-name"
+                    className="input-box"
+                    style={{ padding: "8px 10px", fontSize: 13 }}
+                    placeholder="e.g. Mummy, Papa, Dadi, Bestie..."
+                    value={state.customCallerName}
+                    onChange={(e) => setCustomCallerName(e.target.value)}
+                  />
                 </div>
 
-                {/* Step 1: What do they call you? */}
+                {/* Step 2: What do they call you? */}
                 <div>
                   <label htmlFor="ghar-nickname" className="card-title" style={{ display: "block", fontSize: 12.5, marginBottom: 5 }}>
-                    1. What do they call you?
+                    2. What do they call you?
                   </label>
                   <input
                     id="ghar-nickname"
@@ -592,14 +593,14 @@ function ProfileSettingsContent() {
                   />
                 </div>
 
-                {/* Step 2: Script to speak + Emotion Cues */}
+                {/* Step 3: Script to speak + Emotion Cues */}
                 <div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6, flexWrap: "wrap" }}>
                     <span className="card-title" style={{ fontSize: 12.5 }}>
-                      2. Ask {trainCaller === "mummy" ? "Mummy" : "Papa"} to read this aloud
+                      3. Ask {callerDisplay} to read this aloud
                     </span>
                     <span className="tag red" style={{ fontSize: 10.5, padding: "2px 7px" }}>
-                      {trainCaller === "mummy" ? "Emotion: Worried + Scolding" : "Emotion: Firm + Stern"}
+                      {callerSlot === "mummy" ? "Emotion: Worried + Scolding" : "Emotion: Firm + Stern"}
                     </span>
                   </div>
 
@@ -615,14 +616,14 @@ function ProfileSettingsContent() {
                       color: "var(--ink)",
                     }}
                   >
-                    {trainCaller === "mummy" ? (
+                    {callerSlot === "mummy" ? (
                       <>
                         <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[WORRIED] </span>
                         &ldquo;Are {state.gharWaliNickname.trim() || "beta"}! Ye har roz Swiggy aur Zepto pe paisa kyun uda raha hai?{" "}
                         <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[SCOLDING] </span>
                         Ghar mein dal chawal bana hai na, phir bhi bahar se mangwana hai!{" "}
                         <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[FIRM] </span>
-                        Abhi woh app band kar, warna seedha tere papa ko batati hu!&rdquo;
+                        Abhi woh app band kar, warna seedha ghar pe batati hu!&rdquo;
                       </>
                     ) : (
                       <>
@@ -637,7 +638,7 @@ function ProfileSettingsContent() {
                   </div>
                 </div>
 
-                {/* Step 3: Consent + Record Only */}
+                {/* Step 4: Consent + Record Only */}
                 <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 11.5, color: "var(--ink-2)", cursor: "pointer" }}>
                   <input
                     type="checkbox"
@@ -655,16 +656,16 @@ function ProfileSettingsContent() {
                   onClick={toggleRecordParentVoice}
                 >
                   {recordingParent ? <Square size={14} /> : <Mic size={14} />}
-                  {recordingParent ? "Stop & Train Voice" : `Record ${trainCaller === "mummy" ? "Mummy" : "Papa"}'s Voice (10s)`}
+                  {recordingParent ? "Stop & Train Voice" : `Record ${callerDisplay}'s Voice (10s)`}
                 </button>
 
-                {((trainCaller === "mummy" && state.mummyVoiceId) ||
-                  (trainCaller === "papa" && state.papaVoiceId)) && (
+                {((callerSlot === "mummy" && state.mummyVoiceId) ||
+                  (callerSlot === "papa" && state.papaVoiceId)) && (
                   <button
                     type="button"
                     onClick={() => {
-                      clearCustomParentVoice(trainCaller);
-                      setCloningStatus(`Removed trained ${trainCaller} voice.`);
+                      clearCustomParentVoice(callerSlot);
+                      setCloningStatus(`Removed trained ${callerDisplay} voice.`);
                     }}
                     style={{
                       background: "none",
@@ -679,7 +680,7 @@ function ProfileSettingsContent() {
                       alignSelf: "flex-start",
                     }}
                   >
-                    <Trash2 size={12} /> Remove trained {trainCaller} voice
+                    <Trash2 size={12} /> Remove trained {callerDisplay} voice
                   </button>
                 )}
 

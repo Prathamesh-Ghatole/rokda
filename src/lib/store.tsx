@@ -55,6 +55,7 @@ export interface LivePopupState {
 export interface IncomingCallState {
   open: boolean;
   caller: GharWaliCaller;
+  callerDisplayName: string;
   mood: GharWaliMood;
   lineId: string;
   text: string;
@@ -105,6 +106,7 @@ export interface RokdaState {
   gharWaliLastFiredByApp: Record<string, number>;
   mummyVoiceId?: string;
   papaVoiceId?: string;
+  customCallerName: string;
   gharWaliNickname: string;
   gharWaliCatchphrase: string;
   callsFired: number;
@@ -142,6 +144,7 @@ const DEFAULT_STATE: RokdaState = {
   gharWaliEnabled: false,
   gharWaliTestSeen: false,
   gharWaliLastFiredByApp: {},
+  customCallerName: "Mummy",
   gharWaliNickname: "Bittu",
   gharWaliCatchphrase: "Paisa bachaooo Bittuuuuu, rukh abhi tere papa ko batati hu",
   callsFired: 0,
@@ -225,6 +228,7 @@ interface RokdaContextValue {
   incomingCall: IncomingCallState | null;
   isGharWaliAwazActive: () => boolean;
   setGharWaliEnabled: (enabled: boolean) => void;
+  setCustomCallerName: (name: string) => void;
   setGharWaliProfile: (nickname: string, catchphrase: string) => void;
   saveCustomParentVoice: (caller: GharWaliCaller, voiceId: string) => void;
   clearCustomParentVoice: (caller: GharWaliCaller) => void;
@@ -605,6 +609,9 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const setGharWaliEnabled = (gharWaliEnabled: boolean) =>
     setState((prev) => ({ ...prev, gharWaliEnabled }));
 
+  const setCustomCallerName = (customCallerName: string) =>
+    setState((prev) => ({ ...prev, customCallerName }));
+
   const setGharWaliProfile = (gharWaliNickname: string, gharWaliCatchphrase: string) =>
     setState((prev) => ({ ...prev, gharWaliNickname, gharWaliCatchphrase }));
 
@@ -622,6 +629,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
   const launchIncomingCall = async (opts: {
     caller: GharWaliCaller;
+    callerDisplayName?: string;
     mood: GharWaliMood;
     lineId: string;
     fallbackText: string;
@@ -631,15 +639,21 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     reason: string;
   }) => {
     const trainedVoiceId = opts.caller === "mummy" ? state.mummyVoiceId : state.papaVoiceId;
-    const prebakedUrl = getPrebakedAudioPath(opts.caller, opts.lineId, opts.mood);
+    const instantDemoAudioUrl = opts.isTest
+      ? "/audio/incoming-call/test-call.mp3"
+      : opts.caller === "mummy"
+        ? "/audio/landing-mummy-call.mp3"
+        : "/audio/incoming-call/test-call.mp3";
+    const displayName = (opts.callerDisplayName || state.customCallerName || (opts.caller === "papa" ? "Papa" : "Mummy")).trim();
 
     setIncomingCall({
       open: true,
       caller: opts.caller,
+      callerDisplayName: displayName,
       mood: opts.mood,
       lineId: opts.lineId,
       text: opts.fallbackText,
-      audioUrl: trainedVoiceId ? undefined : prebakedUrl,
+      audioUrl: trainedVoiceId ? undefined : instantDemoAudioUrl,
       audioBase64: null,
       isTest: opts.isTest,
       appName: opts.appName,
@@ -706,16 +720,15 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   };
 
   const triggerTestGharWaliCall = () => {
-    const customTestText =
-      state.mummyVoiceId && !state.papaVoiceId
-        ? state.gharWaliCatchphrase || GHAR_WALI_TEST_LINE.text
-        : GHAR_WALI_TEST_LINE.text;
-    const caller: GharWaliCaller = state.mummyVoiceId && !state.papaVoiceId ? "mummy" : "papa";
+    const displayName = state.customCallerName.trim() || "Papa";
+    const isPapaLike = /papa|dad|baba|pitaji/i.test(displayName);
+    const caller: GharWaliCaller = isPapaLike ? "papa" : "mummy";
     launchIncomingCall({
       caller,
+      callerDisplayName: displayName,
       mood: caller === "papa" ? "angry" : "concerned",
       lineId: GHAR_WALI_TEST_LINE.lineId,
-      fallbackText: customTestText,
+      fallbackText: GHAR_WALI_TEST_LINE.text,
       isTest: true,
       appName: "Test Call",
       amountInr: 0,
@@ -850,6 +863,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         incomingCall,
         isGharWaliAwazActive,
         setGharWaliEnabled,
+        setCustomCallerName,
         setGharWaliProfile,
         saveCustomParentVoice,
         clearCustomParentVoice,
