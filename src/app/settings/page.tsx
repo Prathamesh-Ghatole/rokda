@@ -492,7 +492,7 @@ function ProfileSettingsContent() {
           </button>
 
           {betaOpen && state.gharWaliEnabled && (
-            <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border-ink)", display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border-ink)" }}>
               <button
                 type="button"
                 className="duo-btn danger"
@@ -501,174 +501,193 @@ function ProfileSettingsContent() {
               >
                 <PhoneCall size={14} /> Test call sun lo (Papa bolenge)
               </button>
-
-              <button
-                type="button"
-                className="duo-btn ghost"
-                style={{ width: "100%", fontSize: 12.5, padding: "9px 12px", justifyContent: "space-between" }}
-                onClick={() => setTrainOpen((o) => !o)}
-              >
-                <span>
-                  Train Voice
-                  {state.mummyVoiceId || state.papaVoiceId
-                    ? ` (${[state.mummyVoiceId ? "Mummy ✓" : "", state.papaVoiceId ? "Papa ✓" : ""].filter(Boolean).join(" · ")})`
-                    : ""}
-                </span>
-                {trainOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-              </button>
             </div>
           )}
         </div>
 
-        {/* Part 2: Train Voice Flow (Only opens when user taps Train Voice) */}
-        {betaOpen && state.gharWaliEnabled && trainOpen && (
+        {/* Part 2: Standalone Train Voice Accordion Card (header + body live in ONE card) */}
+        {betaOpen && state.gharWaliEnabled && (
           <div
-            className="step-in"
             style={{
               border: "1.5px solid var(--border-ink)",
-              borderTop: "3px solid var(--accent-emerald)",
+              borderLeft: "4px solid var(--accent-emerald)",
               borderRadius: 8,
-              padding: "14px 12px",
+              padding: "12px",
               background: "#ffffff",
-              display: "flex",
-              flexDirection: "column",
-              gap: 12,
             }}
           >
-            <div>
-              <div className="devanagari-eyebrow">आवाज़ ट्रेन करें</div>
-              <div className="card-title" style={{ fontSize: 15, marginTop: 2 }}>
-                Train Mummy or Papa&apos;s Voice
-              </div>
-            </div>
-
-            {/* Who is recording */}
-            <div style={{ display: "flex", gap: 6 }}>
-              {(["mummy", "papa"] as const).map((c) => {
-                const trained = c === "mummy" ? Boolean(state.mummyVoiceId) : Boolean(state.papaVoiceId);
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setTrainCaller(c)}
-                    className={`tag ${trainCaller === c ? "green" : ""}`}
-                    style={{ flex: 1, justifyContent: "center", cursor: "pointer", padding: "7px 8px" }}
-                  >
-                    {c === "mummy" ? "Mummy" : "Papa"} {trained ? "✓" : ""}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Step 1: What do they call you? */}
-            <div>
-              <label htmlFor="ghar-nickname" className="card-title" style={{ display: "block", fontSize: 12.5, marginBottom: 5 }}>
-                1. What do they call you?
-              </label>
-              <input
-                id="ghar-nickname"
-                className="input-box"
-                style={{ padding: "8px 10px", fontSize: 13 }}
-                placeholder="e.g. Bittu, Beta, Golu..."
-                value={state.gharWaliNickname}
-                onChange={(e) => setGharWaliProfile(e.target.value, state.gharWaliCatchphrase)}
-              />
-            </div>
-
-            {/* Step 2: Script to speak + Emotion Cues */}
-            <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6, flexWrap: "wrap" }}>
-                <span className="card-title" style={{ fontSize: 12.5 }}>
-                  2. Ask {trainCaller === "mummy" ? "Mummy" : "Papa"} to read this aloud
-                </span>
-                <span className="tag red" style={{ fontSize: 10.5, padding: "2px 7px" }}>
-                  {trainCaller === "mummy" ? "Emotion: Worried + Scolding" : "Emotion: Firm + Stern"}
-                </span>
-              </div>
-
-              <div
-                style={{
-                  border: "1.5px solid var(--border-ink)",
-                  borderLeft: "3px solid var(--accent-sindoor)",
-                  borderRadius: 6,
-                  padding: "10px 11px",
-                  background: "var(--bg-canvas)",
-                  fontSize: 13,
-                  lineHeight: 1.6,
-                  color: "var(--ink)",
-                }}
-              >
-                {trainCaller === "mummy" ? (
-                  <>
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[WORRIED] </span>
-                    &ldquo;Are {state.gharWaliNickname.trim() || "beta"}! Ye har roz Swiggy aur Zepto pe paisa kyun uda raha hai?{" "}
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[SCOLDING] </span>
-                    Ghar mein dal chawal bana hai na, phir bhi bahar se mangwana hai!{" "}
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[FIRM] </span>
-                    Abhi woh app band kar, warna seedha tere papa ko batati hu!&rdquo;
-                  </>
-                ) : (
-                  <>
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[STERN] </span>
-                    &ldquo;{state.gharWaliNickname.trim() || "Beta"}, paise ped pe lage hain kya?{" "}
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[FIRM] </span>
-                    Amazon aur Swiggy pe roz kharcha kar raha hai!{" "}
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[SERIOUS] </span>
-                    Abhi app band kar, ghar aake hisaab baat karte hain.&rdquo;
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Step 3: Consent + Record Only (No upload audio option) */}
-            <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 11.5, color: "var(--ink-2)", cursor: "pointer" }}>
-              <input
-                type="checkbox"
-                checked={voiceConsent}
-                onChange={(e) => setVoiceConsent(e.target.checked)}
-                style={{ marginTop: 2 }}
-              />
-              <span>They are recording this with their permission for my personal Rokda spend alerts.</span>
-            </label>
-
             <button
               type="button"
-              className={`duo-btn ${recordingParent ? "danger" : ""}`}
-              style={{ width: "100%", padding: "10px 12px", fontSize: 12.5 }}
-              onClick={toggleRecordParentVoice}
+              aria-expanded={trainOpen}
+              onClick={() => setTrainOpen((o) => !o)}
+              style={{
+                width: "100%",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 10,
+                border: "none",
+                background: "transparent",
+                cursor: "pointer",
+                textAlign: "left",
+                color: "var(--ink)",
+              }}
             >
-              {recordingParent ? <Square size={14} /> : <Mic size={14} />}
-              {recordingParent ? "Stop & Train Voice" : `Record ${trainCaller === "mummy" ? "Mummy" : "Papa"}'s Voice (10s)`}
+              <div>
+                <div style={{ fontFamily: "var(--font-display)", fontSize: 13.5, fontWeight: 800 }}>
+                  Train Voice
+                  {state.mummyVoiceId || state.papaVoiceId
+                    ? ` · ${[state.mummyVoiceId ? "Mummy ✓" : "", state.papaVoiceId ? "Papa ✓" : ""].filter(Boolean).join(" · ")}`
+                    : ""}
+                </div>
+                <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
+                  Record Mummy or Papa reading a 10s script.
+                </div>
+              </div>
+              {trainOpen ? <ChevronUp size={16} color="var(--ink-muted)" /> : <ChevronDown size={16} color="var(--ink-muted)" />}
             </button>
 
-            {((trainCaller === "mummy" && state.mummyVoiceId) ||
-              (trainCaller === "papa" && state.papaVoiceId)) && (
-              <button
-                type="button"
-                onClick={() => {
-                  clearCustomParentVoice(trainCaller);
-                  setCloningStatus(`Removed trained ${trainCaller} voice.`);
-                }}
+            {trainOpen && (
+              <div
+                className="step-in"
                 style={{
-                  background: "none",
-                  border: "none",
-                  color: "var(--accent-sindoor)",
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 4,
-                  cursor: "pointer",
-                  alignSelf: "flex-start",
+                  marginTop: 12,
+                  paddingTop: 12,
+                  borderTop: "1px solid var(--border-ink)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 12,
                 }}
               >
-                <Trash2 size={12} /> Remove trained {trainCaller} voice
-              </button>
-            )}
+                {/* Who is recording */}
+                <div style={{ display: "flex", gap: 6 }}>
+                  {(["mummy", "papa"] as const).map((c) => {
+                    const trained = c === "mummy" ? Boolean(state.mummyVoiceId) : Boolean(state.papaVoiceId);
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setTrainCaller(c)}
+                        className={`tag ${trainCaller === c ? "green" : ""}`}
+                        style={{ flex: 1, justifyContent: "center", cursor: "pointer", padding: "7px 8px" }}
+                      >
+                        {c === "mummy" ? "Mummy" : "Papa"} {trained ? "✓" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
 
-            {cloningStatus && (
-              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent-emerald-deep)" }}>
-                {cloningStatus}
+                {/* Step 1: What do they call you? */}
+                <div>
+                  <label htmlFor="ghar-nickname" className="card-title" style={{ display: "block", fontSize: 12.5, marginBottom: 5 }}>
+                    1. What do they call you?
+                  </label>
+                  <input
+                    id="ghar-nickname"
+                    className="input-box"
+                    style={{ padding: "8px 10px", fontSize: 13 }}
+                    placeholder="e.g. Bittu, Beta, Golu..."
+                    value={state.gharWaliNickname}
+                    onChange={(e) => setGharWaliProfile(e.target.value, state.gharWaliCatchphrase)}
+                  />
+                </div>
+
+                {/* Step 2: Script to speak + Emotion Cues */}
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6, flexWrap: "wrap" }}>
+                    <span className="card-title" style={{ fontSize: 12.5 }}>
+                      2. Ask {trainCaller === "mummy" ? "Mummy" : "Papa"} to read this aloud
+                    </span>
+                    <span className="tag red" style={{ fontSize: 10.5, padding: "2px 7px" }}>
+                      {trainCaller === "mummy" ? "Emotion: Worried + Scolding" : "Emotion: Firm + Stern"}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      border: "1.5px solid var(--border-ink)",
+                      borderLeft: "3px solid var(--accent-sindoor)",
+                      borderRadius: 6,
+                      padding: "10px 11px",
+                      background: "var(--bg-canvas)",
+                      fontSize: 13,
+                      lineHeight: 1.6,
+                      color: "var(--ink)",
+                    }}
+                  >
+                    {trainCaller === "mummy" ? (
+                      <>
+                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[WORRIED] </span>
+                        &ldquo;Are {state.gharWaliNickname.trim() || "beta"}! Ye har roz Swiggy aur Zepto pe paisa kyun uda raha hai?{" "}
+                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[SCOLDING] </span>
+                        Ghar mein dal chawal bana hai na, phir bhi bahar se mangwana hai!{" "}
+                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[FIRM] </span>
+                        Abhi woh app band kar, warna seedha tere papa ko batati hu!&rdquo;
+                      </>
+                    ) : (
+                      <>
+                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[STERN] </span>
+                        &ldquo;{state.gharWaliNickname.trim() || "Beta"}, paise ped pe lage hain kya?{" "}
+                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[FIRM] </span>
+                        Amazon aur Swiggy pe roz kharcha kar raha hai!{" "}
+                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[SERIOUS] </span>
+                        Abhi app band kar, ghar aake hisaab baat karte hain.&rdquo;
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Step 3: Consent + Record Only */}
+                <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 11.5, color: "var(--ink-2)", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={voiceConsent}
+                    onChange={(e) => setVoiceConsent(e.target.checked)}
+                    style={{ marginTop: 2 }}
+                  />
+                  <span>They are recording this with their permission for my personal Rokda spend alerts.</span>
+                </label>
+
+                <button
+                  type="button"
+                  className={`duo-btn ${recordingParent ? "danger" : ""}`}
+                  style={{ width: "100%", padding: "10px 12px", fontSize: 12.5 }}
+                  onClick={toggleRecordParentVoice}
+                >
+                  {recordingParent ? <Square size={14} /> : <Mic size={14} />}
+                  {recordingParent ? "Stop & Train Voice" : `Record ${trainCaller === "mummy" ? "Mummy" : "Papa"}'s Voice (10s)`}
+                </button>
+
+                {((trainCaller === "mummy" && state.mummyVoiceId) ||
+                  (trainCaller === "papa" && state.papaVoiceId)) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearCustomParentVoice(trainCaller);
+                      setCloningStatus(`Removed trained ${trainCaller} voice.`);
+                    }}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      color: "var(--accent-sindoor)",
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      cursor: "pointer",
+                      alignSelf: "flex-start",
+                    }}
+                  >
+                    <Trash2 size={12} /> Remove trained {trainCaller} voice
+                  </button>
+                )}
+
+                {cloningStatus && (
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent-emerald-deep)" }}>
+                    {cloningStatus}
+                  </div>
+                )}
               </div>
             )}
           </div>
