@@ -4,7 +4,7 @@ import { RokdaProvider } from "@/lib/store";
 import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
-  title: "ROKDA — Desi Money Guard, BKL & Instant Vasooli",
+  title: "ROKDA | Desi Money Guard, BKL & Instant Vasooli",
   description:
     "Pre-spend Indian 1-liner roasts, UPI-ID Bahi-Khata habit memory, and zero-paywall bill splitting powered by Sarvam AI.",
 };

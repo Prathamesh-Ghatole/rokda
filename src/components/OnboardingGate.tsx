@@ -5,6 +5,7 @@ import { INDIAN_CITIES, type PersonaId } from "@/lib/personas";
 import type { AgeGroup } from "@/lib/sarvam";
 import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "./MascotAvatar";
+import { Rupee } from "./Rupee";
 
 function ageToGroup(age: number): AgeGroup {
   if (age <= 22) return "18-22";
@@ -91,15 +92,15 @@ export function OnboardingGate() {
           gap: 14,
         }}
       >
-        {/* Shaktiya Header */}
-        <div className="card-dark" style={{ textAlign: "center", padding: "20px 16px" }}>
-          <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
-            <MascotAvatar persona={resolvedPersona} mood="smug" size={110} />
+        {/* Shaktiya Header — White card with emerald top-rule, Bhai bleeding cleanly */}
+        <div className="card-top-rule" style={{ textAlign: "center", padding: "18px 16px 14px" }}>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+            <MascotAvatar persona={resolvedPersona} mood="smug" size={112} />
           </div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: "#ffffff", marginBottom: 6 }}>
+          <div className="card-title" style={{ fontSize: 19, marginBottom: 6 }}>
             “Abb Bhai ko chahiye Shaktiya!”
           </div>
-          <p style={{ fontSize: 13.5, color: "#d1fae5", lineHeight: 1.55, maxWidth: 310, margin: "0 auto" }}>
+          <p style={{ fontSize: 13.5, color: "var(--ink-2)", lineHeight: 1.55, maxWidth: 310, margin: "0 auto" }}>
             Ek baar jo tera budget set kar diya,
             <br />
             fir main tere UPI ki bhi nahi sunta.
@@ -108,13 +109,11 @@ export function OnboardingGate() {
 
         {/* Real Weekly Budget Input */}
         <div className="card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-            <label htmlFor="weekly-budget" style={{ fontSize: 13, fontWeight: 800 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <label htmlFor="weekly-budget" className="card-title" style={{ fontSize: 13.5 }}>
               Weekly spending limit
             </label>
-            <span className="rupee" style={{ fontSize: 16, fontWeight: 800, color: "var(--accent-emerald-deep)" }}>
-              ₹{weeklyBudget.toLocaleString("en-IN")}
-            </span>
+            <Rupee amount={weeklyBudget} size={17} color="var(--accent-emerald-deep)" />
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {[1000, 1500, 2500, 4000].map((amt) => (
@@ -125,13 +124,13 @@ export function OnboardingGate() {
                 className={`tag ${weeklyBudget === amt ? "green" : ""}`}
                 style={{ cursor: "pointer", padding: "6px 12px" }}
               >
-                ₹{amt.toLocaleString("en-IN")}
+                <Rupee amount={amt} size={12.5} color={weeklyBudget === amt ? "#ffffff" : "var(--ink)"} weight={700} />
               </button>
             ))}
           </div>
         </div>
 
-        {/* Clean Permission Rows (No Lucide icon spam) */}
+        {/* Clean Permission Rows with Hardware-Style Toggle Switches */}
         <div className="card" style={{ padding: "6px 16px" }}>
           {[
             {
@@ -155,6 +154,8 @@ export function OnboardingGate() {
               <button
                 key={item.key}
                 type="button"
+                role="switch"
+                aria-checked={on}
                 onClick={() => handleTogglePerm(item.key)}
                 style={{
                   width: "100%",
@@ -172,11 +173,11 @@ export function OnboardingGate() {
                 }}
               >
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: "var(--ink)" }}>{item.title}</div>
+                  <div className="card-title" style={{ fontSize: 14 }}>{item.title}</div>
                   <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>{item.desc}</div>
                 </div>
-                <span className={`tag ${on ? "green" : ""}`} style={{ flexShrink: 0 }}>
-                  {on ? "ON" : "OFF"}
+                <span className={`hw-toggle ${on ? "on" : ""}`} aria-hidden="true">
+                  <span className="hw-toggle-knob" />
                 </span>
               </button>
             );
@@ -207,19 +208,52 @@ export function OnboardingGate() {
         gap: 14,
       }}
     >
-      {/* Clean Rokda Bhai Welcome (No uppercase eyebrow spam) */}
-      <div className="card-dark" style={{ textAlign: "center", padding: "20px 16px" }}>
-        <h1 style={{ fontSize: 22, fontWeight: 800, color: "#ffffff", marginBottom: 12 }}>
-          Rokda Bhai
-        </h1>
-        <div style={{ display: "flex", justifyContent: "center" }}>
-          <MascotAvatar persona={resolvedPersona} mood="proud" size={126} />
+      {/* Rokda Bhai Welcome — Integrated character with Devanagari dialogue + speech-tail SVG */}
+      <div className="card-top-rule" style={{ padding: "18px 16px 10px" }}>
+        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 10 }}>
+          <div style={{ flex: 1, paddingBottom: 8 }}>
+            <div className="devanagari-eyebrow">रोकड़ा भाई</div>
+            <h1 style={{ fontSize: 24, fontWeight: 800, color: "var(--ink)", letterSpacing: "-0.02em", marginTop: 2 }}>
+              Rokda Bhai
+            </h1>
+            <div
+              style={{
+                position: "relative",
+                marginTop: 10,
+                padding: "9px 12px",
+                border: "1.5px solid var(--ink)",
+                borderRadius: 8,
+                background: "#ffffff",
+                fontFamily: "var(--font-devanagari)",
+                fontSize: 14.5,
+                fontWeight: 800,
+                color: "var(--ink)",
+                lineHeight: 1.35,
+              }}
+            >
+              “आ, मिल। पैसे की बात करते हैं।”
+              {/* Speech-tail SVG pointing right toward Mascot's mouth */}
+              <svg
+                width="14"
+                height="16"
+                viewBox="0 0 14 16"
+                aria-hidden="true"
+                style={{ position: "absolute", right: -13, top: "50%", transform: "translateY(-50%)" }}
+              >
+                <path d="M0 2 L12 8 L0 14 Z" fill="#ffffff" />
+                <path d="M0 2 L12 8 L0 14" fill="none" stroke="#0f1714" strokeWidth="1.8" strokeLinejoin="miter" />
+              </svg>
+            </div>
+          </div>
+          <div style={{ flexShrink: 0, marginBottom: -10, marginRight: -6 }}>
+            <MascotAvatar persona={resolvedPersona} mood="proud" size={118} />
+          </div>
         </div>
       </div>
 
       {/* 1. City Picker Dropdown (Maps directly to your regional accent) */}
       <div className="card">
-        <label htmlFor="onboarding-city" style={{ display: "block", fontSize: 13, fontWeight: 800, marginBottom: 8 }}>
+        <label htmlFor="onboarding-city" className="card-title" style={{ display: "block", fontSize: 13.5, marginBottom: 8 }}>
           Your City
         </label>
         <select
@@ -240,7 +274,7 @@ export function OnboardingGate() {
       {/* 2. Tactile Dial / Wheel Age Scroller (Strictly 18+ for India DPDP Act compliance) */}
       <div className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-          <span style={{ fontSize: 13, fontWeight: 800 }}>Age (18+)</span>
+          <span className="card-title" style={{ fontSize: 13.5 }}>Age (18+)</span>
           <span className="tag" style={{ fontSize: 12, padding: "3px 10px" }}>
             {getAgeReaction(ageNum)}
           </span>
@@ -282,7 +316,7 @@ export function OnboardingGate() {
 
       {/* 3. What do you do? */}
       <div className="card">
-        <label htmlFor="onboarding-work" style={{ display: "block", fontSize: 13, fontWeight: 800, marginBottom: 8 }}>
+        <label htmlFor="onboarding-work" className="card-title" style={{ display: "block", fontSize: 13.5, marginBottom: 8 }}>
           What do you do?
         </label>
         <input

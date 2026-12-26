@@ -43,61 +43,34 @@ function JoinContent() {
 
   return (
     <div style={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }}>
-      <div className="card" style={{ maxWidth: 400, width: "100%", padding: 22 }}>
+      <div className="card-top-rule" style={{ maxWidth: 400, width: "100%", padding: 22 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
           <NoteGaddiIcon size={26} />
-          <strong style={{ fontSize: 18, letterSpacing: "0.04em" }}>ROKDA</strong>
+          <strong style={{ fontFamily: "var(--font-display)", fontSize: 18, letterSpacing: "0.02em" }}>ROKDA</strong>
         </div>
 
-        <div className="card-dark" style={{ textAlign: "center", padding: 16, marginBottom: 16 }}>
-          <div
-            style={{
-              width: 96,
-              height: 96,
-              borderRadius: "50%",
-              background: "var(--bg-canvas)",
-              border: "3px solid var(--accent-haldi)",
-              margin: "0 auto 10px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              overflow: "hidden",
-            }}
-          >
-            <MascotAvatar persona="vasooli" mood="proud" size={88} />
+        <div className="card" style={{ textAlign: "center", padding: 16, marginBottom: 16 }}>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+            <MascotAvatar persona="vasooli" mood="proud" size={92} />
           </div>
-          <div style={{ fontSize: 16, fontWeight: 800 }}>@{refHandle} invited you to Rokda</div>
-          <div style={{ fontSize: 12.5, color: "#d6d3d1", marginTop: 4 }}>
+          <div className="card-title" style={{ fontSize: 16 }}>@{refHandle} invited you to Rokda</div>
+          <div style={{ fontSize: 12.5, color: "var(--ink-muted)", marginTop: 4 }}>
             Sign in below to auto-connect as friends and see your split.
           </div>
         </div>
 
         <a
           href={`/api/auth/google?ref=${encodeURIComponent(refHandle)}&next=/vasooli`}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            width: "100%",
-            padding: "12px 16px",
-            borderRadius: 12,
-            background: "#ffffff",
-            color: "#0f1f18",
-            fontWeight: 800,
-            fontSize: 14,
-            textDecoration: "none",
-            border: "2px solid var(--border-ink)",
-            marginBottom: 12,
-          }}
+          className="duo-btn ghost"
+          style={{ width: "100%", padding: "12px 16px", fontSize: 14, marginBottom: 12 }}
         >
           <GoogleGIcon /> Continue with Google
         </a>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <div style={{ flex: 1, height: 1, background: "var(--border-soft)" }} />
-          <span style={{ fontSize: 12, color: "var(--ink-2)", fontWeight: 600 }}>or</span>
-          <div style={{ flex: 1, height: 1, background: "var(--border-soft)" }} />
+          <div style={{ flex: 1, height: 1, background: "var(--border-ink)" }} />
+          <span style={{ fontSize: 12, color: "var(--ink-muted)", fontWeight: 600 }}>or</span>
+          <div style={{ flex: 1, height: 1, background: "var(--border-ink)" }} />
         </div>
 
         <form onSubmit={handleJoin} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
