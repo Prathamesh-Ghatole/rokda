@@ -118,7 +118,7 @@ export default function VasooliPage() {
 
   return (
     <>
-      {/* Bilingual Tab Header — वसूली + Vasooli */}
+      {/* Bilingual Tab Header: वसूली + Vasooli */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", padding: "2px 2px 0" }}>
         <div>
           <div className="devanagari-eyebrow">वसूली</div>
@@ -167,7 +167,7 @@ export default function VasooliPage() {
         />
       </div>
 
-      {/* Thermal Receipt Card — 0 radius, solid hairline, perforated SVG tear-off bottom */}
+      {/* Thermal Receipt Card: 0 radius, solid hairline, perforated SVG tear-off bottom */}
       <section className="card" style={{ padding: 15 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 7 }}>

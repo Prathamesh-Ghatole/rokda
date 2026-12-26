@@ -89,7 +89,7 @@ function ProfileSettingsContent() {
       const data = await res.json();
       if (res.ok && data?.voiceId) {
         saveCustomParentVoice(callerSlot, String(data.voiceId));
-        setCloningStatus({ text: `${callerDisplay}'s voice trained! Tap Test call above.`, isError: false });
+        setCloningStatus({ text: `${callerDisplay}'s voice trained. Tap Test call above.`, isError: false });
       } else {
         setCloningStatus({
           text: data?.error || "Voice was not clear. Please read the full script for 8-10 seconds and re-record.",
@@ -158,7 +158,7 @@ function ProfileSettingsContent() {
 
   return (
     <>
-      {/* Bilingual Tab Header — खाता सेटिंग्स + Profile & Settings */}
+      {/* Bilingual Tab Header: खाता सेटिंग्स + Profile & Settings */}
       <div style={{ padding: "2px 2px 0" }}>
         <div className="devanagari-eyebrow">खाता सेटिंग्स</div>
         <h1 style={{ fontSize: 23, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.15 }}>
@@ -166,7 +166,7 @@ function ProfileSettingsContent() {
         </h1>
       </div>
 
-      {/* User Profile & Google Sign-In — Crisp white card + emerald top-rule */}
+      {/* User Profile & Google Sign-In: crisp white card + emerald top-rule */}
       <section className="card-top-rule">
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
           <div
@@ -509,7 +509,7 @@ function ProfileSettingsContent() {
                   gap: 12,
                 }}
               >
-                {/* Step 1: Caller Name (Any caller — Mummy, Papa, Dadi, Bestie, etc.) */}
+                {/* Step 1: Caller Name (any caller: Mummy, Papa, Dadi, Bestie, etc.) */}
                 <div>
                   <label htmlFor="ghar-caller-name" className="card-title" style={{ display: "block", fontSize: 12.5, marginBottom: 5 }}>
                     1. Caller Name
@@ -695,7 +695,7 @@ function ProfileSettingsContent() {
               setTimeout(() => setDemoSeededMsg(false), 2500);
             }}
           >
-            {demoSeededMsg ? "Demo seed data restored!" : "Restore Demo Seed Data"}
+            {demoSeededMsg ? "Demo data restored." : "Restore Demo Seed Data"}
           </button>
         )}
 

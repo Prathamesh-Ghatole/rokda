@@ -74,7 +74,7 @@ export default function MobileHomePage() {
         </div>
       )}
 
-      {/* Bilingual Weekly Budget Hero — White card + emerald top-rule + Bhai peeking over the number */}
+      {/* Bilingual Weekly Budget Hero: white card + emerald top-rule + Bhai peeking over the number */}
       <section className="card-top-rule" style={{ padding: "14px 16px 14px", position: "relative" }}>
         {overBudget && (
           <div style={{ position: "absolute", top: 14, right: 92, zIndex: 3 }}>
@@ -104,7 +104,7 @@ export default function MobileHomePage() {
             </div>
           </div>
 
-          {/* Rokda Bhai integrated directly into hero — mood live-bound to weekly budget */}
+          {/* Rokda Bhai integrated directly into hero, mood live-bound to weekly budget */}
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
             <div
               className={`streak-flame ${flame.decayed ? "decayed" : ""}`}

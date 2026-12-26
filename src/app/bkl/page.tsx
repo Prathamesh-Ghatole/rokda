@@ -105,7 +105,7 @@ export default function BklPage() {
 
   return (
     <>
-      {/* Bilingual Tab Header — बही-खाता + Bahi-Khata Ledger */}
+      {/* Bilingual Tab Header: बही-खाता + Bahi-Khata Ledger */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", padding: "2px 2px 0" }}>
         <div>
           <div className="devanagari-eyebrow">बही-खाता</div>
@@ -137,7 +137,7 @@ export default function BklPage() {
               Why am I broke?
             </div>
             <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>
-              Let Bhai audit your repeat UPI leaks.
+              Bhai reads your repeat UPI leaks.
             </div>
           </div>
           <button
@@ -164,7 +164,7 @@ export default function BklPage() {
               color: "var(--ink)",
             }}
           >
-            “{brokeVerdict}”
+            &quot;{brokeVerdict}&quot;
           </div>
         )}
       </section>
@@ -255,7 +255,7 @@ export default function BklPage() {
         )}
       </section>
 
-      {/* Section 2: Voice Expense Note — White card + 4px emerald left-rule (Zero mint wash) */}
+      {/* Section 2: Voice Expense Note, white card + 4px emerald left-rule (zero mint wash) */}
       <section className="card-khata">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
           <div>
