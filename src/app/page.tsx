@@ -53,7 +53,6 @@ export default function LandingPage() {
   const [callMuted, setCallMuted] = useState(false);
   const [callSec, setCallSec] = useState(0);
   const [featureRevealed, setFeatureRevealed] = useState(false);
-  const [previewPhoneCaller, setPreviewPhoneCaller] = useState<"mummy" | "papa" | "dadi" | "bestie">("mummy");
   const [atBottomReady, setAtBottomReady] = useState(false);
   const callAudioRef = useRef<HTMLAudioElement | null>(null);
   const callTimerRef = useRef<number | null>(null);
@@ -754,10 +753,10 @@ export default function LandingPage() {
                       INCOMING CALL
                     </div>
                     <div style={{ fontFamily: "var(--font-display)", fontSize: 30, fontWeight: 800, marginTop: 4, letterSpacing: "-0.02em" }}>
-                      {previewPhoneCaller.toUpperCase()}
+                      MUMMY
                     </div>
                     <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.62)", marginTop: 2, fontWeight: 600 }}>
-                      {previewPhoneCaller === "bestie" ? "Mobile · SPEED DIAL" : "Mobile · HOME"}
+                      Mobile · HOME
                     </div>
                   </div>
 
@@ -768,14 +767,7 @@ export default function LandingPage() {
                         width: 86,
                         height: 86,
                         borderRadius: "50%",
-                        background:
-                          previewPhoneCaller === "mummy"
-                            ? "#3f2424"
-                            : previewPhoneCaller === "papa"
-                              ? "#1f2937"
-                              : previewPhoneCaller === "dadi"
-                                ? "#3b2f1e"
-                                : "#163529",
+                        background: "#3f2424",
                         border: "2px solid rgba(255,255,255,0.28)",
                         display: "flex",
                         alignItems: "center",
@@ -785,16 +777,10 @@ export default function LandingPage() {
                         fontWeight: 800,
                       }}
                     >
-                      {previewPhoneCaller.charAt(0).toUpperCase()}
+                      M
                     </div>
                     <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.7)", fontWeight: 600 }}>
-                      {previewPhoneCaller === "mummy"
-                        ? "Swiggy · 11:45 PM"
-                        : previewPhoneCaller === "papa"
-                          ? "Amazon · ₹2,499"
-                          : previewPhoneCaller === "dadi"
-                            ? "Tapri · 4× today"
-                            : "Zepto · 1:10 AM"}
+                      Swiggy · 11:45 PM
                     </div>
                   </div>
 
@@ -844,28 +830,6 @@ export default function LandingPage() {
                   <div style={{ fontFamily: "var(--font-mono)", fontSize: 9.5, color: "rgba(255,255,255,0.4)" }}>
                     ·Rokda Bhai bulaa raha hai
                   </div>
-                </div>
-
-                {/* Caller Switcher Pill */}
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
-                  {(
-                    [
-                      { id: "mummy", label: "Mummy" },
-                      { id: "papa", label: "Papa" },
-                      { id: "dadi", label: "Dadi" },
-                      { id: "bestie", label: "Bestie" },
-                    ] as const
-                  ).map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => setPreviewPhoneCaller(c.id)}
-                      className={`tag ${previewPhoneCaller === c.id ? "green" : ""}`}
-                      style={{ cursor: "pointer", padding: "4px 10px" }}
-                    >
-                      {c.label}
-                    </button>
-                  ))}
                 </div>
               </div>
             </div>
