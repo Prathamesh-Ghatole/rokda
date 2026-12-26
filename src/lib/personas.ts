@@ -157,11 +157,10 @@ export const PERSONAS: PersonaConfig[] = [
     backOutLabel: "Close Pannu",
     payAnywayLabel: "Pay Pannuren",
     accentColor: "#1d4ed8",
-    // mytail: [NEEDS_NATIVE_SPEAKER] review for authentic Chennai Tamil colloquialisms before Play Store launch.
     sampleRoasts: [
-      "Swiggy again before month-end? Close GPay now.",
-      "₹125 for one can? Rent is due in 5 days.",
-      "Daily ₹18 tapri adds up to ₹540 a month.",
+      "Dei macha, month-end la marupadiyum Swiggy ah? GPay close pannu!",
+      "Oru can ku ₹125 ah da? 5 days la rent katta vendiyathu irukku!",
+      "Daily ₹18 tea-kadai selavu, maasam ₹540 aagudhu da thambi!",
     ],
   },
   {
@@ -196,11 +195,10 @@ export const PERSONAS: PersonaConfig[] = [
     backOutLabel: "Bidu Macha",
     payAnywayLabel: "Kodthini",
     accentColor: "#15803d",
-    // mytail: [NEEDS_NATIVE_SPEAKER] review for authentic Bengaluru Kannada colloquialisms before Play Store launch.
     sampleRoasts: [
-      "Zepto again? Indiranagar rent already ate half your salary.",
-      "Filter kaapi at home is ₹10. Close GPay.",
-      "One more midnight Swiggy order and your SIP is gone.",
+      "En guru, matthe Zepto na? Indiranagar rent ge half salary hogide!",
+      "Mane li filter kaapi ₹10 macha. GPay close maadu eegale!",
+      "Raatri 12 gante ge Swiggy order? Nin SIP full khali aaguthe guru!",
     ],
   },
   {
@@ -216,11 +214,10 @@ export const PERSONAS: PersonaConfig[] = [
     backOutLabel: "Venda Aliyan",
     payAnywayLabel: "Kodukkam",
     accentColor: "#047857",
-    // mytail: [NEEDS_NATIVE_SPEAKER] review for authentic Kochi Malayalam colloquialisms before Play Store launch.
     sampleRoasts: [
-      "Opening GPay again? Close it before the PIN screen.",
-      "Midnight Swiggy order? Your month-end budget is already shaking.",
-      "Skip this ₹250 checkout. Goa trip is waiting.",
+      "Eda aliyan, veendum GPay thuranno? PIN adikkunna munne close cheyyu!",
+      "Raathri 12 manikku Swiggy ordero? Month-end budget ippo thanne aattathila!",
+      "Ee ₹250 checkout skip cheyyu machane. Goa trip kaathirikkunnu!",
     ],
   },
   {
