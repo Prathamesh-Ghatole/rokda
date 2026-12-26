@@ -34,7 +34,7 @@ function JoinContent() {
     setSubmitting(true);
     try {
       const { invitedBy } = await signInUser(name.trim(), email.trim(), refHandle);
-      setStatus(invitedBy ? `Connected with ${invitedBy}! Opening Rokda...` : "Welcome to Rokda!");
+      setStatus(invitedBy ? `Connected with ${invitedBy}. Opening Rokda...` : "Welcome to Rokda.");
       setTimeout(() => router.push("/vasooli"), 600);
     } finally {
       setSubmitting(false);
