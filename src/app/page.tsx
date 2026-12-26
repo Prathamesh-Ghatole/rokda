@@ -336,7 +336,10 @@ export default function LandingPage() {
               style={{ color: "var(--ink)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}
             >
               <span className="tag red" style={{ padding: "1px 6px", fontSize: 10.5 }}>NAYA BETA</span>
-              <span>Mummy, Papa, ya kisi bhi apne ki awaaz mein call · {betaDaysLeft} din baaki →</span>
+              <span>
+                Mummy, Papa, ya kisi bhi apne ki awaaz mein call.{" "}
+                <span style={{ color: "var(--ink-muted)", fontWeight: 600 }}>{betaDaysLeft} din baaki.</span>
+              </span>
             </Link>
             <button
               type="button"
