@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Download, ArrowRight, Mic, X } from "lucide-react";
+import { Download, ArrowRight, Mic, X, Phone, PhoneOff, MicOff } from "lucide-react";
 import { NoteGaddiIcon } from "@/components/NoteGaddiIcon";
 import { MascotAvatar, type MascotMood } from "@/components/MascotAvatar";
 import { Rupee } from "@/components/Rupee";
@@ -30,7 +30,15 @@ const LEDGER_ENTRIES = [
     title: "Weekly budget & Sunday Wrapped",
     desc: "Rolling weekly limits reset every Sunday with your thermal receipt Wrapped, so one bad weekend never ruins the whole month.",
   },
+  {
+    num: "05",
+    title: "Ghar Wali Awaz",
+    desc: "Tap Pay Anyway once too often, and your phone rings with a call from Mummy or Papa. Pick up for a real-voice scolding before you burn your budget.",
+  },
 ];
+
+const LANDING_MUMMY_SCRIPT =
+  "Beta, yeh har roz Swiggy aur Zepto pe paisa kyun uda raha hai? Ghar mein dal chawal bana hai, phir bhi bahar se mangwana hai! Abhi phone rakh, warna seedha tere papa ko batati hu!";
 
 export default function LandingPage() {
   const [activePersona, setActivePersona] = useState<PersonaId>("vasooli");
@@ -39,8 +47,119 @@ export default function LandingPage() {
   const [demoFeedback, setDemoFeedback] = useState<string | null>(null);
   const [ribbonDismissed, setRibbonDismissed] = useState(false);
 
+  // Interactive "View more" -> Full-screen Mummy incoming call stunt -> reveals 4-bullet feature card
+  const [callStage, setCallStage] = useState<"idle" | "ringing" | "in_call">("idle");
+  const [callMuted, setCallMuted] = useState(false);
+  const [callSec, setCallSec] = useState(0);
+  const [typedLen, setTypedLen] = useState(0);
+  const [featureRevealed, setFeatureRevealed] = useState(false);
+  const callAudioRef = useRef<HTMLAudioElement | null>(null);
+  const callTimerRef = useRef<number | null>(null);
+  const featureCardRef = useRef<HTMLDivElement | null>(null);
+
   const betaOpen = isGharWaliAwazWindowOpen();
   const betaDaysLeft = getGharWaliDaysLeft();
+
+  const stopLandingCallMedia = () => {
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      navigator.vibrate(0);
+    }
+    if (callTimerRef.current) {
+      window.clearTimeout(callTimerRef.current);
+      callTimerRef.current = null;
+    }
+    if (callAudioRef.current) {
+      callAudioRef.current.pause();
+      callAudioRef.current.src = "";
+      callAudioRef.current = null;
+    }
+  };
+
+  const finishLandingCall = () => {
+    stopLandingCallMedia();
+    setCallStage("idle");
+    setCallMuted(false);
+    setCallSec(0);
+    setTypedLen(0);
+    setFeatureRevealed(true);
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    window.setTimeout(() => {
+      featureCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 120);
+  };
+
+  const handleTriggerMummyDemo = () => {
+    setCallSec(0);
+    setTypedLen(0);
+    setCallMuted(false);
+    setCallStage("ringing");
+    if (typeof document !== "undefined" && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      try {
+        navigator.vibrate([700, 350, 700, 350, 700, 350]);
+      } catch {
+        // Ignore on desktop
+      }
+    }
+  };
+
+  const handleAcceptMummyDemo = async () => {
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      navigator.vibrate(0);
+    }
+    setCallStage("in_call");
+    setCallSec(0);
+    setTypedLen(0);
+
+    // Guarantee clean 10-second completion even if offline or audio blocked
+    const fallbackEnd = window.setTimeout(() => finishLandingCall(), 10_500);
+    callTimerRef.current = fallbackEnd;
+
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: LANDING_MUMMY_SCRIPT,
+          langCode: "hi-IN",
+          speaker: "roopa",
+        }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.audioBase64) return;
+
+      const audio = new Audio(`data:${data.mimeType || "audio/wav"};base64,${data.audioBase64}`);
+      callAudioRef.current = audio;
+      audio.onended = () => {
+        window.clearTimeout(fallbackEnd);
+        callTimerRef.current = window.setTimeout(() => finishLandingCall(), 350);
+      };
+      audio.play().catch(() => {});
+    } catch {
+      // Fallback 10s timer handles subtitle-only completion cleanly
+    }
+  };
+
+  useEffect(() => {
+    if (callStage !== "in_call") return;
+    const secInterval = window.setInterval(() => setCallSec((s) => s + 1), 1000);
+    const typeInterval = window.setInterval(() => {
+      setTypedLen((c) => (c >= LANDING_MUMMY_SCRIPT.length ? LANDING_MUMMY_SCRIPT.length : c + 1));
+    }, 52);
+    return () => {
+      window.clearInterval(secInterval);
+      window.clearInterval(typeInterval);
+    };
+  }, [callStage]);
+
+  useEffect(() => {
+    return () => stopLandingCallMedia();
+  }, []);
 
   const current = PERSONAS.find((p) => p.id === activePersona) ?? PERSONAS[0];
   const activeRoast = current.sampleRoasts[roastIdx % current.sampleRoasts.length] ?? current.sampleRoasts[0];
@@ -327,16 +446,11 @@ export default function LandingPage() {
 
       {/* INTERACTIVE 10 INDIAN ACCENTS */}
       <section id="accents" style={{ maxWidth: 1040, width: "100%", margin: "0 auto", padding: "8px 20px 64px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 10, marginBottom: 18 }}>
-          <div>
-            <h2 style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em" }}>Same Rokda Bhai. Ten Indian accents.</h2>
-            <p style={{ fontSize: 14.5, color: "var(--ink-2)", marginTop: 4 }}>
-              Tap any region below and watch Rokda Bhai switch his accent live.
-            </p>
-          </div>
-          <Link href="/app" className="duo-btn" style={{ padding: "10px 16px", fontSize: 13 }}>
-            Open Rokda <ArrowRight size={14} />
-          </Link>
+        <div style={{ marginBottom: 18 }}>
+          <h2 style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em" }}>Same Rokda Bhai. Ten Indian accents.</h2>
+          <p style={{ fontSize: 14.5, color: "var(--ink-2)", marginTop: 4 }}>
+            Tap any region below and watch Rokda Bhai switch his accent live.
+          </p>
         </div>
 
         {/* Live Accent Notification Preview right next to the 10-region picker */}
@@ -411,7 +525,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* RBI <= ₹500 SMS Note — Bottom strip right above footer */}
+      {/* RBI <= ₹500 SMS Note + Interactive "View more" Mummy Call Stunt */}
       <section style={{ maxWidth: 1040, width: "100%", margin: "0 auto", padding: "0 20px 44px" }}>
         <div
           style={{
@@ -431,11 +545,244 @@ export default function LandingPage() {
               SMS-only trackers miss ₹18 tapri, ₹125 snacks, and ₹420 food orders. Rokda catches every ₹1+ spend via mandatory bank email alerts and app notifications.
             </p>
           </div>
-          <Link href="/app" className="duo-btn" style={{ padding: "10px 16px", fontSize: 13 }}>
-            Try it now <ArrowRight size={14} />
-          </Link>
+          <button
+            type="button"
+            onClick={handleTriggerMummyDemo}
+            className="duo-btn ghost"
+            style={{ padding: "10px 16px", fontSize: 13 }}
+          >
+            View more
+          </button>
         </div>
+
+        {/* Revealed after the 10-second Mummy call finishes */}
+        {featureRevealed && (
+          <div
+            ref={featureCardRef}
+            className="card-red-rule step-in"
+            style={{ marginTop: 24, padding: "22px 24px", background: "#ffffff" }}
+          >
+            <div className="devanagari-eyebrow" style={{ color: "var(--accent-sindoor)", marginBottom: 4 }}>
+              घर वाली आवाज़ · Mummy / Papa Call
+            </div>
+            <h3 style={{ fontSize: 22, fontWeight: 800, color: "var(--ink)", marginBottom: 12 }}>
+              Ab phone seedha ghar se aata hai.
+            </h3>
+            <ul
+              style={{
+                paddingLeft: 18,
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+                fontSize: 14.5,
+                lineHeight: 1.6,
+                color: "var(--ink-2)",
+              }}
+            >
+              <li>
+                <strong style={{ color: "var(--ink)" }}>Apni Mummy ya Papa ki awaaz train karo:</strong> Settings mein 10 second ka WhatsApp voice note daalo ya record karo.
+              </li>
+              <li>
+                <strong style={{ color: "var(--ink)" }}>Sirf zaroorat pe call aati hai:</strong> Raat ko Swiggy, bada Amazon order, ya budget cross hone par jab tum &ldquo;Phir Bhi Dunga&rdquo; dabao.
+              </li>
+              <li>
+                <strong style={{ color: "var(--ink)" }}>Koi zabardasti nahi:</strong> Call uthao ya kaato, paisa tumhara hai. Bas ek baar ghar ki yaad aa jaati hai.
+              </li>
+              <li>
+                <strong style={{ color: "var(--ink)" }}>Poora control tumhare haath mein:</strong> Ek tap mein Settings se kabhi bhi on ya off kar sakte ho.
+              </li>
+            </ul>
+          </div>
+        )}
       </section>
+
+      {/* Full-Screen Mummy Incoming Call Stunt Overlay */}
+      {callStage !== "idle" && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Simulated call from Rokda Bhai, not a real call"
+          className="incoming-call-screen"
+        >
+          <div style={{ textAlign: "center", paddingTop: 28 }}>
+            <div
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: 12,
+                letterSpacing: "0.12em",
+                color: "rgba(255,255,255,0.68)",
+                textTransform: "uppercase",
+              }}
+            >
+              {callStage === "ringing"
+                ? "Incoming call"
+                : `00:${String(callSec).padStart(2, "0")}`}
+            </div>
+            <h2 style={{ fontFamily: "var(--font-display)", fontSize: 38, fontWeight: 800, color: "#ffffff", marginTop: 8 }}>
+              MUMMY
+            </h2>
+            <div style={{ fontSize: 13.5, color: "rgba(255,255,255,0.65)", marginTop: 4, fontWeight: 600 }}>
+              Mobile · HOME
+            </div>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 22, padding: "0 24px" }}>
+            <div
+              style={{
+                width: 118,
+                height: 118,
+                borderRadius: "50%",
+                background: callMuted ? "#374151" : "#3f2424",
+                border: "2.5px solid rgba(255,255,255,0.28)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontFamily: "var(--font-display)",
+                fontSize: 48,
+                fontWeight: 800,
+                color: "#ffffff",
+              }}
+            >
+              M
+            </div>
+
+            {callStage === "ringing" ? (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, color: "rgba(255,255,255,0.75)", fontSize: 13.5, fontWeight: 700 }}>
+                <span>MUMMY calling</span>
+                <span className="ring-dots" aria-hidden="true">
+                  <span>.</span>
+                  <span>.</span>
+                  <span>.</span>
+                </span>
+              </div>
+            ) : (
+              <div
+                style={{
+                  width: "100%",
+                  maxWidth: 360,
+                  minHeight: 84,
+                  background: "rgba(255,255,255,0.08)",
+                  border: "1px solid rgba(255,255,255,0.18)",
+                  borderRadius: 10,
+                  padding: "12px 14px",
+                  textAlign: "center",
+                }}
+              >
+                <div className="devanagari-eyebrow" style={{ color: "#ffffff", fontSize: 15, lineHeight: 1.5, fontWeight: 700 }}>
+                  “{LANDING_MUMMY_SCRIPT.slice(0, typedLen)}”
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ width: "100%", maxWidth: 320, display: "flex", flexDirection: "column", alignItems: "center", gap: 24, paddingBottom: 24 }}>
+            {callStage === "ringing" ? (
+              <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 18px" }}>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={finishLandingCall}
+                    aria-label="Decline call"
+                    style={{
+                      width: 62,
+                      height: 62,
+                      borderRadius: "50%",
+                      border: "none",
+                      background: "#dc2626",
+                      color: "#ffffff",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <PhoneOff size={24} />
+                  </button>
+                  <span style={{ fontSize: 12, color: "rgba(255,255,255,0.75)", fontWeight: 700 }}>Decline</span>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={handleAcceptMummyDemo}
+                    aria-label="Accept call"
+                    className="call-accept-btn"
+                    style={{
+                      width: 74,
+                      height: 74,
+                      borderRadius: "50%",
+                      border: "none",
+                      background: "#059669",
+                      color: "#ffffff",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Phone size={28} />
+                  </button>
+                  <span style={{ fontSize: 12, color: "#ffffff", fontWeight: 800 }}>Accept</span>
+                </div>
+              </div>
+            ) : (
+              <div style={{ width: "100%", display: "flex", justifyContent: "space-around", alignItems: "center" }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !callMuted;
+                    setCallMuted(next);
+                    if (callAudioRef.current) callAudioRef.current.muted = next;
+                  }}
+                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, background: "none", border: "none", color: "#ffffff", cursor: "pointer" }}
+                >
+                  <span
+                    style={{
+                      width: 56,
+                      height: 56,
+                      borderRadius: "50%",
+                      background: callMuted ? "#ffffff" : "rgba(255,255,255,0.14)",
+                      color: callMuted ? "#0f1714" : "#ffffff",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {callMuted ? <MicOff size={22} /> : <Mic size={22} />}
+                  </span>
+                  <span style={{ fontSize: 12, fontWeight: 700 }}>{callMuted ? "Muted" : "Mute"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={finishLandingCall}
+                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, background: "none", border: "none", color: "#ffffff", cursor: "pointer" }}
+                >
+                  <span
+                    style={{
+                      width: 62,
+                      height: 62,
+                      borderRadius: "50%",
+                      background: "#dc2626",
+                      color: "#ffffff",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <PhoneOff size={24} />
+                  </span>
+                  <span style={{ fontSize: 12, fontWeight: 700 }}>End</span>
+                </button>
+              </div>
+            )}
+
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "rgba(255,255,255,0.42)" }}>
+              ·Rokda Bhai bulaa raha hai
+            </div>
+          </div>
+        </div>
+      )}
 
       <footer style={{ marginTop: "auto", borderTop: "1.5px solid var(--border-ink)", color: "var(--ink-muted)", padding: "20px", textAlign: "center", fontSize: 13, fontWeight: 600 }}>
         Rokda. Save what you meant to.
