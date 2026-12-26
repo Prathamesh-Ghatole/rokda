@@ -68,9 +68,6 @@ export const CURATED_CONTENT_BANK: ContentLine[] = RAW_BANK.map((item, i) => ({
   createdAt: "2026-12-25T00:00:00.000Z",
 }));
 
-/**
- * Picks a strictly unseen line matching (appCategory, timeWindow) with zero repeats for this user.
- */
 export function pickUnseenContentLine(params: {
   allLines: ContentLine[];
   seenIds: string[];
@@ -81,7 +78,6 @@ export function pickUnseenContentLine(params: {
   const unseen = params.allLines.filter((l) => !seen.has(l.id));
   if (unseen.length === 0) return null;
 
-  // Prefer exact appCategory + timeWindow (prioritizing fresh scraped memes first!)
   const exact = unseen.filter((l) => l.appCategory === params.appCategory && l.timeWindow === params.timeWindow);
   if (exact.length > 0) {
     const memes = exact.filter((l) => l.source === "meme_scraper");
@@ -89,7 +85,6 @@ export function pickUnseenContentLine(params: {
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  // Fallback to matching appCategory ONLY for time-compatible lines ("any" or current timeWindow — never 4 PM lines at 9:30 PM!)
   const sameApp = unseen.filter(
     (l) => l.appCategory === params.appCategory && (l.timeWindow === "any" || l.timeWindow === params.timeWindow)
   );

@@ -5,7 +5,6 @@ export async function POST(req: Request) {
   try {
     const contentType = req.headers.get("content-type") || "";
 
-    // Real photo / PDF receipt upload -> Sarvam Document AI
     if (contentType.includes("multipart/form-data")) {
       const form = await req.formData();
       const file = form.get("file");
@@ -18,7 +17,6 @@ export async function POST(req: Request) {
       return NextResponse.json(result);
     }
 
-    // Pasted receipt text -> Sarvam 105B
     const body = await req.json();
     const billText = String(body.billText || "");
     if (!billText.trim()) {

@@ -9,7 +9,7 @@ export interface GharWaliLine {
   text: string;
 }
 
-/** Hard beta sunset: Dec 30 2026 23:59 IST — source of truth, no overrides. */
+/** Hard beta sunset: Dec 30 2026 23:59 IST. Source of truth, no overrides. */
 export const GHAR_WALI_AWAZ_ENDS_AT = new Date("2026-12-30T23:59:00+05:30");
 
 export function isGharWaliAwazWindowOpen(now: Date = new Date()): boolean {
@@ -36,7 +36,6 @@ export const GHAR_WALI_FAREWELL_LINES: Record<GharWaliCaller, string> = {
 };
 
 export const GHAR_WALI_LINES: GharWaliLine[] = [
-  // 5 Mummy lines (concerned tone)
   {
     voice: "mummy",
     lineId: "m1",
@@ -72,7 +71,6 @@ export const GHAR_WALI_LINES: GharWaliLine[] = [
     viceCategory: "micro_vice",
     text: "Mera doodh ka account khaali hai, teri tapri ki chai kaise aati hai?",
   },
-  // 5 Papa lines (controlled-rage tone)
   {
     voice: "papa",
     lineId: "p1",

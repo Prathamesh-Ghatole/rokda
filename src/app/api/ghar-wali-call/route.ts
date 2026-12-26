@@ -9,7 +9,6 @@ export async function POST(req: Request) {
     const mood = body.mood === "angry" ? "angry" : "concerned";
     const fallbackText = String(body.fallbackText || "").trim();
 
-    // 1. Generate live reasoning-aware line via Sarvam 105B (unless a fixed test line was passed)
     let line = fallbackText;
     if (!body.useExactText) {
       try {
@@ -32,7 +31,6 @@ export async function POST(req: Request) {
       }
     }
 
-    // 2. If user has a trained Sarvam voice_id, synthesize live cloned audio (never degrade to synthetic TTS!)
     let audioBase64: string | null = null;
     let mimeType = "audio/wav";
     if (voiceId) {

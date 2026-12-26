@@ -1,10 +1,10 @@
-# Rokda — Compliance, Privacy & Judge Q&A Playbook
+# Rokda: Compliance, Privacy & Judge Q&A Playbook
 
-Rokda is architected from Day 1 to be **real, Play-Store-safe, and DPDP-compliant** — without taking shortcuts that break in production.
+Rokda is architected from Day 1 to be **real, Play-Store-safe, and DPDP-compliant**, with no shortcuts that break in production.
 
 ## 1. Android SMS & App-Open Detection (Google Play Policy)
 - **Why not `READ_SMS` / `RECEIVE_SMS`?** Google Play restricts `READ_SMS` to default SMS handlers and rejects consumer expense apps.
-- **Rokda's compliant design:** Uses Android's **`NotificationListenerService`** (`BIND_NOTIFICATION_LISTENER_SERVICE`) + **`UsageStatsManager`** (with explicit in-app user disclosure). Bank UPI debit SMS, GPay, PhonePe, Swiggy, and Zepto alerts all arrive as Android notifications — captured with one user-granted permission and zero restricted SMS policy violations.
+- **Rokda's compliant design:** Uses Android's **`NotificationListenerService`** (`BIND_NOTIFICATION_LISTENER_SERVICE`) + **`UsageStatsManager`** (with explicit in-app user disclosure). Bank UPI debit SMS, GPay, PhonePe, Swiggy, and Zepto alerts all arrive as Android notifications, captured with one user-granted permission and zero restricted SMS policy violations.
 
 ## 2. On-Device Privacy & India DPDP Act 2023
 - **Strict 18+ Adult-Only Gate (DPDP Act §9):** Because Rokda performs behavioral spend tracking, onboarding enforces a strict **minimum age of 18** (`18–50` age wheel). Minors under 18 are not onboarded, ensuring zero behavioral tracking of children.

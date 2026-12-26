@@ -92,7 +92,6 @@ export function OnboardingGate() {
           gap: 14,
         }}
       >
-        {/* Shaktiya Header — White card with emerald top-rule, Bhai bleeding cleanly */}
         <div className="card-top-rule" style={{ textAlign: "center", padding: "18px 16px 14px" }}>
           <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
             <MascotAvatar persona={resolvedPersona} mood="smug" size={112} />
@@ -107,7 +106,6 @@ export function OnboardingGate() {
           </p>
         </div>
 
-        {/* Real Weekly Budget Input */}
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
             <label htmlFor="weekly-budget" className="card-title" style={{ fontSize: 13.5 }}>
@@ -130,7 +128,6 @@ export function OnboardingGate() {
           </div>
         </div>
 
-        {/* Clean Permission Rows with Hardware-Style Toggle Switches */}
         <div className="card" style={{ padding: "6px 16px" }}>
           {[
             {
@@ -184,7 +181,6 @@ export function OnboardingGate() {
           })}
         </div>
 
-        {/* Bottom-Anchored Primary CTA */}
         <div style={{ marginTop: "auto", paddingTop: 12 }}>
           <button
             className="duo-btn"
@@ -208,7 +204,6 @@ export function OnboardingGate() {
         gap: 14,
       }}
     >
-      {/* Rokda Bhai Welcome — Integrated character with Devanagari dialogue + speech-tail SVG */}
       <div className="card-top-rule" style={{ padding: "18px 16px 10px" }}>
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 10 }}>
           <div style={{ flex: 1, paddingBottom: 8 }}>
@@ -232,7 +227,6 @@ export function OnboardingGate() {
               }}
             >
               “आ, मिल। पैसे की बात करते हैं।”
-              {/* Speech-tail SVG pointing right toward Mascot's mouth */}
               <svg
                 width="14"
                 height="16"
@@ -251,7 +245,6 @@ export function OnboardingGate() {
         </div>
       </div>
 
-      {/* 1. City Picker Dropdown (Maps directly to your regional accent) */}
       <div className="card">
         <label htmlFor="onboarding-city" className="card-title" style={{ display: "block", fontSize: 13.5, marginBottom: 8 }}>
           Your City
@@ -271,7 +264,7 @@ export function OnboardingGate() {
         </select>
       </div>
 
-      {/* 2. Tactile Dial / Wheel Age Scroller (Strictly 18+ for India DPDP Act compliance) */}
+      {/* Age wheel. Strictly 18+ for India DPDP Act compliance */}
       <div className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
           <span className="card-title" style={{ fontSize: 13.5 }}>Age (18+)</span>
@@ -314,7 +307,6 @@ export function OnboardingGate() {
         </div>
       </div>
 
-      {/* 3. What do you do? */}
       <div className="card">
         <label htmlFor="onboarding-work" className="card-title" style={{ display: "block", fontSize: 13.5, marginBottom: 8 }}>
           What do you do?
@@ -329,7 +321,6 @@ export function OnboardingGate() {
         />
       </div>
 
-      {/* Bottom-Anchored Primary CTA */}
       <div style={{ marginTop: "auto", paddingTop: 12 }}>
         <button
           className="duo-btn"

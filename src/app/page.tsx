@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -128,11 +128,11 @@ export default function LandingPage() {
     setCallStage("in_call");
     setCallSec(0);
 
-    // Pre-baked static MP3 — 0ms API latency, zero runtime API cost
+    // Pre-baked static MP3: 0ms API latency, zero runtime API cost
     const audio = new Audio(LANDING_MUMMY_AUDIO);
     callAudioRef.current = audio;
 
-    // Only use a fallback timer if playback fails or stalls — never cut off playing audio mid-sentence!
+    // Only use a fallback timer if playback fails or stalls. Never cut off playing audio mid-sentence!
     const fallbackEnd = window.setTimeout(() => finishLandingCall(), 24_000);
     callTimerRef.current = fallbackEnd;
 
@@ -350,7 +350,7 @@ export default function LandingPage() {
         </div>
       )}
 
-      {/* HERO SECTION — Bilingual Devanagari Lockup + Live Interactive Preview */}
+      {/* HERO SECTION: Bilingual Devanagari Lockup + Live Interactive Preview */}
       <section style={{ maxWidth: 1040, width: "100%", margin: "0 auto", padding: "48px 20px 40px" }}>
         <div
           style={{
@@ -402,7 +402,7 @@ export default function LandingPage() {
                     GPAY OPENED · {current.regionLabel.toUpperCase()}
                   </div>
                   <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15, lineHeight: 1.35, marginTop: 3 }}>
-                    “{demoFeedback ?? activeRoast}”
+                    "{demoFeedback ?? activeRoast}"
                   </div>
                 </div>
               </div>
@@ -462,7 +462,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* BHAI KI KAHANI — Canonical Origin Story */}
+      {/* BHAI KI KAHANI: Canonical Origin Story */}
       <section style={{ maxWidth: 1040, width: "100%", margin: "0 auto", padding: "48px 20px 12px" }}>
         <div
           className="card-red-rule"
@@ -545,7 +545,7 @@ export default function LandingPage() {
                 SWIGGY OPENED · {current.regionLabel.toUpperCase()}
               </div>
               <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15.5, lineHeight: 1.35, marginTop: 3 }}>
-                “{demoFeedback ?? current.sampleRoasts[(roastIdx + 1) % current.sampleRoasts.length] ?? activeRoast}”
+                "{demoFeedback ?? current.sampleRoasts[(roastIdx + 1) % current.sampleRoasts.length] ?? activeRoast}"
               </div>
             </div>
           </div>
@@ -640,7 +640,7 @@ export default function LandingPage() {
           </div>
         )}
 
-        {/* Revealed after the 10-second Mummy call finishes — Editorial 2-column showcase */}
+        {/* Revealed after the 10-second Mummy call finishes: Editorial 2-column showcase */}
         {featureRevealed && (
           <div
             ref={featureCardRef}

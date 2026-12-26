@@ -22,7 +22,6 @@ const SCRIPT_KEYWORDS = [
 ];
 
 function extractHumanError(rawMessage: string): string {
-  // Try parsing embedded Sarvam JSON error payload so users never see raw JSON/request_id
   const jsonStart = rawMessage.indexOf("{");
   if (jsonStart >= 0) {
     try {
@@ -69,7 +68,6 @@ export async function POST(req: Request) {
 
     const filename = file instanceof File && file.name ? file.name : `${caller}-sample.webm`;
 
-    // Step 1: Verify spoken audio with Saaras v4 STT before spending a voice-clone call
     let transcript = "";
     try {
       const stt = await transcribeConfession(file, filename);
@@ -103,7 +101,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Step 2: Verified! Create cloned voice on Sarvam
     const result = await createClonedVoice({
       audioBlob: file,
       filename,
