@@ -132,9 +132,9 @@ export interface RokdaState {
 const DEFAULT_STATE: RokdaState = {
   onboarded: false,
   userId: "u_default",
-  userName: "Pratham Solanki",
-  userEmail: "pratham.solanki.p28@gmail.com",
-  userHandle: "pratham",
+  userName: "John Doe",
+  userEmail: "john.doe@example.com",
+  userHandle: "johndoe",
   signedIn: false,
   ageGroup: "18-22",
   profession: "",

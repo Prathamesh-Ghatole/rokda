@@ -88,9 +88,9 @@ function defaultSeed(): RokdaDatabase {
     users: [
       {
         id: "u_default",
-        handle: "pratham",
-        name: "Pratham Solanki",
-        email: "pratham.solanki.p28@gmail.com",
+        handle: "johndoe",
+        name: "John Doe",
+        email: "john.doe@example.com",
         ageGroup: "18-22",
         profession: "Builder & CS student",
         city: "Mumbai",
@@ -163,7 +163,7 @@ function defaultSeed(): RokdaDatabase {
         totalInr: 1800,
         createdAt: now,
         friends: [
-          { name: "You", handle: "pratham", shareInr: 450, paid: true },
+          { name: "You", handle: "johndoe", shareInr: 450, paid: true },
           { name: "Prathamesh", handle: "prathamesh", shareInr: 450, paid: true },
           { name: "Rahul", handle: "rahul", shareInr: 450, paid: false },
           { name: "Aman", handle: "aman", shareInr: 450, paid: false },

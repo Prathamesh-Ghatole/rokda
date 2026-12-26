@@ -22,7 +22,7 @@ function JoinContent() {
   const router = useRouter();
   const { signInUser } = useRokda();
 
-  const refHandle = params.get("ref") || "pratham";
+  const refHandle = params.get("ref") || "johndoe";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState("");
@@ -59,13 +59,14 @@ function JoinContent() {
           </div>
         </div>
 
-        <a
-          href={`/api/auth/google?ref=${encodeURIComponent(refHandle)}&next=/vasooli`}
+        <button
+          type="button"
+          disabled
           className="duo-btn ghost"
-          style={{ width: "100%", padding: "12px 16px", fontSize: 14, marginBottom: 12 }}
+          style={{ width: "100%", padding: "12px 16px", fontSize: 14, marginBottom: 12, opacity: 0.58, cursor: "not-allowed" }}
         >
-          <GoogleGIcon /> Continue with Google
-        </a>
+          <GoogleGIcon /> Continue with Google · Coming soon
+        </button>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
           <div style={{ flex: 1, height: 1, background: "var(--border-ink)" }} />

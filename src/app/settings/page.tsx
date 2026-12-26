@@ -234,19 +234,14 @@ function ProfileSettingsContent() {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <a
-              href="/api/auth/google?next=/settings"
+            <button
+              type="button"
+              disabled
               className="duo-btn ghost"
-              style={{ width: "100%", padding: "11px 14px", fontSize: 13.5 }}
+              style={{ width: "100%", padding: "11px 14px", fontSize: 13.5, opacity: 0.58, cursor: "not-allowed" }}
             >
-              <GoogleGIcon /> Continue with Google
-            </a>
-
-            {oauthError && (
-              <div style={{ fontSize: 12, color: "var(--accent-sindoor)", fontWeight: 600 }}>
-                Google Sign-In is currently unavailable.
-              </div>
-            )}
+              <GoogleGIcon /> Continue with Google · Coming soon
+            </button>
           </div>
         )}
       </section>
