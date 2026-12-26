@@ -36,12 +36,10 @@ export default function MobileHomePage() {
   const liveMood = getBudgetMood(spentThisWeek, weeklyBudget);
   const flame = getStreakFlameState(state.transactions, weeklyBudget);
 
-  // Rolling 7-day "You could've saved ₹X this week" = skippedCount * avgHabitAmount
-  const avgHabitAmount =
-    state.habits.length > 0
-      ? Math.round(state.habits.reduce((s, h) => s + h.amountInr, 0) / state.habits.length)
-      : 45;
-  const couldHaveSavedInr = (state.skippedCount ?? 0) * avgHabitAmount;
+  // Real ledger math: sum of THIS week's transactions that match a repeat-UPI habit in BKL (always <= spentThisWeek)
+  const habitUpiSet = new Set(state.habits.map((h) => h.upiId.toLowerCase()));
+  const repeatLeaksTxs = state.transactions.filter((tx) => habitUpiSet.has(tx.upiId.toLowerCase()));
+  const repeatLeaksThisWeekInr = repeatLeaksTxs.reduce((sum, tx) => sum + tx.amountInr, 0);
 
   // Daily ₹-cap breach banner (todaySpend > weeklyBudget / 7), dismissable per day
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -150,16 +148,28 @@ export default function MobileHomePage() {
         </div>
       </section>
 
-      {/* P0: "You could've saved ₹X this week" Rolling 7-day Counter */}
-      <section className="card-khata" style={{ padding: "11px 14px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+      {/* Real Ledger Breakdown: How much of this week's ₹801 went to repeat leaks */}
+      <Link
+        href="/bkl"
+        className="card-khata"
+        style={{
+          padding: "11px 14px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 10,
+          textDecoration: "none",
+          color: "var(--ink)",
+        }}
+      >
         <div>
           <div className="devanagari-eyebrow">{t.couldHaveSavedDeva}</div>
           <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", marginTop: 1 }}>
-            {t.couldHaveSaved}
+            {repeatLeaksTxs.length} repeat spends inside this week&apos;s ₹{spentThisWeek.toLocaleString("en-IN")}
           </div>
         </div>
-        <Rupee amount={couldHaveSavedInr} size={22} color="var(--accent-emerald-deep)" />
-      </section>
+        <Rupee amount={repeatLeaksThisWeekInr} leak={repeatLeaksThisWeekInr > 0} size={22} color="var(--accent-emerald-deep)" />
+      </Link>
 
       {/* Tactile White-Surface Scan Bill Hero (Zero competing dark-green blob) */}
       <Link href="/vasooli?scan=1" className="scan-square">
