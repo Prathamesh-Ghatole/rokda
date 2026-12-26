@@ -8,7 +8,6 @@ import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "./MascotAvatar";
 import { NoteGaddiIcon } from "./NoteGaddiIcon";
 import { OnboardingGate } from "./OnboardingGate";
-import { Rupee } from "./Rupee";
 import { IncomingCallOverlay } from "./IncomingCallOverlay";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -106,9 +105,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return Array.from(new Set([...fromHistory, ...contextual])).slice(0, 4);
   }, [state.habits, popup?.amountInr]);
 
-  // Live "saved today" counter anchored to skipped spends (starts at ₹340 for default 9 skips, grows live on Back Out)
-  const savedTodayInr = Math.max(0, (state.skippedCount ?? 0) * 38 - 2);
-
   // Root "/" and "/join" render full-width pages without the mobile app nav shell
   if (pathname === "/" || pathname.startsWith("/join")) {
     return <>{children}</>;
@@ -126,32 +122,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-shell">
-      {/* Top Bar — Brand + Live Savings Counter + Profile */}
+      {/* Top Bar — Brand + Profile */}
       <header className="topbar">
         <Link href="/app" className="brand-mark">
           <NoteGaddiIcon size={24} />
           {t.brand}
         </Link>
-
-        <div
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 5,
-            padding: "4px 9px",
-            border: "1.5px solid var(--border-ink)",
-            borderLeft: "3px solid var(--accent-emerald)",
-            borderRadius: 6,
-            background: "#ffffff",
-            fontSize: 11.5,
-            fontWeight: 700,
-            color: "var(--ink-2)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          <Rupee amount={savedTodayInr} size={12.5} color="var(--accent-emerald-deep)" />
-          <span>bachaya aaj</span>
-        </div>
 
         <Link href="/settings" className="icon-btn" aria-label="Profile">
           <User size={13} />
