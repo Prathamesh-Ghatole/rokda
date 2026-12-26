@@ -844,6 +844,40 @@ h1, h2, h3, .card-title {
   }
 }
 
+/* Landing Navbar & Editorial Ledger Mobile Responsiveness */
+.landing-nav-links {
+  display: none;
+  align-items: center;
+  gap: 16px;
+}
+
+.landing-ledger-row {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 6px 12px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border-ink);
+  align-items: baseline;
+}
+
+.landing-ledger-desc {
+  grid-column: 2;
+}
+
+@media (min-width: 640px) {
+  .landing-nav-links {
+    display: flex;
+  }
+  .landing-ledger-row {
+    grid-template-columns: 64px minmax(180px, 240px) 1fr;
+    gap: 20px;
+    padding: 22px 0;
+  }
+  .landing-ledger-desc {
+    grid-column: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .streak-flame,
   .streak-flame-icon,

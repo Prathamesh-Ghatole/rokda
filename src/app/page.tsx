@@ -294,13 +294,15 @@ export default function LandingPage() {
           </Link>
 
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <a href="#ledger" style={{ color: "var(--ink-2)", textDecoration: "none", fontSize: 14, fontWeight: 700 }}>
-              What it does
-            </a>
-            <a href="#accents" style={{ color: "var(--ink-2)", textDecoration: "none", fontSize: 14, fontWeight: 700 }}>
-              Accents
-            </a>
-            <Link href="/app" className="duo-btn" style={{ padding: "8px 14px", fontSize: 13 }}>
+            <div className="landing-nav-links">
+              <a href="#ledger" style={{ color: "var(--ink-2)", textDecoration: "none", fontSize: 14, fontWeight: 700 }}>
+                What it does
+              </a>
+              <a href="#accents" style={{ color: "var(--ink-2)", textDecoration: "none", fontSize: 14, fontWeight: 700 }}>
+                Accents
+              </a>
+            </div>
+            <Link href="/app" className="duo-btn" style={{ padding: "8px 14px", fontSize: 13, whiteSpace: "nowrap" }}>
               Open Web App <ArrowRight size={14} />
             </Link>
           </div>
@@ -506,22 +508,14 @@ export default function LandingPage() {
         </h2>
         <div style={{ borderTop: "2px solid var(--ink)" }}>
           {LEDGER_ENTRIES.map((entry) => (
-            <div
-              key={entry.num}
-              style={{
-                display: "grid",
-                gridTemplateColumns: "64px minmax(180px, 240px) 1fr",
-                gap: 20,
-                padding: "22px 0",
-                borderBottom: "1px solid var(--border-ink)",
-                alignItems: "baseline",
-              }}
-            >
+            <div key={entry.num} className="landing-ledger-row">
               <span className="rupee" style={{ fontSize: 14, fontWeight: 800, color: "var(--accent-emerald)" }}>
                 {entry.num}
               </span>
-              <h3 style={{ fontSize: 19, fontWeight: 800, color: "var(--ink)" }}>{entry.title}</h3>
-              <p style={{ fontSize: 15, color: "var(--ink-2)", lineHeight: 1.6 }}>{entry.desc}</p>
+              <h3 style={{ fontSize: 18, fontWeight: 800, color: "var(--ink)" }}>{entry.title}</h3>
+              <p className="landing-ledger-desc" style={{ fontSize: 14.5, color: "var(--ink-2)", lineHeight: 1.6 }}>
+                {entry.desc}
+              </p>
             </div>
           ))}
         </div>
