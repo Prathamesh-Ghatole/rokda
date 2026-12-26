@@ -22,7 +22,6 @@ export interface RawMemeCandidate {
 export async function fetchTrendingIndianMemes(limit = 10): Promise<RawMemeCandidate[]> {
   const results: RawMemeCandidate[] = [];
 
-  // 1) Google Trends India RSS
   try {
     const res = await fetch("https://trends.google.com/trending/rss?geo=IN", {
       headers: { "User-Agent": "RokdaMemeEngine/1.0" },
@@ -42,7 +41,6 @@ export async function fetchTrendingIndianMemes(limit = 10): Promise<RawMemeCandi
     // Graceful fallback if network is restricted
   }
 
-  // 2) Reddit Indian meme subreddits (public .json)
   for (const sub of ["indiamemes", "bollywoodmemes"]) {
     try {
       const res = await fetch(`https://www.reddit.com/r/${sub}/hot.json?limit=6`, {
@@ -79,10 +77,6 @@ export async function fetchTrendingIndianMemes(limit = 10): Promise<RawMemeCandi
   return results.slice(0, limit);
 }
 
-/**
- * Sarvam Prism brand-safety + app-category gate:
- * Drops politics, religion, NSFW, and hate speech; maps safe memes to upi | food | quick_commerce | shopping.
- */
 async function gateMemeWithPrism(candidate: RawMemeCandidate): Promise<{
   safe: boolean;
   appCategory: AppCategory;
@@ -129,9 +123,6 @@ async function gateMemeWithPrism(candidate: RawMemeCandidate): Promise<{
   }
 }
 
-/**
- * Mints a crisp 6-10 word / <=74 char Indian Hinglish roast from a brand-safe viral meme hook via Sarvam 105B.
- */
 async function mintMemeOneLiner(hook: string, appCategory: AppCategory, existingTexts: Set<string>): Promise<string | null> {
   try {
     const res = await fetch(`${SARVAM_BASE}/v2/chat/completions`, {

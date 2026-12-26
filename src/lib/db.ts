@@ -77,8 +77,6 @@ export interface RokdaDatabase {
   lastMemeScrapeAt?: string;
 }
 
-// mytail: file-backed JSON store in data/rokda-db.json handles local & single-node hackathon speed with zero setup;
-// swap readDb/writeDb to Supabase/Neon Postgres via DATABASE_URL when scaling beyond ~1,000 concurrent users.
 const DB_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DB_DIR, "rokda-db.json");
 
