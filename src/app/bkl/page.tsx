@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { useRokda } from "@/lib/store";
+import { MascotAvatar } from "@/components/MascotAvatar";
+import { Rupee } from "@/components/Rupee";
 
 export default function BklPage() {
   const { state, persona, addHabit } = useRokda();
@@ -86,53 +88,96 @@ export default function BklPage() {
 
   const totalRepeatBurn = state.habits.reduce((sum, h) => sum + h.amountInr * h.count, 0);
 
+  // Repeat-UPI set for the Rokda ₹ leak dot + median spend for VASOOL stamp
+  const repeatUpiSet = useMemo(
+    () => new Set(state.habits.map((h) => h.upiId.toLowerCase())),
+    [state.habits]
+  );
+
+  const medianTxAmount = useMemo(() => {
+    if (state.transactions.length === 0) return 0;
+    const sorted = [...state.transactions].map((tx) => tx.amountInr).sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+  }, [state.transactions]);
+
   return (
     <>
-      {/* Page-Level Heading — Entire Page IS the Bahi-Khata Ledger */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "2px 2px 0" }}>
+      {/* Bilingual Tab Header — बही-खाता + Bahi-Khata Ledger */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", padding: "2px 2px 0" }}>
         <div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em" }}>Bahi-Khata Ledger</h1>
-          <p style={{ fontSize: 12.5, color: "var(--ink-muted)", marginTop: 2 }}>
+          <div className="devanagari-eyebrow">बही-खाता</div>
+          <h1 style={{ fontSize: 23, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.15 }}>
+            Bahi-Khata Ledger
+          </h1>
+          <p style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>
             Repeat leaks and recent spends in one place.
           </p>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)" }}>Monthly leaks</div>
-          <div className="rupee" style={{ fontSize: 17, fontWeight: 800, color: "var(--accent-sindoor)" }}>
-            ₹{totalRepeatBurn.toLocaleString("en-IN")}
-          </div>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-muted)" }}>Monthly leaks</div>
+          <Rupee amount={totalRepeatBurn} leak={totalRepeatBurn > 0} size={18} color="var(--accent-sindoor)" />
         </div>
       </div>
 
-      {/* 1-Tap "Why am I broke?" Diagnosis */}
-      <div>
-        <button
-          type="button"
-          className="duo-btn ghost"
-          style={{ width: "100%", padding: "11px 14px", fontSize: 13 }}
-          disabled={loadingVerdict}
-          onClick={handleWhyBroke}
-        >
-          {loadingVerdict ? "Scanning your khata..." : "Why am I broke?"}
-        </button>
+      {/* Signature Red-Rule-Left "Why am I broke?" Prompt Card + Rokda Bhai beside it */}
+      <section className="card-red-rule" style={{ padding: "12px 14px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ flexShrink: 0, marginLeft: -4, marginBottom: -4 }}>
+            <MascotAvatar
+              persona={state.personaId}
+              mood={loadingVerdict || brokeVerdict ? "unhinged" : "suspicious"}
+              size={64}
+            />
+          </div>
+          <div style={{ flex: 1 }}>
+            <div className="card-title" style={{ fontSize: 14.5 }}>
+              Why am I broke?
+            </div>
+            <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>
+              Let Bhai audit your repeat UPI leaks.
+            </div>
+          </div>
+          <button
+            type="button"
+            className="duo-btn danger"
+            style={{ padding: "8px 12px", fontSize: 12, flexShrink: 0 }}
+            disabled={loadingVerdict}
+            onClick={handleWhyBroke}
+          >
+            {loadingVerdict ? "Auditing..." : "Audit"}
+          </button>
+        </div>
+
         {brokeVerdict && (
           <div
-            className="card-dark"
-            style={{ marginTop: 10, padding: "12px 14px", fontSize: 14, fontWeight: 700, lineHeight: 1.45 }}
+            className="step-in"
+            style={{
+              marginTop: 10,
+              paddingTop: 10,
+              borderTop: "1.5px solid var(--border-ink)",
+              fontSize: 13.5,
+              fontWeight: 700,
+              lineHeight: 1.5,
+              color: "var(--ink)",
+            }}
           >
             “{brokeVerdict}”
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Section 1: Repeat Spends (Clean list, human labels first, no card-in-card boxing) */}
-      <section className="card" style={{ padding: "14px 16px" }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: "var(--ink)", marginBottom: 10 }}>
-          Repeat Spends
+      {/* Signature Move A: Bahi-Khata Ruled Paper Ledger (28px baseline + 32px red margin rule) */}
+      <section className="card-ledger">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <div className="card-title">Repeat Spends</div>
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, fontWeight: 700, color: "var(--ink-muted)" }}>
+            KHATA FOLIO #01
+          </span>
         </div>
 
         {state.habits.length === 0 ? (
-          <div style={{ fontSize: 13, color: "var(--ink-2)", lineHeight: 1.65 }}>
+          <div style={{ fontSize: 13, color: "var(--ink-2)", lineHeight: "28px" }}>
             <p>
               Mumbai, 2019. Siddhivinayak ke saamne ₹51 prasad ke liye card decline ho gaya tha. Us raat Bhai ne pehli baar bahi-khata kholi.
             </p>
@@ -142,45 +187,58 @@ export default function BklPage() {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column" }}>
-            {state.habits.map((h, idx) => (
-              <div
-                key={h.id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "11px 0",
-                  borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
-                }}
-              >
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <span style={{ fontWeight: 800, fontSize: 14.5, color: "var(--ink)" }}>{h.label}</span>
-                    <span className="tag red" style={{ padding: "2px 8px", fontSize: 11 }}>{h.count}×</span>
+            {state.habits.map((h, idx) => {
+              const monthlyTotal = h.amountInr * h.count;
+              const isBarbaad = monthlyTotal >= 400 || h.count >= 5;
+              return (
+                <div
+                  key={h.id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    minHeight: 56,
+                    padding: "6px 0",
+                    borderTop: idx === 0 ? "none" : "1px solid rgba(15, 23, 20, 0.08)",
+                  }}
+                >
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span style={{ fontWeight: 800, fontSize: 14.5, color: "var(--ink)" }}>{h.label}</span>
+                      <span
+                        className="tag red"
+                        style={{ padding: "1px 6px", fontSize: 11, fontFamily: "var(--font-mono)" }}
+                      >
+                        {h.count}×
+                      </span>
+                      <span className={`rubber-stamp sm ${isBarbaad ? "" : "vasool"}`}>
+                        {isBarbaad ? "BARBAAD" : "VASOOL"}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2, display: "flex", alignItems: "baseline", gap: 4 }}>
+                      <span>{h.upiId} ·</span>
+                      <Rupee amount={monthlyTotal} size={11.5} weight={700} color="var(--ink-2)" />
+                      <span>/mo</span>
+                    </div>
                   </div>
-                  <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 3 }}>
-                    {h.upiId} · ₹{(h.amountInr * h.count).toLocaleString("en-IN")}/mo
-                  </div>
+                  <Rupee amount={h.amountInr} leak size={16} color="var(--accent-sindoor)" />
                 </div>
-                <div className="rupee" style={{ fontWeight: 800, fontSize: 16, color: "var(--accent-sindoor)" }}>
-                  ₹{h.amountInr}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
 
-      {/* Section 2: Voice Expense Note */}
-      <section className="card" style={{ background: "#ecfdf5", borderColor: "#a7f3d0" }}>
+      {/* Section 2: Voice Expense Note — White card + 4px emerald left-rule (Zero mint wash) */}
+      <section className="card-khata">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
           <div>
-            <div style={{ fontWeight: 800, fontSize: 16, color: "#065f46" }}>{persona.voiceTitle}</div>
-            <div style={{ fontSize: 12, color: "#047857" }}>{persona.voiceSub}</div>
+            <div className="card-title" style={{ fontSize: 15.5 }}>{persona.voiceTitle}</div>
+            <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>{persona.voiceSub}</div>
           </div>
           <button
-            className={`duo-btn ${recording ? "danger" : "ghost"}`}
-            style={{ padding: "10px 14px", fontSize: 12 }}
+            className={`duo-btn ${recording ? "danger" : ""}`}
+            style={{ padding: "9px 14px", fontSize: 12 }}
             onClick={toggleRecording}
           >
             {recording ? <Square size={15} /> : <Mic size={15} />}
@@ -188,15 +246,25 @@ export default function BklPage() {
           </button>
         </div>
         {voiceStatus && (
-          <div style={{ marginTop: 10, fontSize: 12.5, fontWeight: 700, background: "rgba(255,255,255,0.8)", padding: "7px 10px", borderRadius: 8 }}>
+          <div
+            style={{
+              marginTop: 10,
+              fontSize: 12.5,
+              fontWeight: 700,
+              background: "var(--bg-canvas)",
+              border: "1px solid var(--border-ink)",
+              padding: "7px 10px",
+              borderRadius: 6,
+            }}
+          >
             {voiceStatus}
           </div>
         )}
       </section>
 
-      {/* Section 3: Recent Transactions (Clean hairline rows, no nested boxes) */}
+      {/* Section 3: Recent Transactions (Clean hairline rows + leak dot + VASOOL stamp) */}
       <section className="card" style={{ padding: "14px 16px" }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: "var(--ink)", marginBottom: 8 }}>
+        <div className="card-title" style={{ marginBottom: 8 }}>
           Recent Transactions
         </div>
         {state.transactions.length === 0 ? (
@@ -205,28 +273,38 @@ export default function BklPage() {
           </p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column" }}>
-            {state.transactions.map((tx, idx) => (
-              <div
-                key={tx.id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "10px 0",
-                  borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>{tx.merchant}</div>
-                  <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>
-                    {tx.label} · {tx.createdAt}
+            {state.transactions.map((tx, idx) => {
+              const isLeak = repeatUpiSet.has(tx.upiId.toLowerCase());
+              const beatsMedian = medianTxAmount > 0 && tx.amountInr <= medianTxAmount && !isLeak;
+              return (
+                <div
+                  key={tx.id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "10px 0",
+                    borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
+                  }}
+                >
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>{tx.merchant}</span>
+                      {beatsMedian && <span className="rubber-stamp sm vasool">VASOOL</span>}
+                    </div>
+                    <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>
+                      {tx.label} · {tx.createdAt}
+                    </div>
                   </div>
+                  <Rupee
+                    amount={tx.amountInr}
+                    leak={isLeak}
+                    size={15}
+                    color={isLeak ? "var(--accent-sindoor)" : "var(--ink)"}
+                  />
                 </div>
-                <div className="rupee" style={{ fontWeight: 800, fontSize: 14.5 }}>
-                  ₹{tx.amountInr.toLocaleString("en-IN")}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

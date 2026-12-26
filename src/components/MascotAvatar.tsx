@@ -5,6 +5,14 @@ import type { PersonaId } from "@/lib/personas";
 
 export type MascotMood = "swagat" | "smug" | "suspicious" | "unhinged" | "proud";
 
+/** Live-state mood binding: <50% smug, 50-80% suspicious, >=80% unhinged (stepped boil) */
+export function getBudgetMood(spentInr: number, budgetInr: number): MascotMood {
+  const pct = budgetInr > 0 ? (spentInr / budgetInr) * 100 : 0;
+  if (pct >= 80) return "unhinged";
+  if (pct >= 50) return "suspicious";
+  return "smug";
+}
+
 interface MascotAvatarProps {
   persona?: PersonaId | "sabka_bhai";
   mood?: MascotMood;

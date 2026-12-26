@@ -62,16 +62,24 @@ function ProfileSettingsContent() {
 
   return (
     <>
-      {/* User Profile & Google Sign-In */}
-      <section className="card-dark">
+      {/* Bilingual Tab Header — खाता सेटिंग्स + Profile & Settings */}
+      <div style={{ padding: "2px 2px 0" }}>
+        <div className="devanagari-eyebrow">खाता सेटिंग्स</div>
+        <h1 style={{ fontSize: 23, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.15 }}>
+          Profile &amp; Settings
+        </h1>
+      </div>
+
+      {/* User Profile & Google Sign-In — Crisp white card + emerald top-rule */}
+      <section className="card-top-rule">
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
           <div
             style={{
               width: 44,
               height: 44,
-              borderRadius: "50%",
-              background: "var(--accent-haldi)",
-              color: "var(--ink)",
+              borderRadius: 8,
+              background: "var(--accent-emerald)",
+              color: "#ffffff",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -96,11 +104,14 @@ function ProfileSettingsContent() {
             )}
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15.5, fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <div className="card-title" style={{ fontSize: 15.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {state.userName}
             </div>
-            <div style={{ fontSize: 12, color: "#d6d3d1", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {state.userEmail} · @{state.userHandle}
+            <div style={{ fontSize: 11.5, color: "var(--ink-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {state.userEmail}
+            </div>
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 700, color: "var(--accent-emerald-deep)", marginTop: 1 }}>
+              @{state.userHandle}
             </div>
           </div>
           <button
@@ -115,12 +126,12 @@ function ProfileSettingsContent() {
 
         {state.signedIn ? (
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 12, color: "#4ade80", fontWeight: 700 }}>Signed in</span>
+            <span style={{ fontSize: 12, color: "var(--accent-emerald-deep)", fontWeight: 700 }}>Signed in</span>
             <button
               type="button"
               onClick={signOutUser}
               className="tag"
-              style={{ cursor: "pointer", padding: "6px 10px", background: "rgba(255,255,255,0.1)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)" }}
+              style={{ cursor: "pointer", padding: "6px 10px" }}
             >
               <LogOut size={12} /> Sign out
             </button>
@@ -129,35 +140,22 @@ function ProfileSettingsContent() {
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <a
               href="/api/auth/google?next=/settings"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 8,
-                width: "100%",
-                padding: "11px 14px",
-                borderRadius: 11,
-                background: "#ffffff",
-                color: "#0f1f18",
-                fontWeight: 800,
-                fontSize: 13.5,
-                textDecoration: "none",
-                border: "1px solid #d1d5db",
-              }}
+              className="duo-btn ghost"
+              style={{ width: "100%", padding: "11px 14px", fontSize: 13.5 }}
             >
               <GoogleGIcon /> Continue with Google
             </a>
 
             {oauthError && (
-              <div style={{ fontSize: 12, color: "#fca5a5", fontWeight: 600 }}>
+              <div style={{ fontSize: 12, color: "var(--accent-sindoor)", fontWeight: 600 }}>
                 Google Sign-In is almost ready. You can save your profile below for now.
               </div>
             )}
 
             <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "2px 0" }}>
-              <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.16)" }} />
-              <span style={{ fontSize: 11, color: "#a7f3d0", fontWeight: 600 }}>or quick profile</span>
-              <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.16)" }} />
+              <div style={{ flex: 1, height: 1, background: "var(--border-ink)" }} />
+              <span style={{ fontSize: 11, color: "var(--ink-muted)", fontWeight: 700 }}>or quick profile</span>
+              <div style={{ flex: 1, height: 1, background: "var(--border-ink)" }} />
             </div>
 
             <form onSubmit={handleManualSave} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -180,12 +178,12 @@ function ProfileSettingsContent() {
             </form>
           </div>
         )}
-        {authMsg && <div style={{ fontSize: 12, color: "#4ade80", marginTop: 8, fontWeight: 700 }}>{authMsg}</div>}
+        {authMsg && <div style={{ fontSize: 12, color: "var(--accent-emerald-deep)", marginTop: 8, fontWeight: 700 }}>{authMsg}</div>}
       </section>
 
       {/* App Language */}
       <section className="card">
-        <label htmlFor="app-language" style={{ display: "block", fontSize: 12, fontWeight: 800, marginBottom: 8 }}>
+        <label htmlFor="app-language" className="card-title" style={{ display: "block", fontSize: 13.5, marginBottom: 8 }}>
           {t.language}
         </label>
         <select
@@ -203,9 +201,9 @@ function ProfileSettingsContent() {
         </select>
       </section>
 
-      {/* Watched Apps (UPI, Food, Quick-Commerce, Shopping) */}
+      {/* Watched Apps */}
       <section className="card">
-        <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 8 }}>{t.watchedApps}</div>
+        <div className="card-title" style={{ fontSize: 13.5, marginBottom: 8 }}>{t.watchedApps}</div>
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
           {ALL_APPS.map((app) => {
             const active = state.watchedApps.includes(app);
@@ -214,12 +212,7 @@ function ProfileSettingsContent() {
                 key={app}
                 onClick={() => toggleWatchedApp(app)}
                 className={`tag ${active ? "green" : ""}`}
-                style={{
-                  cursor: "pointer",
-                  padding: "6px 11px",
-                  background: active ? "var(--accent-note)" : "var(--bg-canvas)",
-                  color: active ? "#fff" : "var(--ink)",
-                }}
+                style={{ cursor: "pointer", padding: "6px 11px" }}
               >
                 {active ? "✓ " : "+ "}
                 {app}
@@ -231,7 +224,7 @@ function ProfileSettingsContent() {
 
       {/* Personality */}
       <section className="card">
-        <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 8 }}>{t.personality}</div>
+        <div className="card-title" style={{ fontSize: 13.5, marginBottom: 8 }}>{t.personality}</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           {PERSONAS.map((p) => {
             const active = state.personaId === p.id;
@@ -244,17 +237,20 @@ function ProfileSettingsContent() {
                   alignItems: "center",
                   gap: 8,
                   padding: "8px 9px",
-                  borderRadius: 12,
-                  border: "2px solid var(--border-ink)",
-                  background: active ? "var(--accent-haldi)" : "var(--bg-canvas)",
+                  borderRadius: 8,
+                  border: active ? "1.5px solid var(--accent-emerald)" : "1.5px solid var(--border-ink)",
+                  borderLeft: active ? "4px solid var(--accent-emerald)" : "1.5px solid var(--border-ink)",
+                  background: "#ffffff",
                   cursor: "pointer",
                   textAlign: "left",
                 }}
               >
                 <MascotAvatar persona={p.id} mood="smug" size={36} />
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: "var(--ink)" }}>{p.regionLabel}</div>
-                  <div style={{ fontSize: 12, color: "var(--ink-2)" }}>Rokda Bhai</div>
+                  <div className="card-title" style={{ fontSize: 12.5, color: active ? "var(--accent-emerald-deep)" : "var(--ink)" }}>
+                    {p.regionLabel}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>Rokda Bhai</div>
                 </div>
               </button>
             );
@@ -264,7 +260,7 @@ function ProfileSettingsContent() {
 
       {/* What do you do? */}
       <section className="card">
-        <label htmlFor="settings-work" style={{ display: "block", fontSize: 12, fontWeight: 800, marginBottom: 8 }}>
+        <label htmlFor="settings-work" className="card-title" style={{ display: "block", fontSize: 13.5, marginBottom: 8 }}>
           What do you do?
         </label>
         <input
@@ -279,7 +275,7 @@ function ProfileSettingsContent() {
 
       {/* Age */}
       <section className="card">
-        <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 8 }}>{t.age}</div>
+        <div className="card-title" style={{ fontSize: 13.5, marginBottom: 8 }}>{t.age}</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
           {(["18-22", "23-28", "29+"] as const).map((age) => (
             <button
@@ -295,11 +291,11 @@ function ProfileSettingsContent() {
       </section>
 
       {/* About Rokda Bhai — Canonical Origin */}
-      <section className="card" style={{ borderLeft: "4px solid var(--accent-sindoor)" }}>
+      <section className="card-red-rule">
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-          <MascotAvatar persona={state.personaId} mood="suspicious" size={44} />
+          <MascotAvatar persona={state.personaId} mood="suspicious" size={48} />
           <div>
-            <div style={{ fontSize: 13.5, fontWeight: 800, color: "var(--ink)" }}>About Rokda Bhai</div>
+            <div className="card-title" style={{ fontSize: 14 }}>About Rokda Bhai</div>
             <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>Mumbai, 2019</div>
           </div>
         </div>
@@ -314,10 +310,12 @@ function ProfileSettingsContent() {
         </p>
       </section>
 
-      {/* Spend Alerts + Voice Roasts + Clear Data */}
+      {/* Spend Alerts + Voice Roasts (Hardware-style stepped toggles) + Clear Data */}
       <section className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <button
           type="button"
+          role="switch"
+          aria-checked={state.voiceRoastsEnabled}
           onClick={() => setVoiceRoastsEnabled(!state.voiceRoastsEnabled)}
           style={{
             width: "100%",
@@ -325,24 +323,26 @@ function ProfileSettingsContent() {
             justifyContent: "space-between",
             alignItems: "center",
             padding: "10px 12px",
-            borderRadius: 11,
-            border: "2px solid var(--border-ink)",
-            background: "var(--bg-canvas)",
+            borderRadius: 8,
+            border: "1.5px solid var(--border-ink)",
+            background: "#ffffff",
             cursor: "pointer",
             fontFamily: "var(--font-display)",
-            fontSize: 13,
+            fontSize: 13.5,
             fontWeight: 800,
             color: "var(--ink)",
           }}
         >
           <span>Voice Roasts</span>
-          <span className={`tag ${state.voiceRoastsEnabled ? "green" : "red"}`}>
-            {state.voiceRoastsEnabled ? "ON" : "OFF"}
+          <span className={`hw-toggle ${state.voiceRoastsEnabled ? "on" : ""}`} aria-hidden="true">
+            <span className="hw-toggle-knob" />
           </span>
         </button>
 
         <button
           type="button"
+          role="switch"
+          aria-checked={!state.nudgesPaused}
           onClick={() => setNudgesPaused(!state.nudgesPaused)}
           style={{
             width: "100%",
@@ -350,19 +350,19 @@ function ProfileSettingsContent() {
             justifyContent: "space-between",
             alignItems: "center",
             padding: "10px 12px",
-            borderRadius: 11,
-            border: "2px solid var(--border-ink)",
-            background: "var(--bg-canvas)",
+            borderRadius: 8,
+            border: "1.5px solid var(--border-ink)",
+            background: "#ffffff",
             cursor: "pointer",
             fontFamily: "var(--font-display)",
-            fontSize: 13,
+            fontSize: 13.5,
             fontWeight: 800,
             color: "var(--ink)",
           }}
         >
           <span>{t.spendAlerts}</span>
-          <span className={`tag ${state.nudgesPaused ? "red" : "green"}`}>
-            {state.nudgesPaused ? "OFF" : "ON"}
+          <span className={`hw-toggle ${!state.nudgesPaused ? "on" : ""}`} aria-hidden="true">
+            <span className="hw-toggle-knob" />
           </span>
         </button>
 

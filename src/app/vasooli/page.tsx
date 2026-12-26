@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { ScanLine, Check, UserPlus, Camera, Pencil } from "lucide-react";
+import { ScanLine, Check, UserPlus, Camera, Pencil, Hourglass } from "lucide-react";
 import { useRokda } from "@/lib/store";
+import { Rupee } from "@/components/Rupee";
 
 interface ReceiptItem {
   name: string;
@@ -18,6 +19,26 @@ const DEFAULT_RECEIPT = {
     { name: "Masala Chai (4×)", priceInr: 160 },
   ] as ReceiptItem[],
 };
+
+function ReceiptTearEdge() {
+  return (
+    <svg
+      width="100%"
+      height="9"
+      viewBox="0 0 360 9"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      style={{ display: "block", marginTop: -1 }}
+    >
+      <path
+        d="M0 0 L10 8 L20 0 L30 8 L40 0 L50 8 L60 0 L70 8 L80 0 L90 8 L100 0 L110 8 L120 0 L130 8 L140 0 L150 8 L160 0 L170 8 L180 0 L190 8 L200 0 L210 8 L220 0 L230 8 L240 0 L250 8 L260 0 L270 8 L280 0 L290 8 L300 0 L310 8 L320 0 L330 8 L340 0 L350 8 L360 0"
+        fill="#ffffff"
+        stroke="#d4dcd8"
+        strokeWidth="1.5"
+      />
+    </svg>
+  );
+}
 
 export default function VasooliPage() {
   const { state, addSplit, toggleFriendPaid, addFriend } = useRokda();
@@ -92,11 +113,12 @@ export default function VasooliPage() {
 
   return (
     <>
-      {/* Page Title */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "2px 2px 0" }}>
+      {/* Bilingual Tab Header — वसूली + Vasooli */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", padding: "2px 2px 0" }}>
         <div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em" }}>Vasooli</h1>
-          <p style={{ fontSize: 12.5, color: "var(--ink-muted)", marginTop: 2 }}>
+          <div className="devanagari-eyebrow">वसूली</div>
+          <h1 style={{ fontSize: 23, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.15 }}>Vasooli</h1>
+          <p style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>
             Scan the bill. Send the split on WhatsApp.
           </p>
         </div>
@@ -140,12 +162,12 @@ export default function VasooliPage() {
         />
       </div>
 
-      {/* Clean Formatted Itemized Receipt Card (Zero raw text jargon!) */}
-      <section className="card" style={{ padding: 16 }}>
+      {/* Thermal Receipt Card — 0 radius, solid hairline, perforated SVG tear-off bottom */}
+      <section className="card" style={{ padding: 15 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-            <ScanLine size={17} color="#059669" />
-            <strong style={{ fontSize: 15.5 }}>{receiptTitle}</strong>
+            <ScanLine size={17} color="var(--accent-emerald)" />
+            <span className="card-title" style={{ fontSize: 15.5 }}>{receiptTitle}</span>
           </div>
           <button
             type="button"
@@ -186,60 +208,58 @@ export default function VasooliPage() {
             </button>
           </div>
         ) : (
-          <div
-            style={{
-              background: "var(--bg-canvas)",
-              borderRadius: 12,
-              border: "1px dashed #cbd5cf",
-              padding: "10px 12px",
-              marginBottom: 14,
-            }}
-          >
-            {items.map((item, idx) => (
+          <div style={{ marginBottom: 14 }}>
+            <div
+              className="card-receipt"
+              style={{
+                borderBottom: "none",
+                padding: "10px 12px 12px",
+              }}
+            >
+              {items.map((item, idx) => (
+                <div
+                  key={`${item.name}_${idx}`}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "6px 0",
+                    borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
+                    fontSize: 13,
+                  }}
+                >
+                  <span style={{ color: "var(--ink-2)", fontWeight: 600 }}>{item.name}</span>
+                  <Rupee amount={item.priceInr} size={13.5} weight={700} color="var(--ink)" />
+                </div>
+              ))}
+
               <div
-                key={`${item.name}_${idx}`}
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
-                  padding: "6px 0",
-                  borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
-                  fontSize: 13,
+                  paddingTop: 9,
+                  marginTop: 6,
+                  borderTop: "1.5px solid var(--ink)",
+                  fontWeight: 800,
                 }}
               >
-                <span style={{ color: "var(--ink-2)", fontWeight: 600 }}>{item.name}</span>
-                <span className="rupee" style={{ fontWeight: 700, color: "var(--ink)" }}>
-                  ₹{item.priceInr.toLocaleString("en-IN")}
-                </span>
+                <span className="card-title" style={{ fontSize: 13.5 }}>Total ({participantCount} people)</span>
+                <Rupee amount={totalInr} size={16.5} color="var(--accent-emerald-deep)" />
               </div>
-            ))}
-
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                paddingTop: 9,
-                marginTop: 6,
-                borderTop: "1.5px solid var(--ink)",
-                fontWeight: 800,
-              }}
-            >
-              <span style={{ fontSize: 13.5 }}>Total ({participantCount} people)</span>
-              <span className="rupee" style={{ fontSize: 16, color: "var(--accent-emerald-deep)" }}>
-                ₹{totalInr.toLocaleString("en-IN")}
-              </span>
+              <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "baseline", gap: 4, fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", marginTop: 3 }}>
+                <Rupee amount={perHeadLive} size={12.5} weight={700} color="var(--ink-2)" />
+                <span>per person</span>
+              </div>
             </div>
-            <div style={{ textAlign: "right", fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", marginTop: 2 }}>
-              ₹{perHeadLive.toLocaleString("en-IN")} per person
-            </div>
+            <ReceiptTearEdge />
           </div>
         )}
 
         {/* Friends Picker (1-Tap Saved Friends + Add Friend) */}
         <div style={{ marginBottom: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: "var(--ink)" }}>Split with</span>
+            <span className="card-title" style={{ fontSize: 13 }}>Split with</span>
             <button
               type="button"
               onClick={() => setAddingFriend((a) => !a)}
@@ -268,12 +288,7 @@ export default function VasooliPage() {
                   type="button"
                   onClick={() => toggleSelectFriend(f.friendName)}
                   className={`tag ${active ? "green" : ""}`}
-                  style={{
-                    cursor: "pointer",
-                    background: active ? "var(--accent-note)" : "var(--bg-canvas)",
-                    color: active ? "#ffffff" : "var(--ink)",
-                    borderColor: active ? "var(--accent-emerald-deep)" : "var(--border-ink)",
-                  }}
+                  style={{ cursor: "pointer" }}
                 >
                   {active ? "✓ " : "+ "}
                   {f.friendName}
@@ -306,7 +321,7 @@ export default function VasooliPage() {
 
       {/* Active Vasooli Splits */}
       <section className="card" style={{ padding: "14px 16px" }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: "var(--ink)", marginBottom: 10 }}>
+        <div className="card-title" style={{ marginBottom: 10 }}>
           Active Splits
         </div>
 
@@ -331,10 +346,8 @@ export default function VasooliPage() {
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                  <strong style={{ fontSize: 14.5 }}>{split.title}</strong>
-                  <strong className="rupee" style={{ fontSize: 14.5 }}>
-                    ₹{split.totalInr.toLocaleString("en-IN")}
-                  </strong>
+                  <span className="card-title" style={{ fontSize: 14.5 }}>{split.title}</span>
+                  <Rupee amount={split.totalInr} size={15} color="var(--ink)" />
                 </div>
 
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
@@ -345,7 +358,9 @@ export default function VasooliPage() {
                       className={`tag ${f.paid ? "green" : "red"}`}
                       style={{ cursor: "pointer" }}
                     >
-                      {f.paid ? <Check size={11} /> : "⏳"} {f.name} ₹{f.shareInr}
+                      {f.paid ? <Check size={11} /> : <Hourglass size={11} />}
+                      <span>{f.name}</span>
+                      <Rupee amount={f.shareInr} size={11.5} weight={700} color={f.paid ? "#ffffff" : "var(--accent-sindoor)"} />
                     </button>
                   ))}
                 </div>
@@ -361,8 +376,8 @@ export default function VasooliPage() {
                     WhatsApp Reminder →
                   </a>
                 ) : (
-                  <div className="tag green" style={{ width: "100%", justifyContent: "center", padding: "7px 10px" }}>
-                    All Settled
+                  <div style={{ display: "flex", justifyContent: "center", padding: "6px 0" }}>
+                    <span className="rubber-stamp vasool">VASOOL · ALL SETTLED</span>
                   </div>
                 )}
               </div>

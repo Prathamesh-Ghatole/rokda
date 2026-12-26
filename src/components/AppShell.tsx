@@ -8,6 +8,7 @@ import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "./MascotAvatar";
 import { NoteGaddiIcon } from "./NoteGaddiIcon";
 import { OnboardingGate } from "./OnboardingGate";
+import { Rupee } from "./Rupee";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -78,6 +79,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return Array.from(new Set([...fromHistory, ...contextual])).slice(0, 4);
   }, [state.habits, popup?.amountInr]);
 
+  // Live "saved today" counter anchored to skipped spends (starts at ₹340 for default 9 skips, grows live on Back Out)
+  const savedTodayInr = Math.max(0, (state.skippedCount ?? 0) * 38 - 2);
+
   // Root "/" and "/join" render full-width pages without the mobile app nav shell
   if (pathname === "/" || pathname.startsWith("/join")) {
     return <>{children}</>;
@@ -95,14 +99,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-shell">
-      {/* Top Bar — Brand + User Profile (Settings live inside Profile) */}
+      {/* Top Bar — Brand + Live Savings Counter + Profile */}
       <header className="topbar">
         <Link href="/app" className="brand-mark">
-          <NoteGaddiIcon size={26} />
+          <NoteGaddiIcon size={24} />
           {t.brand}
         </Link>
+
+        <div
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+            padding: "4px 9px",
+            border: "1.5px solid var(--border-ink)",
+            borderLeft: "3px solid var(--accent-emerald)",
+            borderRadius: 6,
+            background: "#ffffff",
+            fontSize: 11.5,
+            fontWeight: 700,
+            color: "var(--ink-2)",
+            whiteSpace: "nowrap",
+          }}
+        >
+          <Rupee amount={savedTodayInr} size={12.5} color="var(--accent-emerald-deep)" />
+          <span>bachaya aaj</span>
+        </div>
+
         <Link href="/settings" className="icon-btn" aria-label="Profile">
-          <User size={14} />
+          <User size={13} />
           {state.signedIn ? state.userName.split(" ")[0] : "Profile"}
         </Link>
       </header>
@@ -110,25 +135,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Page View */}
       <main className="page-body">{children}</main>
 
-      {/* Clean 3-Tab Bottom Navigation: Home · BKL · Vasooli */}
+      {/* Clean 3-Tab Opaque Bottom Navigation: Home · BKL · Vasooli */}
       <nav className="bottom-nav" aria-label="Primary Navigation">
         <Link href="/app" className={`nav-item ${pathname === "/app" ? "active" : ""}`}>
-          <Home size={18} />
+          <Home size={18} strokeWidth={pathname === "/app" ? 2.6 : 2} />
           <span>{t.navHome}</span>
         </Link>
         <Link href="/bkl" className={`nav-item ${pathname === "/bkl" ? "active" : ""}`}>
-          <BookOpen size={18} />
+          <BookOpen size={18} strokeWidth={pathname === "/bkl" ? 2.6 : 2} />
           <span>{t.navBkl}</span>
         </Link>
         <Link href="/vasooli" className={`nav-item ${pathname === "/vasooli" ? "active" : ""}`}>
-          <IndianRupee size={18} />
+          <IndianRupee size={18} strokeWidth={pathname === "/vasooli" ? 2.6 : 2} />
           <span>{t.navVasooli}</span>
         </Link>
       </nav>
 
-      {/* Floating Pre-Spend / Post-Spend Heads-Up Popup */}
+      {/* Floating Pre-Spend / Post-Spend Heads-Up Popup — THE sole #0f1f18 interruption panel */}
       {popup && popup.open && (
         <div
+          className="bhai-popup step-in"
           style={{
             position: "fixed",
             top: 14,
@@ -137,34 +163,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             width: "calc(100% - 24px)",
             maxWidth: 416,
             zIndex: 60,
-            background: "#0f1f18",
-            color: "#ffffff",
-            border: "1.5px solid #10b981",
-            borderRadius: 18,
-            padding: 14,
-            boxShadow: "0 16px 36px rgba(15, 31, 24, 0.38)",
           }}
         >
-          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-            <div
-              style={{
-                width: 60,
-                height: 60,
-                borderRadius: "50%",
-                background: "#ecfdf5",
-                border: "2px solid #34d399",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                overflow: "hidden",
-                flexShrink: 0,
-              }}
-            >
-              <MascotAvatar persona={state.personaId} mood={popup.mood} size={54} />
+          <div style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
+            <div style={{ flexShrink: 0, marginBottom: -4, marginLeft: -4 }}>
+              <MascotAvatar persona={state.personaId} mood={popup.mood} size={68} />
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: 10.5, fontWeight: 800, color: "#6ee7b7", letterSpacing: "0.05em" }}>
+                <span
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    color: "#059669",
+                    letterSpacing: "0.05em",
+                  }}
+                >
                   {popup.sourceTag}
                 </span>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -180,11 +195,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       display: "inline-flex",
                       alignItems: "center",
                       gap: 4,
-                      background: state.voiceRoastsEnabled ? "rgba(16, 185, 129, 0.2)" : "rgba(255,255,255,0.08)",
-                      border: `1px solid ${state.voiceRoastsEnabled ? "#34d399" : "rgba(255,255,255,0.18)"}`,
-                      borderRadius: 999,
+                      background: state.voiceRoastsEnabled ? "#047857" : "rgba(255,255,255,0.08)",
+                      border: `1px solid ${state.voiceRoastsEnabled ? "#059669" : "rgba(255,255,255,0.2)"}`,
+                      borderRadius: 6,
                       padding: "3px 8px",
-                      color: state.voiceRoastsEnabled ? "#6ee7b7" : "#a8a29e",
+                      color: state.voiceRoastsEnabled ? "#ffffff" : "#a8a29e",
                       fontSize: 11,
                       fontWeight: 700,
                       cursor: "pointer",
@@ -205,7 +220,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </button>
                 </div>
               </div>
-              <div style={{ fontWeight: 800, fontSize: 15, lineHeight: 1.3, marginTop: 4 }}>
+              <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15.5, lineHeight: 1.3, marginTop: 4 }}>
                 “{popup.roastLine}”
               </div>
             </div>
