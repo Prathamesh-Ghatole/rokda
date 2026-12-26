@@ -53,6 +53,7 @@ export default function LandingPage() {
   const [callMuted, setCallMuted] = useState(false);
   const [callSec, setCallSec] = useState(0);
   const [featureRevealed, setFeatureRevealed] = useState(false);
+  const [previewPhoneCaller, setPreviewPhoneCaller] = useState<"mummy" | "papa">("mummy");
   const [atBottomReady, setAtBottomReady] = useState(false);
   const callAudioRef = useRef<HTMLAudioElement | null>(null);
   const callTimerRef = useRef<number | null>(null);
@@ -633,43 +634,221 @@ export default function LandingPage() {
           </div>
         )}
 
-        {/* Revealed after the 10-second Mummy call finishes */}
+        {/* Revealed after the 10-second Mummy call finishes — Editorial 2-column showcase */}
         {featureRevealed && (
           <div
             ref={featureCardRef}
-            className="card-red-rule step-in"
-            style={{ marginTop: 28, padding: "22px 24px", background: "#ffffff" }}
+            className="step-in"
+            style={{
+              marginTop: 32,
+              borderTop: "2px solid var(--ink)",
+              paddingTop: 32,
+            }}
           >
-            <div className="devanagari-eyebrow" style={{ color: "var(--accent-sindoor)", marginBottom: 4 }}>
-              घर वाली आवाज़ · Mummy / Papa Call
+            <div className="ghar-wali-showcase">
+              {/* Left: Editorial Feature Breakdown (Zero jargon, numbered ledger rows) */}
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
+                  <span className="devanagari-eyebrow" style={{ color: "var(--accent-sindoor)" }}>
+                    घर वाली आवाज़ · {betaDaysLeft} दिन बाकी
+                  </span>
+                  <span className="rubber-stamp sm">MUMMY &amp; PAPA</span>
+                </div>
+
+                <h3 style={{ fontSize: "clamp(26px, 3.2vw, 34px)", fontWeight: 800, lineHeight: 1.1, letterSpacing: "-0.025em", color: "var(--ink)" }}>
+                  Ab phone seedha ghar se aata hai.
+                </h3>
+                <p style={{ fontSize: 15, color: "var(--ink-2)", lineHeight: 1.6, marginTop: 10, maxWidth: 520 }}>
+                  Jab Rokda Bhai ke bolne par bhi tum nahi rukte, toh seedha Mummy ya Papa ka call aata hai, unki apni awaaz mein.
+                </p>
+
+                <div style={{ marginTop: 22, borderTop: "1.5px solid var(--border-ink)" }}>
+                  {[
+                    {
+                      num: "01",
+                      title: "10-second voice note se train karo",
+                      desc: "Settings mein Mummy ya Papa ka WhatsApp voice note daalo ya record karo.",
+                    },
+                    {
+                      num: "02",
+                      title: "Sirf zaroorat pe call aati hai",
+                      desc: "Raat ko Swiggy, bada Amazon order, ya budget cross hone par jab tum \"Phir Bhi Dunga\" dabao.",
+                    },
+                    {
+                      num: "03",
+                      title: "Mummy ya Papa, Rokda khud decide karta hai",
+                      desc: "Late-night food aur tapri pe Mummy, bade shopping order pe seedha Papa.",
+                    },
+                    {
+                      num: "04",
+                      title: "Poora control tumhare haath mein",
+                      desc: "Koi zabardasti nahi. Call uthao ya kaato, aur 1 tap mein Settings se kabhi bhi off karo.",
+                    },
+                  ].map((row) => (
+                    <div
+                      key={row.num}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "34px 1fr",
+                        gap: 12,
+                        padding: "13px 0",
+                        borderBottom: "1px solid var(--border-ink)",
+                        alignItems: "baseline",
+                      }}
+                    >
+                      <span className="rupee" style={{ fontSize: 12.5, fontWeight: 800, color: "var(--accent-sindoor)" }}>
+                        {row.num}
+                      </span>
+                      <div>
+                        <div className="card-title" style={{ fontSize: 15 }}>{row.title}</div>
+                        <div style={{ fontSize: 13.5, color: "var(--ink-2)", lineHeight: 1.5, marginTop: 2 }}>
+                          {row.desc}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 18, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={handleTriggerMummyDemo}
+                    className="duo-btn ghost"
+                    style={{ padding: "9px 14px", fontSize: 12.5 }}
+                  >
+                    <Phone size={14} /> Replay Mummy Call
+                  </button>
+                  <Link
+                    href="/settings#ghar-wali"
+                    style={{ fontSize: 13, fontWeight: 800, color: "var(--accent-emerald-deep)", textDecoration: "none" }}
+                  >
+                    Train voice in Settings →
+                  </Link>
+                </div>
+              </div>
+
+              {/* Right: Desktop-Only Sculpted Phone Incoming Call Preview (Hidden on mobile!) */}
+              <div className="desktop-phone-showcase">
+                <div
+                  style={{
+                    width: 268,
+                    height: 510,
+                    borderRadius: 34,
+                    border: "3px solid var(--ink)",
+                    background: "linear-gradient(180deg, #0b1411 0%, #111c17 58%, #070c0a 100%)",
+                    padding: "14px 18px 20px",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    color: "#ffffff",
+                    position: "relative",
+                  }}
+                >
+                  {/* Top Phone Speaker Notch */}
+                  <div style={{ width: 64, height: 6, borderRadius: 99, background: "rgba(255,255,255,0.18)" }} />
+
+                  {/* Caller Name Card */}
+                  <div style={{ textAlign: "center", marginTop: 6 }}>
+                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.14em", color: "rgba(255,255,255,0.6)" }}>
+                      INCOMING CALL
+                    </div>
+                    <div style={{ fontFamily: "var(--font-display)", fontSize: 30, fontWeight: 800, marginTop: 4, letterSpacing: "-0.02em" }}>
+                      {previewPhoneCaller === "mummy" ? "MUMMY" : "PAPA"}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.62)", marginTop: 2, fontWeight: 600 }}>
+                      Mobile · HOME
+                    </div>
+                  </div>
+
+                  {/* Contact Circle */}
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+                    <div
+                      style={{
+                        width: 86,
+                        height: 86,
+                        borderRadius: "50%",
+                        background: previewPhoneCaller === "mummy" ? "#3f2424" : "#1f2937",
+                        border: "2px solid rgba(255,255,255,0.28)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontFamily: "var(--font-display)",
+                        fontSize: 36,
+                        fontWeight: 800,
+                      }}
+                    >
+                      {previewPhoneCaller === "mummy" ? "M" : "P"}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.7)", fontWeight: 600 }}>
+                      {previewPhoneCaller === "mummy" ? "Swiggy · 11:45 PM" : "Amazon · ₹2,499"}
+                    </div>
+                  </div>
+
+                  {/* Accept / Decline Mock Buttons */}
+                  <div style={{ width: "100%", display: "flex", justifyContent: "space-around", alignItems: "center", padding: "0 10px" }}>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
+                      <span
+                        style={{
+                          width: 46,
+                          height: 46,
+                          borderRadius: "50%",
+                          background: "#dc2626",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <PhoneOff size={18} />
+                      </span>
+                      <span style={{ fontSize: 10, color: "rgba(255,255,255,0.7)", fontWeight: 700 }}>Decline</span>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
+                      <button
+                        type="button"
+                        onClick={handleTriggerMummyDemo}
+                        aria-label="Accept preview call"
+                        className="call-accept-btn"
+                        style={{
+                          width: 54,
+                          height: 54,
+                          borderRadius: "50%",
+                          border: "none",
+                          background: "#059669",
+                          color: "#ffffff",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <Phone size={21} />
+                      </button>
+                      <span style={{ fontSize: 10, color: "#ffffff", fontWeight: 800 }}>Accept</span>
+                    </div>
+                  </div>
+
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 9.5, color: "rgba(255,255,255,0.4)" }}>
+                    ·Rokda Bhai bulaa raha hai
+                  </div>
+                </div>
+
+                {/* Caller Switcher Pill */}
+                <div style={{ display: "flex", gap: 6 }}>
+                  {(["mummy", "papa"] as const).map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setPreviewPhoneCaller(c)}
+                      className={`tag ${previewPhoneCaller === c ? "green" : ""}`}
+                      style={{ cursor: "pointer", padding: "4px 12px" }}
+                    >
+                      {c === "mummy" ? "Mummy" : "Papa"}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-            <h3 style={{ fontSize: 22, fontWeight: 800, color: "var(--ink)", marginBottom: 12 }}>
-              Ab phone seedha ghar se aata hai.
-            </h3>
-            <ul
-              style={{
-                paddingLeft: 18,
-                display: "flex",
-                flexDirection: "column",
-                gap: 8,
-                fontSize: 14.5,
-                lineHeight: 1.6,
-                color: "var(--ink-2)",
-              }}
-            >
-              <li>
-                <strong style={{ color: "var(--ink)" }}>Apni Mummy ya Papa ki awaaz train karo:</strong> Settings mein 10 second ka WhatsApp voice note daalo ya record karo.
-              </li>
-              <li>
-                <strong style={{ color: "var(--ink)" }}>Sirf zaroorat pe call aati hai:</strong> Raat ko Swiggy, bada Amazon order, ya budget cross hone par jab tum &ldquo;Phir Bhi Dunga&rdquo; dabao.
-              </li>
-              <li>
-                <strong style={{ color: "var(--ink)" }}>Koi zabardasti nahi:</strong> Call uthao ya kaato, paisa tumhara hai. Bas ek baar ghar ki yaad aa jaati hai.
-              </li>
-              <li>
-                <strong style={{ color: "var(--ink)" }}>Poora control tumhare haath mein:</strong> Ek tap mein Settings se kabhi bhi on ya off kar sakte ho.
-              </li>
-            </ul>
           </div>
         )}
       </section>
