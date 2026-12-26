@@ -285,12 +285,51 @@ export default function LandingPage() {
           <div>
             <h2 style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em" }}>Same Rokda Bhai. Ten Indian accents.</h2>
             <p style={{ fontSize: 14.5, color: "var(--ink-2)", marginTop: 4 }}>
-              Tap any region to preview how he talks in the popup above.
+              Tap any region below and watch Rokda Bhai switch his accent live.
             </p>
           </div>
           <Link href="/app" className="duo-btn" style={{ padding: "10px 16px", fontSize: 13 }}>
             Open Rokda <ArrowRight size={14} />
           </Link>
+        </div>
+
+        {/* Live Accent Notification Preview right next to the 10-region picker */}
+        <div
+          key={`${activePersona}-${roastIdx}-${demoMood}`}
+          className="bhai-popup step-in"
+          style={{ maxWidth: 480, marginBottom: 18 }}
+        >
+          <div style={{ display: "flex", gap: 12, alignItems: "flex-end" }}>
+            <div style={{ flexShrink: 0, marginBottom: -4, marginLeft: -4 }}>
+              <MascotAvatar persona={activePersona} mood={demoMood} size={64} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 700, color: "#059669" }}>
+                SWIGGY OPENED · {current.regionLabel.toUpperCase()}
+              </div>
+              <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15.5, lineHeight: 1.35, marginTop: 3 }}>
+                “{demoFeedback ?? current.sampleRoasts[(roastIdx + 1) % current.sampleRoasts.length] ?? activeRoast}”
+              </div>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+            <button
+              type="button"
+              onClick={handleDemoBackOut}
+              className="duo-btn"
+              style={{ flex: 1, padding: "8px 10px", fontSize: 12 }}
+            >
+              {current.backOutLabel}
+            </button>
+            <button
+              type="button"
+              onClick={handleDemoPayAnyway}
+              className="duo-btn danger"
+              style={{ padding: "8px 12px", fontSize: 12 }}
+            >
+              {current.payAnywayLabel}
+            </button>
+          </div>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 10 }}>
