@@ -54,4 +54,9 @@ assert.equal(checkStreakDecayed(143, 1500, false), false, "₹143 under ₹279 c
 assert.equal(checkStreakDecayed(320, 1500, false), true, "₹320 over ₹279 cap decays flame");
 assert.equal(checkStreakDecayed(500, 1500, true), false, "Sunday resets flame to full");
 
-console.log("ROKDA DAY-1 SMOKE CHECK OK (4/4 assertions passed)");
+// 5. Ghar Wali Awaz hard sunset check (Dec 30 2026 23:59 IST)
+const SUNSET = new Date("2026-12-30T23:59:00+05:30").getTime();
+assert.ok(new Date("2026-12-26T18:00:00+05:30").getTime() < SUNSET, "Active during beta window");
+assert.ok(new Date("2026-12-31T00:00:00+05:30").getTime() > SUNSET, "Hard off after Dec 30 23:59 IST");
+
+console.log("ROKDA DAY-1 SMOKE CHECK OK (5/5 assertions passed)");

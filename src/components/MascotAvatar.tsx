@@ -3,7 +3,15 @@
 import React from "react";
 import type { PersonaId } from "@/lib/personas";
 
-export type MascotMood = "swagat" | "smug" | "suspicious" | "unhinged" | "proud";
+export type MascotMood =
+  | "swagat"
+  | "smug"
+  | "suspicious"
+  | "unhinged"
+  | "proud"
+  | "dialing_papa"
+  | "told_you_so"
+  | "smug_papa_dodger";
 
 /** Live-state mood binding: <50% smug, 50-80% suspicious, >=80% unhinged (stepped boil) */
 export function getBudgetMood(spentInr: number, budgetInr: number): MascotMood {
@@ -26,9 +34,11 @@ interface MascotAvatarProps {
  */
 export function MascotAvatar({ persona = "vasooli", mood = "smug", size = 96 }: MascotAvatarProps) {
   const isAngry = mood === "unhinged";
-  const isSus = mood === "suspicious";
+  const isSus = mood === "suspicious" || mood === "smug_papa_dodger";
   const isProud = mood === "proud";
   const isSwagat = mood === "swagat";
+  const isDialing = mood === "dialing_papa";
+  const isToldYouSo = mood === "told_you_so";
 
   const skin = "#f4b990";
   const ink = "#1a1310";
@@ -146,6 +156,25 @@ export function MascotAvatar({ persona = "vasooli", mood = "smug", size = 96 }: 
         <path d="M55 83 Q75 99 95 83 Z" fill="#fff" stroke={ink} strokeWidth="3" strokeLinejoin="round" />
       ) : (
         <path d="M61 86 Q75 92 90 85" fill="none" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />
+      )}
+
+      {/* Pose Overlay: Dialing Papa (Chalk phone handset held to ear) */}
+      {isDialing && (
+        <g>
+          <rect x="112" y="54" width="22" height="36" rx="5" fill="#ffffff" stroke={ink} strokeWidth="3" transform="rotate(-12 123 72)" />
+          <rect x="116" y="60" width="14" height="20" rx="2" fill="#059669" transform="rotate(-12 123 72)" />
+          <path d="M132 45 Q140 50 137 59" fill="none" stroke="#dc2626" strokeWidth="2.8" strokeLinecap="round" />
+        </g>
+      )}
+
+      {/* Pose Overlay: Told You So ("Dekha?" chalk badge) */}
+      {isToldYouSo && (
+        <g>
+          <rect x="92" y="8" width="54" height="22" rx="4" fill="#ffffff" stroke={ink} strokeWidth="2.5" />
+          <text x="119" y="23" textAnchor="middle" fill={ink} fontSize="10.5" fontWeight="900">
+            DEKHA?
+          </text>
+        </g>
       )}
     </svg>
   );

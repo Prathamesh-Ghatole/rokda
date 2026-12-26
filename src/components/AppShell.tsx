@@ -9,14 +9,41 @@ import { MascotAvatar } from "./MascotAvatar";
 import { NoteGaddiIcon } from "./NoteGaddiIcon";
 import { OnboardingGate } from "./OnboardingGate";
 import { Rupee } from "./Rupee";
+import { IncomingCallOverlay } from "./IncomingCallOverlay";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { state, persona, t, popup, dismissPopup, recordBackOut, recordPayAnyway, addHabit, setVoiceRoastsEnabled } = useRokda();
+  const {
+    state,
+    persona,
+    t,
+    popup,
+    dismissPopup,
+    recordBackOut,
+    handlePopupPayAnyway,
+    addHabit,
+    setVoiceRoastsEnabled,
+  } = useRokda();
   const [customOpen, setCustomOpen] = useState(false);
   const [customLabel, setCustomLabel] = useState("");
   const [speaking, setSpeaking] = useState(false);
+  const [lockoutLeftSec, setLockoutLeftSec] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const until = popup?.lockoutUntilMs;
+    if (!popup?.open || !until || until <= Date.now()) {
+      setLockoutLeftSec(0);
+      return;
+    }
+    const update = () => {
+      const rem = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      setLockoutLeftSec(rem);
+    };
+    update();
+    const id = window.setInterval(update, 250);
+    return () => window.clearInterval(id);
+  }, [popup?.open, popup?.lockoutUntilMs]);
 
   const stopAudio = () => {
     if (audioRef.current) {
@@ -304,21 +331,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
               <button
                 className="duo-btn danger"
-                style={{ padding: "9px 12px", fontSize: 12 }}
+                disabled={lockoutLeftSec > 0}
+                style={{
+                  padding: "9px 12px",
+                  fontSize: 12,
+                  opacity: lockoutLeftSec > 0 ? 0.55 : 1,
+                  cursor: lockoutLeftSec > 0 ? "not-allowed" : "pointer",
+                }}
                 onClick={() => {
+                  if (lockoutLeftSec > 0) return;
                   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
                     navigator.vibrate(30);
                   }
-                  recordPayAnyway();
-                  dismissPopup();
+                  handlePopupPayAnyway();
                 }}
               >
-                {persona.payAnywayLabel}
+                {lockoutLeftSec > 0
+                  ? `${persona.payAnywayLabel} (${lockoutLeftSec}s)`
+                  : persona.payAnywayLabel}
               </button>
             </div>
           )}
         </div>
       )}
+
+      {/* Full-Screen Ghar Wali Awaz Incoming Call Takeover (z-index 1000) */}
+      <IncomingCallOverlay />
     </div>
   );
 }

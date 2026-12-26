@@ -535,6 +535,172 @@ export async function synthesizeRoastWithBulbul(params: {
 }
 
 /**
+ * 7b) Sarvam Instant Voice Cloning — Create a reusable voice_id from a 5-15s user clip (POST /voices/create).
+ */
+export async function createClonedVoice(params: {
+  audioBlob: Blob;
+  filename: string;
+  name: string;
+  language?: string;
+  gender?: "male" | "female";
+}): Promise<{ voiceId: string; referenceText: string }> {
+  const form = new FormData();
+  form.append("file", params.audioBlob, params.filename || "parent-voice.webm");
+  form.append("name", params.name.slice(0, 80));
+  form.append("language", params.language || "hi-IN");
+  if (params.gender) form.append("gender", params.gender);
+  form.append("remove_background_noise", "true");
+
+  const res = await fetch(`${SARVAM_BASE}/voices/create`, {
+    method: "POST",
+    headers: {
+      "api-subscription-key": getSarvamKey(),
+    },
+    body: form,
+  });
+
+  if (!res.ok) {
+    throw new Error(`Sarvam voice create failed (${res.status}): ${(await res.text()).slice(0, 220)}`);
+  }
+
+  const json = await res.json();
+  const voiceId: string | undefined = json?.data?.voice_id || json?.voice_id;
+  if (!voiceId) {
+    throw new Error("Sarvam /voices/create returned no voice_id");
+  }
+  return {
+    voiceId,
+    referenceText: String(json?.data?.reference_text || ""),
+  };
+}
+
+/**
+ * 7c) Sarvam Instant Voice Cloning — Synthesize live speech using a cloned voice_id (POST /voices/clone).
+ */
+export async function synthesizeWithClonedVoice(params: {
+  voiceId: string;
+  text: string;
+  langCode?: string;
+}): Promise<{ audioBase64: string; mimeType: string; voiceId: string }> {
+  const cleanText = stripSensitiveOtps(params.text).trim().slice(0, 400);
+  if (!cleanText) throw new Error("Empty text for cloned voice");
+
+  const targetLang =
+    params.langCode && params.langCode !== "en" && params.langCode !== "hinglish"
+      ? params.langCode
+      : "hi-IN";
+
+  const res = await fetch(`${SARVAM_BASE}/voices/clone`, {
+    method: "POST",
+    headers: {
+      "api-subscription-key": getSarvamKey(),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      voice_id: params.voiceId,
+      text: cleanText,
+      language_code: targetLang,
+      output_audio_codec: "wav",
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Sarvam /voices/clone failed (${res.status}): ${(await res.text()).slice(0, 220)}`);
+  }
+
+  const json = await res.json();
+  const audio: string | undefined =
+    json?.audios?.[0]?.audio || json?.audios?.[0] || json?.audio;
+  if (!audio) {
+    throw new Error("Sarvam /voices/clone returned no audio");
+  }
+  return {
+    audioBase64: audio,
+    mimeType: "audio/wav",
+    voiceId: params.voiceId,
+  };
+}
+
+/**
+ * 7d) Context-aware Ghar Wali Awaz live call script using Sarvam 105B with real user reasoning
+ * (goal status, weekly spend vs budget, app/merchant, nickname, and catchphrase).
+ */
+export async function generateGharWaliCallLine(params: {
+  caller: "mummy" | "papa";
+  mood: "concerned" | "angry";
+  nickname?: string;
+  catchphrase?: string;
+  appName?: string;
+  amountInr?: number;
+  weeklySpentInr: number;
+  weeklyBudgetInr: number;
+  goalName?: string;
+  goalTargetInr?: number;
+  savedInr?: number;
+  reason: string;
+}): Promise<string> {
+  const hasGoal = Boolean(
+    params.goalName && params.goalName.trim().length > 0 && (params.goalTargetInr ?? 0) > 0
+  );
+  const res = await fetch(`${SARVAM_BASE}/v2/chat/completions`, {
+    method: "POST",
+    headers: {
+      "api-subscription-key": getSarvamKey(),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "sarvam-105b",
+      reasoning_effort: "none",
+      messages: [
+        {
+          role: "system",
+          content: [
+            "You write a 1 to 2 sentence spoken Indian parent phone-call scolding in natural Hinglish for Rokda.",
+            "Max 22 words. Sound like a real Indian Mummy (concerned/dramatic) or Papa (controlled anger) calling their kid on the phone right before an impulse UPI payment.",
+            "Use the real reasoning provided: if goal_set is false, tease them that they haven't even set a savings goal yet; if goal_set is true, remind them about their goal or weekly budget.",
+            "If nickname or catchphrase is provided, weave them in naturally. No quotes, no emojis, no hashtags.",
+          ].join("\n"),
+        },
+        {
+          role: "user",
+          content: JSON.stringify({
+            caller: params.caller,
+            tone: params.mood,
+            nickname: params.nickname?.trim() || "beta",
+            catchphrase: params.catchphrase?.trim() || null,
+            app: params.appName || "UPI",
+            amount_inr: params.amountInr || null,
+            weekly_spent_inr: params.weeklySpentInr,
+            weekly_budget_inr: params.weeklyBudgetInr,
+            goal_set: hasGoal,
+            goal_name: hasGoal ? params.goalName : null,
+            saved_inr: params.savedInr ?? 0,
+            trigger_reason: params.reason,
+          }),
+        },
+      ],
+      temperature: 0.75,
+      max_tokens: 100,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Sarvam 105B call line failed (${res.status})`);
+  }
+
+  const data = await res.json();
+  const raw = String(data?.choices?.[0]?.message?.content || "").trim();
+  const clean = raw
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean)[0]
+    ?.replace(/^["'“]|["'”]$/g, "")
+    .trim();
+  if (clean && clean.length >= 10 && clean.length <= 180) return clean;
+  throw new Error("Empty generated call line");
+}
+
+/**
  * 8) Sarvam Document AI (POST /doc-ai/v1/job/extract) — Real receipt photo / PDF extraction for Vasooli.
  */
 export async function extractReceiptWithDocumentAi(

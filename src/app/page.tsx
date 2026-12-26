@@ -2,11 +2,12 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Download, ArrowRight, Mic } from "lucide-react";
+import { Download, ArrowRight, Mic, X } from "lucide-react";
 import { NoteGaddiIcon } from "@/components/NoteGaddiIcon";
 import { MascotAvatar, type MascotMood } from "@/components/MascotAvatar";
 import { Rupee } from "@/components/Rupee";
 import { PERSONAS, type PersonaId } from "@/lib/personas";
+import { getGharWaliDaysLeft, isGharWaliAwazWindowOpen } from "@/lib/ghar-wali-lines";
 
 const LEDGER_ENTRIES = [
   {
@@ -36,6 +37,10 @@ export default function LandingPage() {
   const [roastIdx, setRoastIdx] = useState(0);
   const [demoMood, setDemoMood] = useState<MascotMood>("suspicious");
   const [demoFeedback, setDemoFeedback] = useState<string | null>(null);
+  const [ribbonDismissed, setRibbonDismissed] = useState(false);
+
+  const betaOpen = isGharWaliAwazWindowOpen();
+  const betaDaysLeft = getGharWaliDaysLeft();
 
   const current = PERSONAS.find((p) => p.id === activePersona) ?? PERSONAS[0];
   const activeRoast = current.sampleRoasts[roastIdx % current.sampleRoasts.length] ?? current.sampleRoasts[0];
@@ -99,6 +104,47 @@ export default function LandingPage() {
           </div>
         </div>
       </header>
+
+      {/* Thin Chalk-Style Beta Ribbon (§3.5 Ghar Wali Awaz) */}
+      {betaOpen && !ribbonDismissed && (
+        <div
+          style={{
+            background: "var(--bg-canvas)",
+            borderBottom: "1.5px solid var(--border-ink)",
+            padding: "8px 20px",
+          }}
+        >
+          <div
+            style={{
+              maxWidth: 1040,
+              margin: "0 auto",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              fontSize: 12.5,
+              fontWeight: 700,
+              color: "var(--ink)",
+            }}
+          >
+            <Link
+              href="/settings#ghar-wali"
+              style={{ color: "var(--ink)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}
+            >
+              <span className="tag red" style={{ padding: "1px 6px", fontSize: 10.5 }}>NAYA BETA</span>
+              <span>Mummy aur Papa ab bula sakte hain · {betaDaysLeft} din baaki →</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setRibbonDismissed(true)}
+              aria-label="Dismiss beta ribbon"
+              style={{ background: "none", border: "none", color: "var(--ink-muted)", cursor: "pointer", padding: 2 }}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* HERO SECTION — Bilingual Devanagari Lockup + Live Interactive Preview */}
       <section style={{ maxWidth: 1040, width: "100%", margin: "0 auto", padding: "48px 20px 40px" }}>

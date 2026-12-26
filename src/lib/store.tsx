@@ -4,6 +4,16 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import type { AgeGroup } from "@/lib/sarvam";
 import { getPersona, type PersonaConfig, type PersonaId } from "@/lib/personas";
 import { getUiCopy, type AppLang, type UiCopy } from "@/lib/i18n";
+import type { MascotMood } from "@/components/MascotAvatar";
+import {
+  GHAR_WALI_TEST_LINE,
+  getPrebakedAudioPath,
+  isGharWaliAwazWindowOpen,
+  pickCaller,
+  type GharWaliCaller,
+  type GharWaliMood,
+} from "@/lib/ghar-wali-lines";
+import { isTodayTimestamp } from "@/lib/streak";
 
 export interface HabitEntry {
   id: string;
@@ -37,8 +47,24 @@ export interface LivePopupState {
   upiId?: string;
   amountInr: number;
   roastLine: string;
-  mood: "suspicious" | "unhinged" | "smug" | "proud";
+  mood: MascotMood;
   sourceTag: string;
+  lockoutUntilMs?: number;
+}
+
+export interface IncomingCallState {
+  open: boolean;
+  caller: GharWaliCaller;
+  mood: GharWaliMood;
+  lineId: string;
+  text: string;
+  audioUrl?: string;
+  audioBase64?: string | null;
+  mimeType?: string;
+  isTest: boolean;
+  appName?: string;
+  amountInr: number;
+  loadingLiveAudio?: boolean;
 }
 
 export interface SavedFriend {
@@ -74,6 +100,17 @@ export interface RokdaState {
   nudgesPaused: boolean;
   voiceRoastsEnabled: boolean;
   dailyBannerDismissedDay?: string;
+  gharWaliEnabled: boolean;
+  gharWaliTestSeen: boolean;
+  gharWaliLastFiredByApp: Record<string, number>;
+  mummyVoiceId?: string;
+  papaVoiceId?: string;
+  gharWaliNickname: string;
+  gharWaliCatchphrase: string;
+  callsFired: number;
+  callsAccepted: number;
+  callsDeclined: number;
+  callsIgnored: number;
   watchedApps: string[];
   savedInr: number;
   monthlyBudgetInr: number;
@@ -102,6 +139,15 @@ const DEFAULT_STATE: RokdaState = {
   appLang: "hinglish",
   nudgesPaused: false,
   voiceRoastsEnabled: true,
+  gharWaliEnabled: false,
+  gharWaliTestSeen: false,
+  gharWaliLastFiredByApp: {},
+  gharWaliNickname: "Bittu",
+  gharWaliCatchphrase: "Paisa bachaooo Bittuuuuu, rukh abhi tere papa ko batati hu",
+  callsFired: 0,
+  callsAccepted: 0,
+  callsDeclined: 0,
+  callsIgnored: 0,
   watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto", "Amazon", "Flipkart"],
   savedInr: 2150,
   monthlyBudgetInr: 5000,
@@ -176,6 +222,17 @@ interface RokdaContextValue {
   persona: PersonaConfig;
   t: UiCopy;
   popup: LivePopupState | null;
+  incomingCall: IncomingCallState | null;
+  isGharWaliAwazActive: () => boolean;
+  setGharWaliEnabled: (enabled: boolean) => void;
+  setGharWaliProfile: (nickname: string, catchphrase: string) => void;
+  saveCustomParentVoice: (caller: GharWaliCaller, voiceId: string) => void;
+  clearCustomParentVoice: (caller: GharWaliCaller) => void;
+  triggerTestGharWaliCall: () => void;
+  handlePopupPayAnyway: () => void;
+  acceptIncomingCall: () => void;
+  declineIncomingCall: () => void;
+  finishIncomingCall: () => void;
   completeOnboarding: (ageGroup: AgeGroup, personaId: PersonaId, profession?: string, weeklyBudget?: number) => void;
   resetOnboarding: () => void;
   setPersonaId: (id: PersonaId) => void;
@@ -207,6 +264,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<RokdaState>(DEFAULT_STATE);
   const [hydrated, setHydrated] = useState(false);
   const [popup, setPopup] = useState<LivePopupState | null>(null);
+  const [incomingCall, setIncomingCall] = useState<IncomingCallState | null>(null);
 
   useEffect(() => {
     try {
@@ -542,6 +600,227 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
   const dismissPopup = () => setPopup(null);
 
+  const isGharWaliAwazActive = () => Boolean(state.gharWaliEnabled && isGharWaliAwazWindowOpen());
+
+  const setGharWaliEnabled = (gharWaliEnabled: boolean) =>
+    setState((prev) => ({ ...prev, gharWaliEnabled }));
+
+  const setGharWaliProfile = (gharWaliNickname: string, gharWaliCatchphrase: string) =>
+    setState((prev) => ({ ...prev, gharWaliNickname, gharWaliCatchphrase }));
+
+  const saveCustomParentVoice = (caller: GharWaliCaller, voiceId: string) =>
+    setState((prev) => ({
+      ...prev,
+      ...(caller === "mummy" ? { mummyVoiceId: voiceId } : { papaVoiceId: voiceId }),
+    }));
+
+  const clearCustomParentVoice = (caller: GharWaliCaller) =>
+    setState((prev) => ({
+      ...prev,
+      ...(caller === "mummy" ? { mummyVoiceId: undefined } : { papaVoiceId: undefined }),
+    }));
+
+  const launchIncomingCall = async (opts: {
+    caller: GharWaliCaller;
+    mood: GharWaliMood;
+    lineId: string;
+    fallbackText: string;
+    isTest: boolean;
+    appName?: string;
+    amountInr: number;
+    reason: string;
+  }) => {
+    const trainedVoiceId = opts.caller === "mummy" ? state.mummyVoiceId : state.papaVoiceId;
+    const prebakedUrl = getPrebakedAudioPath(opts.caller, opts.lineId, opts.mood);
+
+    setIncomingCall({
+      open: true,
+      caller: opts.caller,
+      mood: opts.mood,
+      lineId: opts.lineId,
+      text: opts.fallbackText,
+      audioUrl: trainedVoiceId ? undefined : prebakedUrl,
+      audioBase64: null,
+      isTest: opts.isTest,
+      appName: opts.appName,
+      amountInr: opts.amountInr,
+      loadingLiveAudio: Boolean(trainedVoiceId),
+    });
+
+    setState((prev) => ({
+      ...prev,
+      gharWaliTestSeen: prev.gharWaliTestSeen || opts.isTest,
+      callsFired: opts.isTest ? prev.callsFired : prev.callsFired + 1,
+      gharWaliLastFiredByApp:
+        !opts.isTest && opts.appName
+          ? { ...prev.gharWaliLastFiredByApp, [opts.appName]: Date.now() }
+          : prev.gharWaliLastFiredByApp,
+    }));
+
+    // If user trained their own Mummy/Papa voice, generate live reasoning-aware line + cloned audio
+    if (trainedVoiceId) {
+      try {
+        const weeklySpentInr = state.transactions.reduce((sum, tx) => sum + tx.amountInr, 0);
+        const res = await fetch("/api/ghar-wali-call", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            voiceId: trainedVoiceId,
+            caller: opts.caller,
+            mood: opts.mood,
+            fallbackText: opts.fallbackText,
+            useExactText: opts.isTest,
+            nickname: state.gharWaliNickname,
+            catchphrase: state.gharWaliCatchphrase,
+            appName: opts.appName,
+            amountInr: opts.amountInr,
+            weeklySpentInr,
+            weeklyBudgetInr: state.weeklyBudgetInr || 1500,
+            goalName: state.goalName,
+            goalTargetInr: state.goalTargetInr,
+            savedInr: state.savedInr,
+            reason: opts.reason,
+            langCode: persona.langCode,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setIncomingCall((curr) =>
+            curr && curr.open
+              ? {
+                  ...curr,
+                  text: data.line || curr.text,
+                  audioBase64: data.audioBase64 || null,
+                  mimeType: data.mimeType || "audio/wav",
+                  loadingLiveAudio: false,
+                }
+              : curr
+          );
+          return;
+        }
+      } catch {
+        // Offline or network error: keep subtitle-only call theater running cleanly
+      }
+      setIncomingCall((curr) => (curr ? { ...curr, loadingLiveAudio: false } : curr));
+    }
+  };
+
+  const triggerTestGharWaliCall = () => {
+    const customTestText =
+      state.mummyVoiceId && !state.papaVoiceId
+        ? state.gharWaliCatchphrase || GHAR_WALI_TEST_LINE.text
+        : GHAR_WALI_TEST_LINE.text;
+    const caller: GharWaliCaller = state.mummyVoiceId && !state.papaVoiceId ? "mummy" : "papa";
+    launchIncomingCall({
+      caller,
+      mood: caller === "papa" ? "angry" : "concerned",
+      lineId: GHAR_WALI_TEST_LINE.lineId,
+      fallbackText: customTestText,
+      isTest: true,
+      appName: "Test Call",
+      amountInr: 0,
+      reason: "settings_test_primer",
+    });
+  };
+
+  /**
+   * Escalation-only trigger guard when user taps "Phir Bhi Dunga" on a pre-spend popup:
+   * Fires ONLY when (a) active + before sunset, (b) Settings test-call seen,
+   * (c) vice-router escalation matched, (d) not fired in last 30m for same app.
+   */
+  const handlePopupPayAnyway = () => {
+    if (!popup) return;
+    // If already post-call (told_you_so or smug_papa_dodger), user is ignoring the call & paying anyway
+    if (popup.mood === "told_you_so" || popup.mood === "smug_papa_dodger") {
+      setState((prev) => ({
+        ...prev,
+        callsIgnored: prev.callsIgnored + 1,
+        streakDays: 0,
+      }));
+      dismissPopup();
+      return;
+    }
+
+    const appKey = popup.appName || "UPI";
+    const lastFired = state.gharWaliLastFiredByApp?.[appKey] ?? 0;
+    const withinCooldown = Date.now() - lastFired < 30 * 60 * 1000;
+    const weeklySpentInr = state.transactions.reduce((sum, tx) => sum + tx.amountInr, 0);
+    const repeatCountToday = state.transactions.filter((tx) => isTodayTimestamp(tx.createdAt)).length;
+
+    const routed = pickCaller({
+      appName: popup.appName,
+      amountInr: popup.amountInr,
+      repeatCountToday,
+      weeklySpentInr,
+      weeklyBudgetInr: state.weeklyBudgetInr || 1500,
+    });
+
+    if (
+      isGharWaliAwazActive() &&
+      state.gharWaliTestSeen &&
+      routed.matchedEscalation &&
+      !withinCooldown
+    ) {
+      const savedPopup = popup;
+      dismissPopup();
+      launchIncomingCall({
+        caller: routed.caller,
+        mood: routed.mood,
+        lineId: routed.line.lineId,
+        fallbackText: routed.line.text,
+        isTest: false,
+        appName: savedPopup.appName,
+        amountInr: savedPopup.amountInr,
+        reason: routed.reason,
+      });
+      return;
+    }
+
+    recordPayAnyway();
+    dismissPopup();
+  };
+
+  const acceptIncomingCall = () => {
+    setState((prev) => ({
+      ...prev,
+      callsAccepted: incomingCall?.isTest ? prev.callsAccepted : prev.callsAccepted + 1,
+    }));
+  };
+
+  const declineIncomingCall = () => {
+    const call = incomingCall;
+    setIncomingCall(null);
+    if (!call || call.isTest) return;
+
+    setState((prev) => ({ ...prev, callsDeclined: prev.callsDeclined + 1 }));
+    setPopup({
+      open: true,
+      type: "pre_spend",
+      appName: call.appName,
+      amountInr: call.amountInr,
+      roastLine: "Papa se darta hai, tapri se nahi?",
+      mood: "smug_papa_dodger",
+      sourceTag: `${call.caller.toUpperCase()} CALL DECLINED`,
+      lockoutUntilMs: Date.now() + 10_000,
+    });
+  };
+
+  const finishIncomingCall = () => {
+    const call = incomingCall;
+    setIncomingCall(null);
+    if (!call || call.isTest) return;
+
+    setPopup({
+      open: true,
+      type: "pre_spend",
+      appName: call.appName,
+      amountInr: call.amountInr,
+      roastLine: "Dekha? Ab back out kar bhai.",
+      mood: "told_you_so",
+      sourceTag: `${call.caller.toUpperCase()} CALL ENDED`,
+    });
+  };
+
   const seedDemoData = () => {
     setState((prev) => ({
       ...DEFAULT_STATE,
@@ -568,6 +847,17 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         persona,
         t,
         popup,
+        incomingCall,
+        isGharWaliAwazActive,
+        setGharWaliEnabled,
+        setGharWaliProfile,
+        saveCustomParentVoice,
+        clearCustomParentVoice,
+        triggerTestGharWaliCall,
+        handlePopupPayAnyway,
+        acceptIncomingCall,
+        declineIncomingCall,
+        finishIncomingCall,
         completeOnboarding,
         resetOnboarding,
         setPersonaId,

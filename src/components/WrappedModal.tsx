@@ -153,6 +153,20 @@ export function WrappedModal({ open, onClose }: { open: boolean; onClose: () => 
                 <Rupee amount={topBurn} leak size={13} weight={800} color="var(--accent-sindoor)" />
               </div>
             )}
+            {state.callsFired > 0 && (
+              <div style={{ display: "flex", justifyContent: "space-between", color: "var(--ink)" }}>
+                <span>GHAR SE SANDESH</span>
+                <span style={{ fontWeight: 800 }}>
+                  {state.callsFired} call · {state.callsAccepted} pick up ki
+                </span>
+              </div>
+            )}
+            {state.callsIgnored > 0 && (
+              <div style={{ display: "flex", justifyContent: "space-between", color: "var(--accent-sindoor)" }}>
+                <span>PAPA KI CALL IGNORE KI</span>
+                <span style={{ fontWeight: 800 }}>{state.callsIgnored}×</span>
+              </div>
+            )}
           </div>
 
           {/* Total Spend Hero Block */}
