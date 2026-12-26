@@ -53,11 +53,14 @@ export default function LandingPage() {
   const [callMuted, setCallMuted] = useState(false);
   const [callSec, setCallSec] = useState(0);
   const [featureRevealed, setFeatureRevealed] = useState(false);
+  const [atBottomReady, setAtBottomReady] = useState(false);
   const callAudioRef = useRef<HTMLAudioElement | null>(null);
   const callTimerRef = useRef<number | null>(null);
-  const scrollTriggerRef = useRef<HTMLDivElement | null>(null);
   const featureCardRef = useRef<HTMLDivElement | null>(null);
   const hasTriggeredScrollRef = useRef(false);
+  const restedAtBottomRef = useRef(false);
+  const settleTimerRef = useRef<number | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
 
   const betaOpen = isGharWaliAwazWindowOpen();
   const betaDaysLeft = getGharWaliDaysLeft();
@@ -142,23 +145,80 @@ export default function LandingPage() {
     audio.play().catch(() => {});
   };
 
-  // Trigger shutter + Mummy call automatically when user scrolls down to bottom sentinel
+  // Two-stage hard-stop scroll gate:
+  // 1) User reaches bottom of page and stops scrolling (~400ms settle -> hard stop)
+  // 2) Only on a SECOND deliberate downward wheel/touch pull at the bottom does the shutter + Mummy call open
   useEffect(() => {
-    const el = scrollTriggerRef.current;
-    if (!el || featureRevealed) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !hasTriggeredScrollRef.current) {
-          hasTriggeredScrollRef.current = true;
-          handleTriggerMummyDemo();
+    if (featureRevealed || callStage !== "idle") return;
+
+    const isAtBottom = () =>
+      window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
+
+    const handleScroll = () => {
+      if (settleTimerRef.current) {
+        window.clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = null;
+      }
+      if (!isAtBottom()) {
+        restedAtBottomRef.current = false;
+        setAtBottomReady(false);
+        return;
+      }
+      // Wait for the initial scroll momentum to stop completely before arming the second scroll
+      settleTimerRef.current = window.setTimeout(() => {
+        if (isAtBottom() && !hasTriggeredScrollRef.current) {
+          restedAtBottomRef.current = true;
+          setAtBottomReady(true);
         }
-      },
-      { threshold: 0.85 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
+      }, 420);
+    };
+
+    const handleWheel = (e: WheelEvent) => {
+      if (
+        e.deltaY > 18 &&
+        isAtBottom() &&
+        restedAtBottomRef.current &&
+        !hasTriggeredScrollRef.current
+      ) {
+        hasTriggeredScrollRef.current = true;
+        handleTriggerMummyDemo();
+      }
+    };
+
+    const handleTouchStart = (e: TouchEvent) => {
+      touchStartYRef.current = e.touches[0]?.clientY ?? null;
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (touchStartYRef.current === null) return;
+      const delta = touchStartYRef.current - (e.touches[0]?.clientY ?? touchStartYRef.current);
+      if (
+        delta > 36 &&
+        isAtBottom() &&
+        restedAtBottomRef.current &&
+        !hasTriggeredScrollRef.current
+      ) {
+        hasTriggeredScrollRef.current = true;
+        touchStartYRef.current = null;
+        handleTriggerMummyDemo();
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("wheel", handleWheel, { passive: true });
+    window.addEventListener("touchstart", handleTouchStart, { passive: true });
+    window.addEventListener("touchmove", handleTouchMove, { passive: true });
+    handleScroll();
+
+    return () => {
+      if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("wheel", handleWheel);
+      window.removeEventListener("touchstart", handleTouchStart);
+      window.removeEventListener("touchmove", handleTouchMove);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [featureRevealed]);
+  }, [featureRevealed, callStage]);
 
   useEffect(() => {
     if (callStage !== "in_call") return;
@@ -547,25 +607,27 @@ export default function LandingPage() {
           </div>
         </div>
 
-        {/* Minimalistic "Scroll down for more" cue -> triggers upward shutter + Mummy call */}
+        {/* Hard-stop bottom cue -> requires stopping at bottom, then scrolling down again */}
         {!featureRevealed && (
           <div
-            ref={scrollTriggerRef}
-            onClick={handleTriggerMummyDemo}
+            onClick={() => {
+              hasTriggeredScrollRef.current = true;
+              handleTriggerMummyDemo();
+            }}
             style={{
-              marginTop: 56,
-              padding: "36px 0 28px",
+              marginTop: 40,
+              padding: "24px 0 18px",
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
               gap: 6,
-              color: "var(--ink-muted)",
+              color: atBottomReady ? "var(--ink)" : "var(--ink-muted)",
               cursor: "pointer",
               userSelect: "none",
             }}
           >
             <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
-              Scroll down for more
+              {atBottomReady ? "Scroll down again to open" : "Scroll down for more"}
             </span>
             <ChevronDown size={18} className="scroll-cue-arrow" />
           </div>
