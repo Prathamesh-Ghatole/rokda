@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Download, ArrowRight, Mic, X, Phone, PhoneOff, MicOff } from "lucide-react";
+import { Download, ArrowRight, Mic, X, Phone, PhoneOff, MicOff, ChevronDown } from "lucide-react";
 import { NoteGaddiIcon } from "@/components/NoteGaddiIcon";
 import { MascotAvatar, type MascotMood } from "@/components/MascotAvatar";
 import { Rupee } from "@/components/Rupee";
@@ -37,8 +37,7 @@ const LEDGER_ENTRIES = [
   },
 ];
 
-const LANDING_MUMMY_SCRIPT =
-  "Beta, yeh har roz Swiggy aur Zepto pe paisa kyun uda raha hai? Ghar mein dal chawal bana hai, phir bhi bahar se mangwana hai! Abhi phone rakh, warna seedha tere papa ko batati hu!";
+const LANDING_MUMMY_AUDIO = "/audio/landing-mummy-call.mp3";
 
 export default function LandingPage() {
   const [activePersona, setActivePersona] = useState<PersonaId>("vasooli");
@@ -47,20 +46,79 @@ export default function LandingPage() {
   const [demoFeedback, setDemoFeedback] = useState<string | null>(null);
   const [ribbonDismissed, setRibbonDismissed] = useState(false);
 
-  // Interactive "View more" -> Full-screen Mummy incoming call stunt -> reveals 4-bullet feature card
+  // Scroll-down shutter -> Full-screen Mummy incoming call (static pre-baked MP3, zero API calls, zero captions)
   const [callStage, setCallStage] = useState<"idle" | "ringing" | "in_call">("idle");
+  const [shutterWiping, setShutterWiping] = useState(false);
   const [callMuted, setCallMuted] = useState(false);
   const [callSec, setCallSec] = useState(0);
-  const [typedLen, setTypedLen] = useState(0);
   const [featureRevealed, setFeatureRevealed] = useState(false);
   const callAudioRef = useRef<HTMLAudioElement | null>(null);
+  const ringCtxRef = useRef<AudioContext | null>(null);
+  const ringLoopRef = useRef<number | null>(null);
   const callTimerRef = useRef<number | null>(null);
+  const scrollTriggerRef = useRef<HTMLDivElement | null>(null);
   const featureCardRef = useRef<HTMLDivElement | null>(null);
+  const hasTriggeredScrollRef = useRef(false);
 
   const betaOpen = isGharWaliAwazWindowOpen();
   const betaDaysLeft = getGharWaliDaysLeft();
 
+  const stopRingtone = () => {
+    if (ringLoopRef.current) {
+      window.clearInterval(ringLoopRef.current);
+      ringLoopRef.current = null;
+    }
+    if (ringCtxRef.current) {
+      ringCtxRef.current.close().catch(() => {});
+      ringCtxRef.current = null;
+    }
+  };
+
+  const startRingtone = () => {
+    stopRingtone();
+    try {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      ringCtxRef.current = ctx;
+
+      const playBurst = (offsetSec: number, durationSec: number) => {
+        const now = ctx.currentTime + offsetSec;
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc1.type = "sine";
+        osc2.type = "sine";
+        osc1.frequency.setValueAtTime(440, now);
+        osc2.frequency.setValueAtTime(480, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.11, now + 0.03);
+        gain.gain.setValueAtTime(0.11, now + durationSec - 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(ctx.destination);
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + durationSec + 0.02);
+        osc2.stop(now + durationSec + 0.02);
+      };
+
+      const ringCadence = () => {
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+        playBurst(0, 0.42);
+        playBurst(0.58, 0.42);
+      };
+
+      ringCadence();
+      ringLoopRef.current = window.setInterval(ringCadence, 2400);
+    } catch {
+      // Browser autoplay policy may block audio before first click; silent vibrate still runs
+    }
+  };
+
   const stopLandingCallMedia = () => {
+    stopRingtone();
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       navigator.vibrate(0);
     }
@@ -78,26 +136,21 @@ export default function LandingPage() {
   const finishLandingCall = () => {
     stopLandingCallMedia();
     setCallStage("idle");
+    setShutterWiping(false);
     setCallMuted(false);
     setCallSec(0);
-    setTypedLen(0);
     setFeatureRevealed(true);
-    if (typeof document !== "undefined" && document.fullscreenElement) {
-      document.exitFullscreen?.().catch(() => {});
-    }
     window.setTimeout(() => {
       featureCardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 120);
+    }, 100);
   };
 
   const handleTriggerMummyDemo = () => {
     setCallSec(0);
-    setTypedLen(0);
     setCallMuted(false);
+    setShutterWiping(true);
     setCallStage("ringing");
-    if (typeof document !== "undefined" && document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen().catch(() => {});
-    }
+    startRingtone();
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       try {
         navigator.vibrate([700, 350, 700, 350, 700, 350]);
@@ -105,60 +158,61 @@ export default function LandingPage() {
         // Ignore on desktop
       }
     }
+    window.setTimeout(() => setShutterWiping(false), 520);
   };
 
-  const handleAcceptMummyDemo = async () => {
+  const handleAcceptMummyDemo = () => {
+    stopRingtone();
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       navigator.vibrate(0);
     }
     setCallStage("in_call");
     setCallSec(0);
-    setTypedLen(0);
 
-    // Guarantee clean 10-second completion even if offline or audio blocked
-    const fallbackEnd = window.setTimeout(() => finishLandingCall(), 10_500);
+    // Pre-baked static MP3 — 0ms API latency, zero runtime API cost
+    const audio = new Audio(LANDING_MUMMY_AUDIO);
+    callAudioRef.current = audio;
+
+    const fallbackEnd = window.setTimeout(() => finishLandingCall(), 11_000);
     callTimerRef.current = fallbackEnd;
 
-    try {
-      const res = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: LANDING_MUMMY_SCRIPT,
-          langCode: "hi-IN",
-          speaker: "roopa",
-        }),
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (!data?.audioBase64) return;
-
-      const audio = new Audio(`data:${data.mimeType || "audio/wav"};base64,${data.audioBase64}`);
-      callAudioRef.current = audio;
-      audio.onended = () => {
-        window.clearTimeout(fallbackEnd);
-        callTimerRef.current = window.setTimeout(() => finishLandingCall(), 350);
-      };
-      audio.play().catch(() => {});
-    } catch {
-      // Fallback 10s timer handles subtitle-only completion cleanly
-    }
+    audio.onended = () => {
+      window.clearTimeout(fallbackEnd);
+      callTimerRef.current = window.setTimeout(() => finishLandingCall(), 300);
+    };
+    audio.onerror = () => {
+      // Fallback timer cleanly finishes and reveals feature card
+    };
+    audio.play().catch(() => {});
   };
+
+  // Trigger shutter + Mummy call automatically when user scrolls down to bottom sentinel
+  useEffect(() => {
+    const el = scrollTriggerRef.current;
+    if (!el || featureRevealed) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !hasTriggeredScrollRef.current) {
+          hasTriggeredScrollRef.current = true;
+          handleTriggerMummyDemo();
+        }
+      },
+      { threshold: 0.85 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [featureRevealed]);
 
   useEffect(() => {
     if (callStage !== "in_call") return;
     const secInterval = window.setInterval(() => setCallSec((s) => s + 1), 1000);
-    const typeInterval = window.setInterval(() => {
-      setTypedLen((c) => (c >= LANDING_MUMMY_SCRIPT.length ? LANDING_MUMMY_SCRIPT.length : c + 1));
-    }, 52);
-    return () => {
-      window.clearInterval(secInterval);
-      window.clearInterval(typeInterval);
-    };
+    return () => window.clearInterval(secInterval);
   }, [callStage]);
 
   useEffect(() => {
     return () => stopLandingCallMedia();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const current = PERSONAS.find((p) => p.id === activePersona) ?? PERSONAS[0];
@@ -525,42 +579,48 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* RBI <= ₹500 SMS Note + Interactive "View more" Mummy Call Stunt */}
-      <section style={{ maxWidth: 1040, width: "100%", margin: "0 auto", padding: "0 20px 44px" }}>
-        <div
-          style={{
-            borderTop: "2px solid var(--ink)",
-            paddingTop: 20,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 16,
-          }}
-        >
-          <div style={{ maxWidth: 740 }}>
+      {/* RBI <= ₹500 SMS Note (Clean editorial strip, zero button clutter) */}
+      <section style={{ maxWidth: 1040, width: "100%", margin: "0 auto", padding: "0 20px 36px" }}>
+        <div style={{ borderTop: "2px solid var(--ink)", paddingTop: 20 }}>
+          <div style={{ maxWidth: 760 }}>
             <div className="devanagari-eyebrow" style={{ marginBottom: 4 }}>क्यों ज़रूरी है</div>
             <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "var(--ink-2)" }}>
               <strong style={{ color: "var(--ink)" }}>Banks stopped sending SMS alerts for UPI spends under ₹500.</strong>{" "}
               SMS-only trackers miss ₹18 tapri, ₹125 snacks, and ₹420 food orders. Rokda catches every ₹1+ spend via mandatory bank email alerts and app notifications.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleTriggerMummyDemo}
-            className="duo-btn ghost"
-            style={{ padding: "10px 16px", fontSize: 13 }}
-          >
-            View more
-          </button>
         </div>
+
+        {/* Minimalistic "Scroll down for more" cue -> triggers upward shutter + Mummy call */}
+        {!featureRevealed && (
+          <div
+            ref={scrollTriggerRef}
+            onClick={handleTriggerMummyDemo}
+            style={{
+              marginTop: 56,
+              padding: "36px 0 28px",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 6,
+              color: "var(--ink-muted)",
+              cursor: "pointer",
+              userSelect: "none",
+            }}
+          >
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+              Scroll down for more
+            </span>
+            <ChevronDown size={18} className="scroll-cue-arrow" />
+          </div>
+        )}
 
         {/* Revealed after the 10-second Mummy call finishes */}
         {featureRevealed && (
           <div
             ref={featureCardRef}
             className="card-red-rule step-in"
-            style={{ marginTop: 24, padding: "22px 24px", background: "#ffffff" }}
+            style={{ marginTop: 28, padding: "22px 24px", background: "#ffffff" }}
           >
             <div className="devanagari-eyebrow" style={{ color: "var(--accent-sindoor)", marginBottom: 4 }}>
               घर वाली आवाज़ · Mummy / Papa Call
@@ -596,7 +656,10 @@ export default function LandingPage() {
         )}
       </section>
 
-      {/* Full-Screen Mummy Incoming Call Stunt Overlay */}
+      {/* Upward White Shutter Curtain Wipe */}
+      {shutterWiping && <div className="shutter-curtain" aria-hidden="true" />}
+
+      {/* Full-Screen Mummy Incoming Call Stunt Overlay (Zero captions, static pre-baked MP3 + ringtone) */}
       {callStage !== "idle" && (
         <div
           role="dialog"
@@ -646,7 +709,7 @@ export default function LandingPage() {
               M
             </div>
 
-            {callStage === "ringing" ? (
+            {callStage === "ringing" && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, color: "rgba(255,255,255,0.75)", fontSize: 13.5, fontWeight: 700 }}>
                 <span>MUMMY calling</span>
                 <span className="ring-dots" aria-hidden="true">
@@ -654,23 +717,6 @@ export default function LandingPage() {
                   <span>.</span>
                   <span>.</span>
                 </span>
-              </div>
-            ) : (
-              <div
-                style={{
-                  width: "100%",
-                  maxWidth: 360,
-                  minHeight: 84,
-                  background: "rgba(255,255,255,0.08)",
-                  border: "1px solid rgba(255,255,255,0.18)",
-                  borderRadius: 10,
-                  padding: "12px 14px",
-                  textAlign: "center",
-                }}
-              >
-                <div className="devanagari-eyebrow" style={{ color: "#ffffff", fontSize: 15, lineHeight: 1.5, fontWeight: 700 }}>
-                  “{LANDING_MUMMY_SCRIPT.slice(0, typedLen)}”
-                </div>
               </div>
             )}
           </div>
