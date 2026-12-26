@@ -894,3 +894,111 @@ h1, h2, h3, .card-title {
     transition: none !important;
   }
 }
+
+/* ============================================================
+   Bahi-Khata Sheet System
+   One continuous ledger page. Red margin rule at 24px like an
+   Indian school account book. Faint horizontal baselines every
+   28px. Sections inside the sheet are separated by dashed
+   perforations, not by individual bordered cards.
+   Replaces stacks of .card / .card-khata / .card-top-rule /
+   .card-red-rule in high-density screens.
+   ============================================================ */
+
+.khata-sheet {
+  background: var(--bg-card);
+  background-image:
+    linear-gradient(
+      to right,
+      transparent 23px,
+      rgba(220, 38, 38, 0.42) 23px,
+      rgba(220, 38, 38, 0.42) 24.5px,
+      transparent 24.5px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 27px,
+      rgba(15, 23, 20, 0.06) 27px,
+      rgba(15, 23, 20, 0.06) 28px
+    );
+  background-position: 0 0, 0 14px;
+  padding: 18px 16px 20px 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  position: relative;
+  border-top: 2px solid var(--accent-emerald);
+  box-shadow:
+    0 1px 0 rgba(15, 23, 20, 0.04),
+    0 8px 18px -14px rgba(15, 23, 20, 0.14);
+}
+
+.khata-sheet::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -2px;
+  height: 4px;
+  background-image: radial-gradient(
+    circle at 5px 50%,
+    var(--bg-canvas) 2.4px,
+    transparent 2.4px
+  );
+  background-size: 10px 4px;
+  background-repeat: repeat-x;
+  pointer-events: none;
+}
+
+.khata-row {
+  padding: 14px 0;
+  display: block;
+}
+
+.khata-row:first-child { padding-top: 6px; }
+.khata-row:last-child { padding-bottom: 2px; }
+
+.khata-row + .khata-row {
+  border-top: 1.5px dashed rgba(15, 23, 20, 0.22);
+}
+
+.khata-split {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 0;
+}
+
+.khata-split > * + * {
+  border-left: 1.5px dashed rgba(15, 23, 20, 0.22);
+  padding-left: 14px;
+  margin-left: 14px;
+}
+
+.khata-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.khata-cta {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--accent-emerald-deep);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
+.khata-cta.sindoor { color: var(--accent-sindoor); }

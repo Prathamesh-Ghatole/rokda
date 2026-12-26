@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Mic, Flame, X, ChevronRight } from "lucide-react";
+import { Mic, Flame, X } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { WrappedModal } from "@/components/WrappedModal";
 import { MascotAvatar, getBudgetMood } from "@/components/MascotAvatar";
@@ -74,215 +74,220 @@ export default function MobileHomePage() {
         </div>
       )}
 
-      {/* Bilingual Weekly Budget Hero: white card + emerald top-rule + Bhai peeking over the number */}
-      <section className="card-top-rule" style={{ padding: "14px 16px 14px", position: "relative" }}>
-        {overBudget && (
-          <div style={{ position: "absolute", top: 14, right: 92, zIndex: 3 }}>
-            <span className="rubber-stamp">PAISA BARBAAD</span>
-          </div>
-        )}
-
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8 }}>
-          <div style={{ flex: 1 }}>
-            <div className="devanagari-eyebrow">इस हफ्ते का खर्च</div>
-            <div className="card-title" style={{ fontSize: 13, color: "var(--ink-muted)", marginTop: 1 }}>
-              Spent this week
+      <article className="khata-sheet">
+        <section className="khata-row" style={{ position: "relative" }}>
+          {overBudget && (
+            <div style={{ position: "absolute", top: 0, right: 96, zIndex: 3 }}>
+              <span className="rubber-stamp">PAISA BARBAAD</span>
             </div>
-            <div style={{ marginTop: 4 }}>
-              <Rupee
-                amount={spentThisWeek}
-                leak={budgetUsedPct >= 80}
-                size={34}
-                color={overBudget ? "var(--accent-sindoor)" : "var(--ink)"}
-              />
-            </div>
-            <div style={{ fontSize: 12, color: "var(--ink-2)", marginTop: 4, display: "flex", alignItems: "baseline", gap: 4, flexWrap: "wrap" }}>
-              <Rupee amount={budgetLeft} size={12.5} weight={700} color="var(--accent-emerald-deep)" />
-              <span>left of</span>
-              <Rupee amount={weeklyBudget} size={12.5} weight={700} color="var(--ink-2)" />
-              <span style={{ color: "var(--ink-muted)" }}>&nbsp;resets Sunday</span>
-            </div>
-          </div>
-
-          {/* Rokda Bhai integrated directly into hero, mood live-bound to weekly budget */}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
-            <div
-              className={`streak-flame ${flame.decayed ? "decayed" : ""}`}
-              title={flame.decayed ? t.streakDecayedHint : `${state.streakDays}${t.streakUnit}`}
-              aria-label={
-                flame.decayed
-                  ? `${state.streakDays}${t.streakUnit} (${t.streakDecayedHint})`
-                  : `${state.streakDays}${t.streakUnit}`
-              }
-            >
-              <Flame size={14} className="streak-flame-icon" aria-hidden="true" />
-              <span>
-                {state.streakDays}
-                {t.streakUnit}
-              </span>
-            </div>
-            <div style={{ marginBottom: -8, marginRight: -6 }}>
-              <MascotAvatar persona={state.personaId} mood={liveMood} size={76} />
-            </div>
-          </div>
-        </div>
-
-        {/* Signature Move D: 7 discrete day-shaped bahi-khata weekly column ticks */}
-        <div className="weekly-ticks" aria-label={`Weekly budget usage: ${budgetUsedPct}%`}>
-          {WEEK_DAYS.map((day, idx) => {
-            const isFilled = idx < filledTicks;
-            const tone = !isFilled
-              ? ""
-              : budgetUsedPct >= 80
-                ? "over"
-                : budgetUsedPct >= 50
-                  ? "warn"
-                  : "filled";
-            return (
-              <div key={`${day}_${idx}`} className="weekly-tick">
-                <div className={`weekly-tick-bar ${tone}`} />
-                <span className="weekly-tick-label">{day}</span>
+          )}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 8 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="devanagari-eyebrow">इस हफ्ते का खर्च</div>
+              <div className="khata-eyebrow" style={{ marginTop: 1 }}>Spent this week</div>
+              <div style={{ marginTop: 4 }}>
+                <Rupee
+                  amount={spentThisWeek}
+                  leak={budgetUsedPct >= 80}
+                  size={34}
+                  color={overBudget ? "var(--accent-sindoor)" : "var(--ink)"}
+                />
               </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <Link
-        href="/bkl"
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "baseline",
-          gap: 10,
-          padding: "2px 2px 10px",
-          borderBottom: "1px solid var(--border-ink)",
-          textDecoration: "none",
-          color: "var(--ink)",
-        }}
-      >
-        <div style={{ minWidth: 0 }}>
-          <div className="devanagari-eyebrow">{t.couldHaveSavedDeva}</div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-muted)", marginTop: 1 }}>
-            {repeatLeaksTxs.length} repeat spends inside this week&apos;s ₹{spentThisWeek.toLocaleString("en-IN")}
-          </div>
-        </div>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 4, flexShrink: 0 }}>
-          <Rupee amount={repeatLeaksThisWeekInr} leak={repeatLeaksThisWeekInr > 0} size={22} color="var(--accent-emerald-deep)" />
-          <ChevronRight size={16} color="var(--ink-muted)" style={{ alignSelf: "center" }} aria-hidden />
-        </div>
-      </Link>
-
-      <Link
-        href="/vasooli?scan=1"
-        className="card"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 14,
-          padding: "14px 14px 14px 16px",
-          textDecoration: "none",
-          color: "var(--ink)",
-        }}
-      >
-        <div className="scan-reticle" style={{ margin: 0, flexShrink: 0, width: 44, height: 44 }}>
-          <div className="scan-line" />
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="card-title" style={{ fontSize: 16 }}>{t.scanBill}</div>
-          <div style={{ fontSize: 12.5, color: "var(--ink-muted)", marginTop: 2 }}>{t.instantSplit}</div>
-        </div>
-        <ChevronRight size={18} color="var(--ink-muted)" aria-hidden />
-      </Link>
-
-      <section style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-        <Link
-          href="/bkl?voice=1"
-          className="card"
-          style={{
-            textDecoration: "none",
-            color: "var(--ink)",
-            padding: "12px 14px",
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            minWidth: 0,
-          }}
-        >
-          <Mic size={18} color="var(--accent-emerald)" style={{ flexShrink: 0 }} aria-hidden />
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="card-title" style={{ fontSize: 14, lineHeight: 1.15 }}>{persona.voiceTitle}</div>
-            <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {persona.voiceSub}
+              <div style={{ fontSize: 12, color: "var(--ink-2)", marginTop: 4, display: "flex", alignItems: "baseline", gap: 4, flexWrap: "wrap" }}>
+                <Rupee amount={budgetLeft} size={12.5} weight={700} color="var(--accent-emerald-deep)" />
+                <span>left of</span>
+                <Rupee amount={weeklyBudget} size={12.5} weight={700} color="var(--ink-2)" />
+                <span style={{ color: "var(--ink-muted)" }}>&nbsp;resets Sunday</span>
+              </div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
+              <div
+                className={`streak-flame ${flame.decayed ? "decayed" : ""}`}
+                title={flame.decayed ? t.streakDecayedHint : `${state.streakDays}${t.streakUnit}`}
+                aria-label={
+                  flame.decayed
+                    ? `${state.streakDays}${t.streakUnit} (${t.streakDecayedHint})`
+                    : `${state.streakDays}${t.streakUnit}`
+                }
+              >
+                <Flame size={14} className="streak-flame-icon" aria-hidden="true" />
+                <span>
+                  {state.streakDays}
+                  {t.streakUnit}
+                </span>
+              </div>
+              <div style={{ marginBottom: -8, marginRight: -6 }}>
+                <MascotAvatar persona={state.personaId} mood={liveMood} size={76} />
+              </div>
             </div>
           </div>
-        </Link>
-
-        <Link
-          href="/vasooli"
-          className="card"
-          style={{
-            textDecoration: "none",
-            color: "var(--ink)",
-            padding: "12px 14px",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            gap: 2,
-            minWidth: 0,
-          }}
-        >
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-muted)", letterSpacing: 0.3, textTransform: "uppercase" }}>
-            Vasooli
+          <div className="weekly-ticks" aria-label={`Weekly budget usage: ${budgetUsedPct}%`}>
+            {WEEK_DAYS.map((day, idx) => {
+              const isFilled = idx < filledTicks;
+              const tone = !isFilled
+                ? ""
+                : budgetUsedPct >= 80
+                  ? "over"
+                  : budgetUsedPct >= 50
+                    ? "warn"
+                    : "filled";
+              return (
+                <div key={`${day}_${idx}`} className="weekly-tick">
+                  <div className={`weekly-tick-bar ${tone}`} />
+                  <span className="weekly-tick-label">{day}</span>
+                </div>
+              );
+            })}
           </div>
-          <Rupee
-            amount={pendingTotal}
-            leak={pendingTotal > 0}
-            size={20}
-            color={pendingTotal > 0 ? "var(--accent-sindoor)" : "var(--ink)"}
-          />
-          <div style={{ fontSize: 11, color: "var(--ink-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {pendingNames}
-          </div>
-        </Link>
-      </section>
+        </section>
 
-      <button
-        type="button"
-        onClick={() => setWrappedOpen(true)}
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "baseline",
-          gap: 10,
-          padding: "2px 2px 2px",
-          background: "none",
-          border: "none",
-          cursor: "pointer",
-          textAlign: "left",
-          color: "var(--ink)",
-          width: "100%",
-        }}
-      >
-        <div>
-          <div className="card-title" style={{ fontSize: 13.5 }}>Sunday Wrapped</div>
-          <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 1 }}>
-            Weekly thermal receipt ready.
-          </div>
-        </div>
-        <span style={{ fontSize: 12, fontWeight: 700, color: "var(--accent-emerald-deep)" }}>
-          Print receipt
-        </span>
-      </button>
+        <section className="khata-row">
+          <Link
+            href="/bkl"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "baseline",
+              gap: 10,
+              textDecoration: "none",
+              color: "var(--ink)",
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div className="devanagari-eyebrow">{t.couldHaveSavedDeva}</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-muted)", marginTop: 1 }}>
+                {repeatLeaksTxs.length} repeat spends inside this week&apos;s ₹{spentThisWeek.toLocaleString("en-IN")}
+              </div>
+            </div>
+            <Rupee amount={repeatLeaksThisWeekInr} leak={repeatLeaksThisWeekInr > 0} size={22} color="var(--accent-emerald-deep)" />
+          </Link>
+        </section>
 
-      <button
-        type="button"
-        className="duo-btn ghost"
-        style={{ width: "100%", padding: "11px 14px", fontSize: 13 }}
-        onClick={handleCycleDemo}
-      >
-        Preview Rokda Bhai →
-      </button>
+        <section className="khata-row">
+          <Link
+            href="/vasooli?scan=1"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 14,
+              textDecoration: "none",
+              color: "var(--ink)",
+            }}
+          >
+            <div className="scan-reticle" style={{ margin: 0, flexShrink: 0, width: 42, height: 42 }}>
+              <div className="scan-line" />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="card-title" style={{ fontSize: 16 }}>{t.scanBill}</div>
+              <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>{t.instantSplit}</div>
+            </div>
+            <span className="khata-cta">Scan</span>
+          </Link>
+        </section>
+
+        <section className="khata-row">
+          <div className="khata-split">
+            <Link
+              href="/bkl?voice=1"
+              style={{
+                textDecoration: "none",
+                color: "var(--ink)",
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                minWidth: 0,
+              }}
+            >
+              <Mic size={18} color="var(--accent-emerald)" style={{ flexShrink: 0 }} aria-hidden />
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div className="card-title" style={{ fontSize: 14, lineHeight: 1.15 }}>{persona.voiceTitle}</div>
+                <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {persona.voiceSub}
+                </div>
+              </div>
+            </Link>
+            <Link
+              href="/vasooli"
+              style={{
+                textDecoration: "none",
+                color: "var(--ink)",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                gap: 2,
+                minWidth: 0,
+              }}
+            >
+              <div className="khata-eyebrow" style={{ marginBottom: 0 }}>Vasooli</div>
+              <Rupee
+                amount={pendingTotal}
+                leak={pendingTotal > 0}
+                size={20}
+                color={pendingTotal > 0 ? "var(--accent-sindoor)" : "var(--ink)"}
+              />
+              <div style={{ fontSize: 11, color: "var(--ink-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {pendingNames}
+              </div>
+            </Link>
+          </div>
+        </section>
+
+        <section className="khata-row">
+          <button
+            type="button"
+            onClick={() => setWrappedOpen(true)}
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "baseline",
+              gap: 10,
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              textAlign: "left",
+              color: "var(--ink)",
+              width: "100%",
+              padding: 0,
+            }}
+          >
+            <div>
+              <div className="card-title" style={{ fontSize: 13.5 }}>Sunday Wrapped</div>
+              <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 1 }}>
+                Weekly thermal receipt ready.
+              </div>
+            </div>
+            <span className="khata-cta">Print</span>
+          </button>
+        </section>
+
+        <section className="khata-row">
+          <button
+            type="button"
+            onClick={handleCycleDemo}
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 10,
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              textAlign: "left",
+              color: "var(--ink)",
+              width: "100%",
+              padding: 0,
+            }}
+          >
+            <div>
+              <div className="card-title" style={{ fontSize: 13.5 }}>Preview Rokda Bhai</div>
+              <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 1 }}>
+                Cycle through GPay, Swiggy, Amazon, post-spend.
+              </div>
+            </div>
+            <span className="khata-cta sindoor">Play</span>
+          </button>
+        </section>
+      </article>
 
       <WrappedModal open={wrappedOpen} onClose={() => setWrappedOpen(false)} />
     </>
