@@ -499,7 +499,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Fetch the final line cleanly before showing popup (or fall back once) — NEVER overwrite a visible notification!
+    // Fetch the final line cleanly before showing popup (or fall back once). NEVER overwrite a visible notification!
     const payload =
       mode === "tapri"
         ? {

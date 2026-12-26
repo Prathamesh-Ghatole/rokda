@@ -25,7 +25,6 @@ export async function GET(req: Request) {
   }
 
   try {
-    // 1. Exchange authorization code for Google OAuth access token
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -45,7 +44,6 @@ export async function GET(req: Request) {
     const tokenJson = await tokenRes.json();
     const accessToken = String(tokenJson.access_token || "");
 
-    // 2. Fetch verified Google profile (name, email, picture)
     const userRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
@@ -63,7 +61,6 @@ export async function GET(req: Request) {
       return NextResponse.redirect(`${origin}/settings?oauth_error=no_email`);
     }
 
-    // 3. Upsert user in backend DB & auto-connect viral invite friend if ?ref= was passed
     const db = readDb();
     let user = db.users.find((u) => u.email.toLowerCase() === email);
     const now = new Date().toISOString();

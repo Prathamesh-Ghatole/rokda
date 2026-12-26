@@ -95,7 +95,7 @@ export function parseIndianPaymentText(rawText: string, source: "sms" | "gmail" 
 }
 
 /**
- * 1) Sarvam Prism (POST /v2/systemone) — 50ms calibrated System-1 vice & pattern triage.
+ * 1) Sarvam Prism (POST /v2/systemone): 50ms calibrated System-1 vice & pattern triage.
  */
 export async function classifySpendWithPrism(input: {
   triggerType: "app_open" | "payment" | "confession";
@@ -206,7 +206,7 @@ const ROAST_ANGLES = [
 ];
 
 /**
- * 2) Sarvam 105B (POST /v2/chat/completions) — Strictly non-repeating 1-liner roast generator.
+ * 2) Sarvam 105B (POST /v2/chat/completions): strictly non-repeating 1-liner roast generator.
  * Uses reasoning_effort: "none" for sub-second response & pre-warmed <50ms popup caching.
  */
 export async function generateOneLinerRoast(params: {
@@ -223,7 +223,6 @@ export async function generateOneLinerRoast(params: {
   monthlyViceInr: number;
   recentRoasts: string[];
 }): Promise<string> {
-  // mytail: keeping last 20 roasts + rotating comedy angle handles session uniqueness; above ~500 lines use semantic dedupe.
   const avoidList = params.recentRoasts.slice(0, 20);
   const angle = ROAST_ANGLES[Math.floor(Math.random() * ROAST_ANGLES.length)];
 
@@ -241,11 +240,11 @@ export async function generateOneLinerRoast(params: {
           role: "system",
           content: [
             "You write ultra-short, sharp, funny Indian push notifications for Rokda to stop impulse spending.",
-            "HARD LIMIT: Output ONLY ONE punchy spoken line strictly matching slang_style (Romanized Tamil/Tanglish, Kannada/Kanglish, Malayalam/Manglish, Gujarati, Punjabi, Bengali, Odia, or Hinglish) — STRICTLY 6 to 10 words, MAX 68 characters. Never output plain English. No quotes, no hashtags, no emojis, no financial advice.",
+            "HARD LIMIT: Output ONLY ONE punchy spoken line strictly matching slang_style (Romanized Tamil/Tanglish, Kannada/Kanglish, Malayalam/Manglish, Gujarati, Punjabi, Bengali, Odia, or Hinglish). STRICTLY 6 to 10 words, MAX 68 characters. Never output plain English. No quotes, no hashtags, no emojis, no financial advice.",
             "Taste rules:",
             "1. Sound like a real street-smart Indian friend texting in 1 breath (never corporate, never preachy, never broken Hindi/English).",
             "2. Grammar and logic must make 100% real-world sense (e.g., 'kiraya kaise dega', NEVER 'kiraya kisko dega').",
-            "3. If trigger is 'app_open', the user has NOT paid yet — stop them BEFORE they pay.",
+            "3. If trigger is 'app_open', the user has NOT paid yet. Stop them BEFORE they pay.",
             "4. Follow COMEDY_ANGLE so every line feels completely fresh.",
             "5. NEVER reuse opening words or ideas from RECENT_ROASTS_TO_AVOID.",
           ].join("\n"),
@@ -312,7 +311,7 @@ export async function generateOneLinerRoast(params: {
 }
 
 /**
- * 3) Saaras v4 (POST /speech-to-text) — 2-second Hinglish/Hindi/Marathi voice confession.
+ * 3) Saaras v4 (POST /speech-to-text): 2-second Hinglish/Hindi/Marathi voice confession.
  * Audio bytes are processed in memory and never persisted (DPDP compliant).
  */
 export async function transcribeConfession(audioBlob: Blob, filename = "confession.webm"): Promise<{
@@ -344,7 +343,7 @@ export async function transcribeConfession(audioBlob: Blob, filename = "confessi
 }
 
 /**
- * 4) Sarvam Mayura Translate (POST /translate) — On-demand translation across all 10 Indian languages.
+ * 4) Sarvam Mayura Translate (POST /translate): on-demand translation across all 10 Indian languages.
  */
 export async function translateWithMayura(params: {
   input: string;
@@ -459,7 +458,7 @@ export const VIRAL_MEME_TEMPLATES = [
 ] as const;
 
 /**
- * 6) Automatic Viral Meme-to-Roast Engine — mints fresh meme-anchored 1-liners via Sarvam 105B.
+ * 6) Automatic Viral Meme-to-Roast Engine: mints fresh meme-anchored 1-liners via Sarvam 105B.
  */
 export async function generateMemeRoast(params: {
   amountInr: number;
@@ -493,7 +492,7 @@ export async function generateMemeRoast(params: {
 }
 
 /**
- * 7) Sarvam Bulbul v3 TTS (POST /text-to-speech) — Rokda Bhai speaks his roast aloud in 10 Indian languages.
+ * 7) Sarvam Bulbul v3 TTS (POST /text-to-speech): Rokda Bhai speaks his roast aloud in 10 Indian languages.
  */
 export async function synthesizeRoastWithBulbul(params: {
   text: string;
@@ -535,7 +534,7 @@ export async function synthesizeRoastWithBulbul(params: {
 }
 
 /**
- * 7b) Sarvam Instant Voice Cloning — Create a reusable voice_id from a 5-15s user clip (POST /voices/create).
+ * 7b) Sarvam Instant Voice Cloning: create a reusable voice_id from a 5-15s user clip (POST /voices/create).
  */
 export async function createClonedVoice(params: {
   audioBlob: Blob;
@@ -575,7 +574,7 @@ export async function createClonedVoice(params: {
 }
 
 /**
- * 7c) Sarvam Instant Voice Cloning — Synthesize live speech using a cloned voice_id (POST /voices/clone).
+ * 7c) Sarvam Instant Voice Cloning: synthesize live speech using a cloned voice_id (POST /voices/clone).
  */
 export async function synthesizeWithClonedVoice(params: {
   voiceId: string;
@@ -701,7 +700,7 @@ export async function generateGharWaliCallLine(params: {
 }
 
 /**
- * 8) Sarvam Document AI (POST /doc-ai/v1/job/extract) — Real receipt photo / PDF extraction for Vasooli.
+ * 8) Sarvam Document AI (POST /doc-ai/v1/job/extract): real receipt photo / PDF extraction for Vasooli.
  */
 export async function extractReceiptWithDocumentAi(
   fileBuffer: Buffer,
@@ -790,7 +789,7 @@ export async function extractReceiptWithDocumentAi(
       }
     }
   } catch {
-    // Graceful fallback below
+    // fall through to stub fallback
   }
 
   return {

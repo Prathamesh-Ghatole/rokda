@@ -83,7 +83,7 @@ export async function POST(req: Request) {
         appName,
         merchant: body.merchant,
         amountInr: body.triggerType === "app_open" ? undefined : Number(body.amountInr ?? 18),
-        note: `Current local time in India is ${istClock.label} (${timeWindow}). Match the real time of day — never mention a wrong hour.`,
+        note: `Current local time in India is ${istClock.label} (${timeWindow}). Match the real time of day. Never mention a wrong hour.`,
         verdict,
         ageGroup,
         profession,
