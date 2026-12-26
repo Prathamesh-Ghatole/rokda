@@ -61,12 +61,14 @@ function ProfileSettingsContent() {
   const [demoToolsVisible, setDemoToolsVisible] = useState(false);
   const [demoSeededMsg, setDemoSeededMsg] = useState(false);
   const [trainOpen, setTrainOpen] = useState(false);
-  const [trainCaller, setTrainCaller] = useState<GharWaliCaller>("mummy");
   const [voiceConsent, setVoiceConsent] = useState(false);
   const [recordingParent, setRecordingParent] = useState(false);
-  const [cloningStatus, setCloningStatus] = useState("");
+  const [recordingSec, setRecordingSec] = useState(0);
+  const [cloningStatus, setCloningStatus] = useState<{ text: string; isError: boolean } | null>(null);
   const parentMediaRef = useRef<MediaRecorder | null>(null);
   const parentChunksRef = useRef<Blob[]>([]);
+  const recordStartRef = useRef<number>(0);
+  const recordTickRef = useRef<number | null>(null);
   const longPressRef = useRef<number | null>(null);
 
   const betaOpen = isGharWaliAwazWindowOpen();
@@ -74,56 +76,81 @@ function ProfileSettingsContent() {
 
   const callerSlot: GharWaliCaller = /papa|dad|baba|pitaji/i.test(state.customCallerName || "") ? "papa" : "mummy";
   const callerDisplay = state.customCallerName.trim() || "Mummy";
+  const activeScriptText =
+    callerSlot === "mummy"
+      ? `Are ${state.gharWaliNickname.trim() || "beta"}! Ye har roz Swiggy aur Zepto pe paisa kyun uda raha hai? Ghar mein dal chawal bana hai na, phir bhi bahar se mangwana hai! Abhi woh app band kar, warna seedha ghar pe batati hu!`
+      : `${state.gharWaliNickname.trim() || "Beta"}, paise ped pe lage hain kya? Amazon aur Swiggy pe roz kharcha kar raha hai! Abhi app band kar, ghar aake hisaab baat karte hain.`;
 
   const uploadVoiceSample = async (blob: Blob, filename: string) => {
-    setCloningStatus(`Training ${callerDisplay}'s voice on Sarvam...`);
+    setCloningStatus({ text: `Verifying clarity & training ${callerDisplay}'s voice...`, isError: false });
     try {
       const form = new FormData();
       form.append("file", blob, filename);
       form.append("caller", callerSlot);
       form.append("name", `rokda-${callerSlot}-${state.userHandle}`);
       form.append("language", "hi-IN");
+      form.append("expectedText", activeScriptText);
       const res = await fetch("/api/voice-clone", { method: "POST", body: form });
       const data = await res.json();
       if (res.ok && data?.voiceId) {
         saveCustomParentVoice(callerSlot, String(data.voiceId));
-        setCloningStatus(`${callerDisplay}'s voice trained! Tap Test call above.`);
+        setCloningStatus({ text: `${callerDisplay}'s voice trained! Tap Test call above.`, isError: false });
       } else {
-        setCloningStatus(data?.error || "Voice training failed. Try a clearer 10s clip.");
+        setCloningStatus({
+          text: data?.error || "Voice was not clear. Please read the full script for 8-10 seconds and re-record.",
+          isError: true,
+        });
       }
     } catch {
-      setCloningStatus("Offline or network error while training voice.");
+      setCloningStatus({ text: "Network error while training voice. Please try again.", isError: true });
     }
   };
 
   const toggleRecordParentVoice = async () => {
     if (recordingParent && parentMediaRef.current) {
+      if (recordTickRef.current) {
+        window.clearInterval(recordTickRef.current);
+        recordTickRef.current = null;
+      }
       parentMediaRef.current.stop();
       setRecordingParent(false);
       return;
     }
     if (!voiceConsent) {
-      setCloningStatus("Please confirm permission checkbox first.");
+      setCloningStatus({ text: "Please check the permission box first.", isError: true });
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mr = new MediaRecorder(stream);
       parentChunksRef.current = [];
+      recordStartRef.current = Date.now();
+      setRecordingSec(0);
       mr.ondataavailable = (e) => {
         if (e.data.size > 0) parentChunksRef.current.push(e.data);
       };
       mr.onstop = async () => {
         stream.getTracks().forEach((tr) => tr.stop());
+        const elapsedSec = Math.round((Date.now() - recordStartRef.current) / 1000);
+        if (elapsedSec < 6) {
+          setCloningStatus({
+            text: `Recording too short (${elapsedSec}s). Please read the full script for at least 8 seconds and try again.`,
+            isError: true,
+          });
+          return;
+        }
         const blob = new Blob(parentChunksRef.current, { type: "audio/webm" });
         await uploadVoiceSample(blob, `${callerSlot}-clip.webm`);
       };
       mr.start();
       parentMediaRef.current = mr;
       setRecordingParent(true);
-      setCloningStatus("Recording 10-15s clip... tap Stop when done.");
+      setCloningStatus({ text: "Recording... read the full script clearly (8-10 seconds).", isError: false });
+      recordTickRef.current = window.setInterval(() => {
+        setRecordingSec(Math.floor((Date.now() - recordStartRef.current) / 1000));
+      }, 250);
     } catch {
-      setCloningStatus("Mic permission blocked in browser.");
+      setCloningStatus({ text: "Microphone permission blocked in browser.", isError: true });
     }
   };
 
@@ -593,15 +620,15 @@ function ProfileSettingsContent() {
                   />
                 </div>
 
-                {/* Step 3: Script to speak + Emotion Cues */}
+                {/* Step 3: Script to speak + Natural tone direction */}
                 <div>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 6, flexWrap: "wrap" }}>
-                    <span className="card-title" style={{ fontSize: 12.5 }}>
-                      3. Ask {callerDisplay} to read this aloud
-                    </span>
-                    <span className="tag red" style={{ fontSize: 10.5, padding: "2px 7px" }}>
-                      {callerSlot === "mummy" ? "Emotion: Worried + Scolding" : "Emotion: Firm + Stern"}
-                    </span>
+                  <div className="card-title" style={{ fontSize: 12.5 }}>
+                    3. Ask {callerDisplay} to read this aloud
+                  </div>
+                  <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2, marginBottom: 7 }}>
+                    {callerSlot === "mummy"
+                      ? "Speak in a worried, slightly scolding tone (8-10 seconds)."
+                      : "Speak in a firm, stern tone (8-10 seconds)."}
                   </div>
 
                   <div
@@ -612,26 +639,26 @@ function ProfileSettingsContent() {
                       padding: "10px 11px",
                       background: "var(--bg-canvas)",
                       fontSize: 13,
-                      lineHeight: 1.6,
+                      lineHeight: 1.65,
                       color: "var(--ink)",
                     }}
                   >
                     {callerSlot === "mummy" ? (
                       <>
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[WORRIED] </span>
+                        <em style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>(worried) </em>
                         &ldquo;Are {state.gharWaliNickname.trim() || "beta"}! Ye har roz Swiggy aur Zepto pe paisa kyun uda raha hai?{" "}
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[SCOLDING] </span>
+                        <em style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>(scolding) </em>
                         Ghar mein dal chawal bana hai na, phir bhi bahar se mangwana hai!{" "}
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[FIRM] </span>
+                        <em style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>(firm) </em>
                         Abhi woh app band kar, warna seedha ghar pe batati hu!&rdquo;
                       </>
                     ) : (
                       <>
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[STERN] </span>
+                        <em style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>(stern) </em>
                         &ldquo;{state.gharWaliNickname.trim() || "Beta"}, paise ped pe lage hain kya?{" "}
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[FIRM] </span>
+                        <em style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>(firm) </em>
                         Amazon aur Swiggy pe roz kharcha kar raha hai!{" "}
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, color: "var(--accent-sindoor)", fontWeight: 800 }}>[SERIOUS] </span>
+                        <em style={{ color: "var(--ink-muted)", fontSize: 11.5 }}>(serious) </em>
                         Abhi app band kar, ghar aake hisaab baat karte hain.&rdquo;
                       </>
                     )}
@@ -656,7 +683,9 @@ function ProfileSettingsContent() {
                   onClick={toggleRecordParentVoice}
                 >
                   {recordingParent ? <Square size={14} /> : <Mic size={14} />}
-                  {recordingParent ? "Stop & Train Voice" : `Record ${callerDisplay}'s Voice (10s)`}
+                  {recordingParent
+                    ? `Stop & Train (${recordingSec}s / 10s)`
+                    : `Record ${callerDisplay}'s Voice (8-10s)`}
                 </button>
 
                 {((callerSlot === "mummy" && state.mummyVoiceId) ||
@@ -665,7 +694,7 @@ function ProfileSettingsContent() {
                     type="button"
                     onClick={() => {
                       clearCustomParentVoice(callerSlot);
-                      setCloningStatus(`Removed trained ${callerDisplay} voice.`);
+                      setCloningStatus({ text: `Removed trained ${callerDisplay} voice.`, isError: false });
                     }}
                     style={{
                       background: "none",
@@ -685,8 +714,19 @@ function ProfileSettingsContent() {
                 )}
 
                 {cloningStatus && (
-                  <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent-emerald-deep)" }}>
-                    {cloningStatus}
+                  <div
+                    role="status"
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: "8px 10px",
+                      borderRadius: 6,
+                      border: `1.5px solid ${cloningStatus.isError ? "var(--accent-sindoor)" : "var(--accent-emerald)"}`,
+                      color: cloningStatus.isError ? "var(--accent-sindoor)" : "var(--accent-emerald-deep)",
+                      background: "#ffffff",
+                    }}
+                  >
+                    {cloningStatus.text}
                   </div>
                 )}
               </div>
