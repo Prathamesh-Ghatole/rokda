@@ -158,12 +158,7 @@ export default function MobileHomePage() {
             {t.couldHaveSaved}
           </div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
-          <Rupee amount={couldHaveSavedInr} size={22} color="var(--accent-emerald-deep)" />
-          {state.roundUpEnabled && state.lastRoundUpDeltaInr > 0 && (
-            <span className="coin-badge">+₹{state.lastRoundUpDeltaInr} → {state.goalName}</span>
-          )}
-        </div>
+        <Rupee amount={couldHaveSavedInr} size={22} color="var(--accent-emerald-deep)" />
       </section>
 
       {/* Tactile White-Surface Scan Bill Hero (Zero competing dark-green blob) */}

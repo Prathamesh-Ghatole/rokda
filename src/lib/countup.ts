@@ -50,10 +50,3 @@ export function useCountUp(target: number, durationMs = 400): number {
 
   return display;
 }
-
-/** Pure helper: round-up delta to nearest ₹10 (e.g. ₹18 -> ₹2, ₹125 -> ₹5, ₹20 -> ₹0) */
-export function calcRoundUpDelta(amountInr: number): number {
-  if (!Number.isFinite(amountInr) || amountInr <= 0) return 0;
-  const rem = Math.round(amountInr) % 10;
-  return rem === 0 ? 0 : 10 - rem;
-}

@@ -35,8 +35,6 @@ function ProfileSettingsContent() {
     toggleWatchedApp,
     setNudgesPaused,
     setVoiceRoastsEnabled,
-    setRoundUpEnabled,
-    setDevanagariDigits,
     setAppLang,
     signInUser,
     signOutUser,
@@ -344,74 +342,8 @@ function ProfileSettingsContent() {
         </p>
       </section>
 
-      {/* Spend Alerts + Voice Roasts + Round-Up + Devanagari Numerals + Clear Data */}
+      {/* Spend Alerts + Voice Roasts + Clear Data */}
       <section className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={state.roundUpEnabled}
-          onClick={() => setRoundUpEnabled(!state.roundUpEnabled)}
-          style={{
-            width: "100%",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 10,
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: "1.5px solid var(--border-ink)",
-            background: "#ffffff",
-            cursor: "pointer",
-            textAlign: "left",
-            color: "var(--ink)",
-          }}
-        >
-          <div>
-            <div style={{ fontFamily: "var(--font-display)", fontSize: 13.5, fontWeight: 800 }}>
-              {t.roundUpLabel}
-            </div>
-            <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
-              {t.roundUpSub}
-            </div>
-          </div>
-          <span className={`hw-toggle ${state.roundUpEnabled ? "on" : ""}`} aria-hidden="true">
-            <span className="hw-toggle-knob" />
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="switch"
-          aria-checked={state.devanagariDigits}
-          onClick={() => setDevanagariDigits(!state.devanagariDigits)}
-          style={{
-            width: "100%",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 10,
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: "1.5px solid var(--border-ink)",
-            background: "#ffffff",
-            cursor: "pointer",
-            textAlign: "left",
-            color: "var(--ink)",
-          }}
-        >
-          <div>
-            <div style={{ fontFamily: "var(--font-display)", fontSize: 13.5, fontWeight: 800 }}>
-              {t.devanagariDigitsLabel}
-            </div>
-            <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
-              {t.devanagariDigitsSub}
-            </div>
-          </div>
-          <span className={`hw-toggle ${state.devanagariDigits ? "on" : ""}`} aria-hidden="true">
-            <span className="hw-toggle-knob" />
-          </span>
-        </button>
-
         <button
           type="button"
           role="switch"

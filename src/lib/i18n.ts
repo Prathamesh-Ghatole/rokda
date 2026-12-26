@@ -49,10 +49,6 @@ export interface UiCopy {
   couldHaveSavedDeva: string;
   dailyCapBreached: string;
   leftThisWeek: string;
-  roundUpLabel: string;
-  roundUpSub: string;
-  devanagariDigitsLabel: string;
-  devanagariDigitsSub: string;
   weeklyBudgetLabel: string;
   emptyBklPrompt: string;
   emptyVasooliPrompt: string;
@@ -80,10 +76,6 @@ const EN: UiCopy = {
   couldHaveSavedDeva: "इस हफ्ते बच सकते थे",
   dailyCapBreached: "Aaj ka limit cross ho gaya,",
   leftThisWeek: "left this week",
-  roundUpLabel: "Bachat auto-mode (₹10 round-up)",
-  roundUpSub: "Rounds every parsed UPI spend up to ₹10 into your goal.",
-  devanagariDigitsLabel: "Devanagari numerals (१,२,३)",
-  devanagariDigitsSub: "Render all ₹ amounts in Devanagari digits.",
   weeklyBudgetLabel: "Weekly budget (₹)",
   emptyBklPrompt: "No transactions yet. UPI and bank email alerts appear here.",
   emptyVasooliPrompt: "No active splits yet. Scan a bill above to split with friends.",
@@ -109,10 +101,6 @@ const HINGLISH: UiCopy = {
   couldHaveSavedDeva: "इस हफ्ते बच सकते थे",
   dailyCapBreached: "Aaj ka limit cross ho gaya,",
   leftThisWeek: "is hafte bache hain",
-  roundUpLabel: "Bachat auto-mode (₹10 round-up)",
-  roundUpSub: "Har UPI spend ko ₹10 tak round-up karke goal mein jodega.",
-  devanagariDigitsLabel: "Devanagari ank (१,२,३)",
-  devanagariDigitsSub: "Saare ₹ numbers Devanagari ank mein dikhao.",
   weeklyBudgetLabel: "Hafte ka budget (₹)",
   emptyBklPrompt: "Abhi koi kharcha nahi. UPI aur bank alerts yahaan aayenge.",
   emptyVasooliPrompt: "Koi active split nahi. Upar bill scan karke doston mein baanto.",
@@ -143,10 +131,6 @@ const DICT: Record<AppLang, Partial<UiCopy>> = {
     couldHaveSavedDeva: "इस हफ्ते बच सकते थे",
     dailyCapBreached: "आज की सीमा पार हो गई,",
     leftThisWeek: "इस हफ्ते बाकी",
-    roundUpLabel: "बचत ऑटो-मोड (₹10 राउंड-अप)",
-    roundUpSub: "हर UPI खर्च को ₹10 तक राउंड-अप कर लक्ष्य में जोड़े।",
-    devanagariDigitsLabel: "देवनागरी अंक (१,२,३)",
-    devanagariDigitsSub: "सभी ₹ राशि देवनागरी अंकों में दिखाएं।",
     weeklyBudgetLabel: "साप्ताहिक बजट (₹)",
     emptyBklPrompt: "अभी कोई लेन-देन नहीं। UPI अलर्ट यहाँ दिखेंगे।",
     emptyVasooliPrompt: "कोई सक्रिय स्प्लिट नहीं। ऊपर बिल स्कैन करें।",
@@ -173,10 +157,6 @@ const DICT: Record<AppLang, Partial<UiCopy>> = {
     couldHaveSavedDeva: "या आठवड्यात वाचले असते",
     dailyCapBreached: "आजची मर्यादा ओलांडली,",
     leftThisWeek: "आठवड्यात शिल्लक",
-    roundUpLabel: "बचत ऑटो-मोड (₹10 राउंड-अप)",
-    roundUpSub: "प्रत्येक UPI खर्च ₹10 पर्यंत राउंड-अप करून ध्येयात जमा.",
-    devanagariDigitsLabel: "देवनागरी अंक (१,२,३)",
-    devanagariDigitsSub: "सर्व ₹ रक्कम देवनागरी अंकांत दाखवा.",
     weeklyBudgetLabel: "आठवड्याचे बजेट (₹)",
     emptyBklPrompt: "अजून कोणताही व्यवहार नाही. UPI अलर्ट इथे दिसतील.",
     emptyVasooliPrompt: "कोणतेही सक्रिय स्प्लिट नाही. वर बिल स्कॅन करा.",

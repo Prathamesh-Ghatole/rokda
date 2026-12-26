@@ -4,7 +4,6 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import type { AgeGroup } from "@/lib/sarvam";
 import { getPersona, type PersonaConfig, type PersonaId } from "@/lib/personas";
 import { getUiCopy, type AppLang, type UiCopy } from "@/lib/i18n";
-import { calcRoundUpDelta } from "@/lib/countup";
 
 export interface HabitEntry {
   id: string;
@@ -74,10 +73,7 @@ export interface RokdaState {
   appLang: AppLang;
   nudgesPaused: boolean;
   voiceRoastsEnabled: boolean;
-  roundUpEnabled: boolean;
-  devanagariDigits: boolean;
   dailyBannerDismissedDay?: string;
-  lastRoundUpDeltaInr: number;
   watchedApps: string[];
   savedInr: number;
   monthlyBudgetInr: number;
@@ -106,9 +102,6 @@ const DEFAULT_STATE: RokdaState = {
   appLang: "hinglish",
   nudgesPaused: false,
   voiceRoastsEnabled: true,
-  roundUpEnabled: false,
-  devanagariDigits: false,
-  lastRoundUpDeltaInr: 0,
   watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto", "Amazon", "Flipkart"],
   savedInr: 2150,
   monthlyBudgetInr: 5000,
@@ -192,8 +185,6 @@ interface RokdaContextValue {
   toggleWatchedApp: (app: string) => void;
   setNudgesPaused: (paused: boolean) => void;
   setVoiceRoastsEnabled: (enabled: boolean) => void;
-  setRoundUpEnabled: (enabled: boolean) => void;
-  setDevanagariDigits: (enabled: boolean) => void;
   dismissDailyBanner: () => void;
   setAppLang: (lang: AppLang) => void;
   recordBackOut: () => void;
@@ -294,8 +285,6 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, weeklyBudgetInr: Math.max(100, Math.round(weeklyBudgetInr) || 1500) }));
   const setNudgesPaused = (nudgesPaused: boolean) => setState((prev) => ({ ...prev, nudgesPaused }));
   const setVoiceRoastsEnabled = (voiceRoastsEnabled: boolean) => setState((prev) => ({ ...prev, voiceRoastsEnabled }));
-  const setRoundUpEnabled = (roundUpEnabled: boolean) => setState((prev) => ({ ...prev, roundUpEnabled }));
-  const setDevanagariDigits = (devanagariDigits: boolean) => setState((prev) => ({ ...prev, devanagariDigits }));
   const dismissDailyBanner = () =>
     setState((prev) => ({ ...prev, dailyBannerDismissedDay: new Date().toISOString().slice(0, 10) }));
   const setAppLang = (appLang: AppLang) => setState((prev) => ({ ...prev, appLang }));
@@ -323,16 +312,12 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
   const addHabit = (entry: Omit<HabitEntry, "id" | "lastSeen">) => {
     setState((prev) => {
-      const roundUpDelta = prev.roundUpEnabled ? calcRoundUpDelta(entry.amountInr) : 0;
-      const savedInr = prev.savedInr + roundUpDelta;
       const existing = prev.habits.find(
         (h) => h.upiId.toLowerCase() === entry.upiId.toLowerCase() && h.amountInr === entry.amountInr
       );
       if (existing) {
         return {
           ...prev,
-          savedInr,
-          lastRoundUpDeltaInr: roundUpDelta,
           habits: prev.habits.map((h) =>
             h.id === existing.id
               ? { ...h, count: h.count + entry.count, label: entry.label || h.label, lastSeen: "Just now" }
@@ -342,8 +327,6 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       }
       return {
         ...prev,
-        savedInr,
-        lastRoundUpDeltaInr: roundUpDelta,
         habits: [
           { ...entry, id: `h_${Date.now()}`, lastSeen: "Just now" },
           ...prev.habits,
@@ -594,8 +577,6 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         toggleWatchedApp,
         setNudgesPaused,
         setVoiceRoastsEnabled,
-        setRoundUpEnabled,
-        setDevanagariDigits,
         dismissDailyBanner,
         setAppLang,
         recordBackOut,

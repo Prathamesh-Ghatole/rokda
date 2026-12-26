@@ -54,13 +54,4 @@ assert.equal(checkStreakDecayed(143, 1500, false), false, "₹143 under ₹279 c
 assert.equal(checkStreakDecayed(320, 1500, false), true, "₹320 over ₹279 cap decays flame");
 assert.equal(checkStreakDecayed(500, 1500, true), false, "Sunday resets flame to full");
 
-// 5. Round-up-to-₹10 math
-function calcRoundUpDelta(amountInr) {
-  const rem = Math.round(amountInr) % 10;
-  return rem === 0 ? 0 : 10 - rem;
-}
-assert.equal(calcRoundUpDelta(18), 2);
-assert.equal(calcRoundUpDelta(125), 5);
-assert.equal(calcRoundUpDelta(20), 0);
-
-console.log("ROKDA DAY-1 SMOKE CHECK OK (5/5 assertions passed)");
+console.log("ROKDA DAY-1 SMOKE CHECK OK (4/4 assertions passed)");
