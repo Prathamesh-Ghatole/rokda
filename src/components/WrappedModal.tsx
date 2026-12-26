@@ -62,7 +62,6 @@ export function WrappedModal({ open, onClose }: { open: boolean; onClose: () => 
       }}
       onClick={onClose}
     >
-      {/* Full-bleed vertical 9:16 Thermal-Printer Receipt Roll */}
       <div
         className="step-in"
         style={{
@@ -87,7 +86,6 @@ export function WrappedModal({ open, onClose }: { open: boolean; onClose: () => 
             color: "var(--ink)",
           }}
         >
-          {/* Close button */}
           <button
             onClick={onClose}
             aria-label="Close Wrapped"
@@ -169,7 +167,6 @@ export function WrappedModal({ open, onClose }: { open: boolean; onClose: () => 
             )}
           </div>
 
-          {/* Total Spend Hero Block */}
           <div style={{ padding: "14px 0", borderBottom: "1.5px dashed var(--ink)", textAlign: "center" }}>
             <div style={{ fontSize: 10.5, letterSpacing: "0.1em", color: "var(--ink-muted)" }}>TOTAL KHARCHA</div>
             <div style={{ marginTop: 4 }}>
@@ -203,7 +200,7 @@ export function WrappedModal({ open, onClose }: { open: boolean; onClose: () => 
             “{shareLine}”
           </div>
 
-          {/* Shopkeeper's Stamp — Rokda Bhai Face + Tear-Off Footer */}
+          {/* Shopkeeper's Stamp: Rokda Bhai face + tear-off footer */}
           <div style={{ marginTop: "auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: 6 }}>
             <div style={{ opacity: 0.92 }}>
               <MascotAvatar persona={state.personaId} mood={underBudget ? "proud" : "unhinged"} size={66} />
