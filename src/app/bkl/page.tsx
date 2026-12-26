@@ -88,6 +88,7 @@ export default function BklPage() {
   };
 
   const totalRepeatBurn = state.habits.reduce((sum, h) => sum + h.amountInr * h.count, 0);
+  const weeklyTxTotal = state.transactions.reduce((sum, tx) => sum + tx.amountInr, 0);
 
   // Repeat-UPI set for the Rokda ₹ leak dot + median spend for VASOOL stamp
   const repeatUpiSet = useMemo(
@@ -116,8 +117,8 @@ export default function BklPage() {
           </p>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-muted)" }}>Monthly leaks</div>
-          <Rupee amount={totalRepeatBurn} leak={totalRepeatBurn > 0} size={18} color="var(--accent-sindoor)" />
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--ink-muted)" }}>Spent this week</div>
+          <Rupee amount={weeklyTxTotal} size={18} color="var(--ink)" />
         </div>
       </div>
 
@@ -228,15 +229,28 @@ export default function BklPage() {
                       </span>
                     </div>
                     <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2, display: "flex", alignItems: "baseline", gap: 4 }}>
-                      <span>{h.upiId} ·</span>
-                      <Rupee amount={monthlyTotal} size={11.5} weight={700} color="var(--ink-2)" />
-                      <span>/mo</span>
+                      <Rupee amount={h.amountInr} size={11.5} weight={700} color="var(--ink-2)" />
+                      <span style={{ fontFamily: "var(--font-mono)" }}>× {h.count}</span>
+                      <span>· {h.upiId}</span>
                     </div>
                   </div>
-                  <Rupee amount={h.amountInr} leak size={16} color="var(--accent-sindoor)" />
+                  <Rupee amount={monthlyTotal} leak size={16} color="var(--accent-sindoor)" />
                 </div>
               );
             })}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                paddingTop: 10,
+                marginTop: 4,
+                borderTop: "1.5px solid var(--ink)",
+              }}
+            >
+              <span className="card-title" style={{ fontSize: 13 }}>Total repeat leaks / mo</span>
+              <Rupee amount={totalRepeatBurn} leak size={17} color="var(--accent-sindoor)" />
+            </div>
           </div>
         )}
       </section>
@@ -276,8 +290,14 @@ export default function BklPage() {
 
       {/* Section 3: Recent Transactions (Clean hairline rows + leak dot + VASOOL stamp) */}
       <section className="card" style={{ padding: "14px 16px" }}>
-        <div className="card-title" style={{ marginBottom: 8 }}>
-          Recent Transactions
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
+          <div className="card-title">Recent Transactions</div>
+          {state.transactions.length > 0 && (
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", display: "inline-flex", alignItems: "baseline", gap: 4 }}>
+              <span>This week:</span>
+              <Rupee amount={weeklyTxTotal} size={13} color="var(--ink)" />
+            </div>
+          )}
         </div>
         {!hydrated ? (
           <div style={{ display: "flex", flexDirection: "column" }}>
