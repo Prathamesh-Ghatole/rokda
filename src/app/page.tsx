@@ -666,8 +666,8 @@ export default function LandingPage() {
                   {[
                     {
                       num: "01",
-                      title: "10-second voice note se train karo",
-                      desc: "Settings mein Mummy ya Papa ka WhatsApp voice note daalo ya record karo.",
+                      title: "10-second script se awaaz train karo",
+                      desc: "Settings mein Mummy ya Papa ko 10 second ka simple script padhwa ke record karo.",
                     },
                     {
                       num: "02",
