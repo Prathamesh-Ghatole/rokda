@@ -36,6 +36,11 @@ export interface PersonaConfig {
     | "bihari"
     | "punjabi"
     | "hyderabadi"
+    | "gujarati"
+    | "tamil"
+    | "kannada"
+    | "malayalam"
+    | "odia"
     | "south_eng"
     | "bengali"
     | "delhi";
@@ -75,7 +80,7 @@ export const PERSONAS: PersonaConfig[] = [
     regionLabel: "Gujarati",
     languageName: "Gujarati",
     langCode: "gu-IN",
-    slangKey: "desi_storytime",
+    slangKey: "gujarati",
     voiceTitle: "Shu ke che?",
     voiceSub: "Kya kharchu?",
     backOutLabel: "Bachaavi Le",
@@ -151,7 +156,7 @@ export const PERSONAS: PersonaConfig[] = [
     regionLabel: "Tamil",
     languageName: "Tamil",
     langCode: "ta-IN",
-    slangKey: "south_eng",
+    slangKey: "tamil",
     voiceTitle: "Enna solra?",
     voiceSub: "Enga selavu?",
     backOutLabel: "Close Pannu",
@@ -189,7 +194,7 @@ export const PERSONAS: PersonaConfig[] = [
     regionLabel: "Kannadiga",
     languageName: "Kannada",
     langCode: "kn-IN",
-    slangKey: "south_eng",
+    slangKey: "kannada",
     voiceTitle: "En helthiya?",
     voiceSub: "Elli kharchu?",
     backOutLabel: "Bidu Macha",
@@ -208,7 +213,7 @@ export const PERSONAS: PersonaConfig[] = [
     regionLabel: "Malayali",
     languageName: "Malayalam",
     langCode: "ml-IN",
-    slangKey: "south_eng",
+    slangKey: "malayalam",
     voiceTitle: "Entha parayunne?",
     voiceSub: "Evide poyi?",
     backOutLabel: "Venda Aliyan",
@@ -227,7 +232,7 @@ export const PERSONAS: PersonaConfig[] = [
     regionLabel: "Odia",
     languageName: "Odia",
     langCode: "od-IN",
-    slangKey: "desi_storytime",
+    slangKey: "odia",
     voiceTitle: "Kana kahucha?",
     voiceSub: "Kouthi kharcha?",
     backOutLabel: "Banda Kara",

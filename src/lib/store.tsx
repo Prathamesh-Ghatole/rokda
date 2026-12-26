@@ -520,7 +520,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
           ageGroup: state.ageGroup,
           profession: state.profession,
           slang: persona.slangKey,
-          langCode: state.appLang === "en" ? "en-IN" : state.appLang,
+          langCode: state.appLang === "en" || state.appLang === "hinglish" ? "en-IN" : state.appLang,
           recentRoasts: state.recentRoasts,
         }),
       });

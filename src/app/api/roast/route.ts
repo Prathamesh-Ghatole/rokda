@@ -42,8 +42,14 @@ export async function POST(req: Request) {
         ? pickUnseenContentLine({ allLines, seenIds, appCategory, timeWindow })
         : null;
 
-    // Prefer live Sarvam 105B when user has custom profession OR for meme/tapri modes OR when bank is exhausted
-    const shouldCallLiveSarvam = !picked || body.mode === "meme" || body.mode === "tapri" || (profession.length > 2 && opensToday % 2 === 0);
+    // Prefer live Sarvam 105B for non-Hinglish regional accents, custom profession, meme/tapri, or exhausted bank
+    const isHinglishBankCompatible = slang === "bambaiya" || slang === "delhi" || slang === "desi_storytime";
+    const shouldCallLiveSarvam =
+      !isHinglishBankCompatible ||
+      !picked ||
+      body.mode === "meme" ||
+      body.mode === "tapri" ||
+      (profession.length > 2 && opensToday % 2 === 0);
 
     if (picked && !shouldCallLiveSarvam) {
       line = picked.text;
@@ -90,7 +96,7 @@ export async function POST(req: Request) {
       writeDb(db);
     }
 
-    if (langCode !== "en-IN" && langCode !== "en") {
+    if (langCode !== "en-IN" && langCode !== "en" && langCode !== "hinglish") {
       line = await translateWithMayura({ input: line, targetLanguageCode: langCode });
     }
 

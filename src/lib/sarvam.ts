@@ -9,6 +9,11 @@ export type SlangStyle =
   | "marathi"
   | "punjabi"
   | "bengali"
+  | "gujarati"
+  | "tamil"
+  | "kannada"
+  | "malayalam"
+  | "odia"
   | "south_eng";
 
 export type ViceCategory =
@@ -177,7 +182,12 @@ const SLANG_PERSONA: Record<SlangStyle, string> = {
   marathi: "Pune/Mumbai Marathi-Hinglish ('kay re bhau', 'lai paise aale ka', 'bapala sangto thamb').",
   punjabi: "Punjabi / Chandigarh Hinglish ('oye paaji', 'ki haal aa', 'roz roz uda ke kithhe jaana hai').",
   bengali: "Kolkata Bong-Hinglish ('ki dada', 'abar kharcha?!', 'pocket faka hoye jabe').",
-  south_eng: "Bangalore / Chennai Macha-style Indian English ('ayyo macha', 'again da?!', 'rent due in 5 days bro').",
+  gujarati: "Ahmedabad colloquial Romanized Gujarati ('ae bhai', 'hisaab paako rakh', 'pocket khali thai jashe').",
+  tamil: "Chennai colloquial Tanglish (Romanized Tamil + light English, e.g. 'dei macha', 'marupadiyum Swiggy ah', 'GPay close pannu'). Never plain English.",
+  kannada: "Bengaluru colloquial Kanglish (Romanized Kannada + light English, e.g. 'en guru', 'matthe Zepto na', 'GPay close maadu'). Never plain English.",
+  malayalam: "Kochi colloquial Manglish (Romanized Malayalam + light English, e.g. 'eda aliyan', 'veendum GPay thuranno', 'close cheyyu'). Never plain English.",
+  odia: "Bhubaneswar colloquial Romanized Odia ('are bhaina', 'puni kharcha?!', 'app banda kara ebe').",
+  south_eng: "Chennai/Bengaluru colloquial Tanglish/Kanglish ('dei macha', 'close pannu', 'en guru').",
 };
 
 const ROAST_ANGLES = [
@@ -231,7 +241,7 @@ export async function generateOneLinerRoast(params: {
           role: "system",
           content: [
             "You write ultra-short, sharp, funny Indian push notifications for Rokda to stop impulse spending.",
-            "HARD LIMIT: Output ONLY ONE punchy spoken Hinglish line — STRICTLY 6 to 10 words, MAX 68 characters. No quotes, no hashtags, no emojis, no financial advice.",
+            "HARD LIMIT: Output ONLY ONE punchy spoken line strictly matching slang_style (Romanized Tamil/Tanglish, Kannada/Kanglish, Malayalam/Manglish, Gujarati, Punjabi, Bengali, Odia, or Hinglish) — STRICTLY 6 to 10 words, MAX 68 characters. Never output plain English. No quotes, no hashtags, no emojis, no financial advice.",
             "Taste rules:",
             "1. Sound like a real street-smart Indian friend texting in 1 breath (never corporate, never preachy, never broken Hindi/English).",
             "2. Grammar and logic must make 100% real-world sense (e.g., 'kiraya kaise dega', NEVER 'kiraya kisko dega').",
