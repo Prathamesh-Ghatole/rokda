@@ -44,7 +44,6 @@ export function MascotAvatar({ persona = "vasooli", mood = "smug", size = 96 }: 
   const ink = "#1a1310";
   const gold = "#f5b82e";
 
-  // Unified Rokda Bhai everywhere: same iconic black street-don kurta + chunky gold ₹ Cuban chain
   const shirt = "#171412";
   const collar = "#292524";
 
@@ -57,7 +56,6 @@ export function MascotAvatar({ persona = "vasooli", mood = "smug", size = 96 }: 
       role="img"
       aria-label={`Rokda Bhai (${persona}) ${mood}`}
     >
-      {/* Signature Black Street-Don Kurta */}
       <path
         d="M28 146 C26 112 42 98 75 98 C108 98 124 112 122 146 Z"
         fill={shirt}
@@ -69,7 +67,6 @@ export function MascotAvatar({ persona = "vasooli", mood = "smug", size = 96 }: 
       <path d="M54 99 L45 113 L60 116 Z" fill={collar} stroke={ink} strokeWidth="2.8" strokeLinejoin="round" />
       <path d="M96 99 L105 113 L90 116 Z" fill={collar} stroke={ink} strokeWidth="2.8" strokeLinejoin="round" />
 
-      {/* Signature Chunky Cuban Gold Chain + ₹ Locket (Consistent across ALL 10 accents) */}
       <g>
         <path d="M53 101 Q75 130 97 101" fill="none" stroke={ink} strokeWidth="10" strokeLinecap="round" />
         <path d="M53 101 Q75 130 97 101" fill="none" stroke={gold} strokeWidth="6" strokeLinecap="round" />
@@ -85,7 +82,6 @@ export function MascotAvatar({ persona = "vasooli", mood = "smug", size = 96 }: 
         </text>
       </g>
 
-      {/* Hair */}
       <path
         d="M35 48 C30 22 50 12 75 14 C100 12 120 22 115 48 C110 34 94 28 75 28 C56 28 40 34 35 48 Z"
         fill={ink}
@@ -93,7 +89,6 @@ export function MascotAvatar({ persona = "vasooli", mood = "smug", size = 96 }: 
         strokeWidth="3"
       />
 
-      {/* Head */}
       <ellipse cx="75" cy="64" rx="41" ry="37" fill={skin} stroke={ink} strokeWidth="4.2" />
       <circle cx="34" cy="65" r="6" fill={skin} stroke={ink} strokeWidth="3.5" />
       <circle cx="116" cy="65" r="6" fill={skin} stroke={ink} strokeWidth="3.5" />
@@ -101,7 +96,7 @@ export function MascotAvatar({ persona = "vasooli", mood = "smug", size = 96 }: 
       {/* Signature Sindoor Tilak */}
       <rect x="73" y="33" width="4" height="11" rx="2" fill="#dc2626" />
 
-      {/* Eyes / Shades — Drop shades on proud/swagat so celebration feels warm & human */}
+      {/* Eyes / Shades. Drop shades on proud/swagat so celebration feels warm & human */}
       {isAngry ? (
         <g>
           <ellipse cx="56" cy="58" rx="13" ry="12" fill="#fff" stroke={ink} strokeWidth="3.2" />
@@ -146,7 +141,6 @@ export function MascotAvatar({ persona = "vasooli", mood = "smug", size = 96 }: 
         strokeWidth="1.5"
       />
 
-      {/* Mouth */}
       {isAngry ? (
         <g>
           <path d="M48 84 Q75 78 102 84 Q99 98 75 97 Q51 98 48 84 Z" fill="#fff" stroke={ink} strokeWidth="3.2" />

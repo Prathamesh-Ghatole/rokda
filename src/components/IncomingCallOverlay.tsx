@@ -49,7 +49,6 @@ export function IncomingCallOverlay() {
     }
   };
 
-  // Reset state, fire 5-ring vibrate cadence, and arm 15s auto-decline when a new call opens
   useEffect(() => {
     if (!incomingCall?.open) {
       stopMedia();
@@ -86,7 +85,6 @@ export function IncomingCallOverlay() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incomingCall?.open, incomingCall?.lineId, incomingCall?.caller]);
 
-  // In-call elapsed timer + letter-by-letter Hinglish subtitle typewriter
   useEffect(() => {
     if (!incomingCall?.open || phase !== "in_call") return;
 
@@ -194,7 +192,6 @@ export function IncomingCallOverlay() {
       aria-label="Simulated call from Rokda Bhai, not a real call"
       className="incoming-call-screen"
     >
-      {/* Top Status */}
       <div style={{ textAlign: "center", paddingTop: 28 }}>
         <div
           style={{
@@ -224,7 +221,6 @@ export function IncomingCallOverlay() {
         </div>
       </div>
 
-      {/* Center Contact Avatar + Live Subtitle */}
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 22, padding: "0 24px" }}>
         <div
           className={phase === "ringing" ? "call-avatar-ring" : ""}
@@ -281,7 +277,6 @@ export function IncomingCallOverlay() {
         )}
       </div>
 
-      {/* Bottom Action Controls + Chalk Footer */}
       <div style={{ width: "100%", maxWidth: 320, display: "flex", flexDirection: "column", alignItems: "center", gap: 26, paddingBottom: 24 }}>
         {phase === "ringing" ? (
           <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 18px" }}>

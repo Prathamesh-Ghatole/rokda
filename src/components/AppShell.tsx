@@ -89,7 +89,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [popup?.open, popup?.roastLine, state.voiceRoastsEnabled, persona.langCode]);
 
-  // Dynamic post-spend chips: user's top BKL habits + amount-aware suggestions (must run before early returns!)
   const dynamicChips = React.useMemo(() => {
     const fromHistory = [...state.habits]
       .sort((a, b) => b.count - a.count)
@@ -105,7 +104,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return Array.from(new Set([...fromHistory, ...contextual])).slice(0, 4);
   }, [state.habits, popup?.amountInr]);
 
-  // Root "/" and "/join" render full-width pages without the mobile app nav shell
   if (pathname === "/" || pathname.startsWith("/join")) {
     return <>{children}</>;
   }
@@ -122,7 +120,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-shell">
-      {/* Top Bar — Brand + Profile */}
       <header className="topbar">
         <Link href="/app" className="brand-mark">
           <NoteGaddiIcon size={24} />
@@ -135,10 +132,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
       </header>
 
-      {/* Main Page View */}
       <main className="page-body">{children}</main>
 
-      {/* Clean 3-Tab Opaque Bottom Navigation: Home · BKL · Vasooli */}
       <nav className="bottom-nav" aria-label="Primary Navigation">
         <Link href="/app" className={`nav-item ${pathname === "/app" ? "active" : ""}`}>
           <Home size={18} strokeWidth={pathname === "/app" ? 2.6 : 2} />
@@ -154,7 +149,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
       </nav>
 
-      {/* Floating Pre-Spend / Post-Spend Heads-Up Popup — THE sole #0f1f18 interruption panel */}
       {popup && popup.open && (
         <div
           className="bhai-popup step-in"
@@ -331,7 +325,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Full-Screen Ghar Wali Awaz Incoming Call Takeover (z-index 1000) */}
       <IncomingCallOverlay />
     </div>
   );
