@@ -189,7 +189,7 @@ export function OnboardingGate() {
           <button
             className="duo-btn"
             style={{ width: "100%", padding: "15px 16px", fontSize: 15 }}
-            onClick={() => completeOnboarding(ageToGroup(ageNum), resolvedPersona, profession, weeklyBudget)}
+            onClick={() => completeOnboarding(ageToGroup(ageNum), resolvedPersona, profession, weeklyBudget, ageNum)}
           >
             Chalo Shuru Karein →
           </button>

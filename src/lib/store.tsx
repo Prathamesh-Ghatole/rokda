@@ -95,6 +95,7 @@ export interface RokdaState {
   userAvatarUrl?: string;
   signedIn: boolean;
   ageGroup: AgeGroup;
+  ageYears?: number;
   profession: string;
   personaId: PersonaId;
   appLang: AppLang;
@@ -237,7 +238,7 @@ interface RokdaContextValue {
   acceptIncomingCall: () => void;
   declineIncomingCall: () => void;
   finishIncomingCall: () => void;
-  completeOnboarding: (ageGroup: AgeGroup, personaId: PersonaId, profession?: string, weeklyBudget?: number) => void;
+  completeOnboarding: (ageGroup: AgeGroup, personaId: PersonaId, profession?: string, weeklyBudget?: number, ageYears?: number) => void;
   resetOnboarding: () => void;
   setPersonaId: (id: PersonaId) => void;
   setAgeGroup: (age: AgeGroup) => void;
@@ -325,11 +326,12 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const persona = getPersona(state.personaId);
   const t = getUiCopy(state.appLang);
 
-  const completeOnboarding = (ageGroup: AgeGroup, personaId: PersonaId, profession = "", weeklyBudget = 1500) => {
+  const completeOnboarding = (ageGroup: AgeGroup, personaId: PersonaId, profession = "", weeklyBudget = 1500, ageYears?: number) => {
     setState((prev) => ({
       ...prev,
       onboarded: true,
       ageGroup,
+      ageYears: ageYears ?? prev.ageYears,
       personaId,
       profession: profession.trim(),
       weeklyBudgetInr: weeklyBudget,

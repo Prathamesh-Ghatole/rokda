@@ -34,7 +34,6 @@ function ProfileSettingsContent() {
     state,
     t,
     setPersonaId,
-    setAgeGroup,
     setProfession,
     setWeeklyBudgetInr,
     toggleWatchedApp,
@@ -47,16 +46,12 @@ function ProfileSettingsContent() {
     clearCustomParentVoice,
     triggerTestGharWaliCall,
     setAppLang,
-    signInUser,
     signOutUser,
     seedDemoData,
     wipeAllData,
   } = useRokda();
 
-  const [nameInput, setNameInput] = useState(state.userName);
-  const [emailInput, setEmailInput] = useState(state.userEmail);
   const [budgetDraft, setBudgetDraft] = useState(String(state.weeklyBudgetInr || 1500));
-  const [authMsg, setAuthMsg] = useState("");
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [demoToolsVisible, setDemoToolsVisible] = useState(false);
   const [demoSeededMsg, setDemoSeededMsg] = useState(false);
@@ -154,14 +149,6 @@ function ProfileSettingsContent() {
     }
   };
 
-  const handleManualSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!nameInput.trim() || !emailInput.trim()) return;
-    await signInUser(nameInput.trim(), emailInput.trim());
-    setAuthMsg("Profile saved.");
-    setTimeout(() => setAuthMsg(""), 4000);
-  };
-
   const handleCopyInvite = () => {
     const url = `${window.location.origin}/join?ref=${encodeURIComponent(state.userHandle)}`;
     navigator.clipboard?.writeText(url);
@@ -220,7 +207,7 @@ function ProfileSettingsContent() {
               {state.userEmail}
             </div>
             <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 700, color: "var(--accent-emerald-deep)", marginTop: 1 }}>
-              @{state.userHandle}
+              @{state.userHandle} · {t.age}: {state.ageYears ? `${state.ageYears} (${state.ageGroup})` : state.ageGroup}
             </div>
           </div>
           <button
@@ -246,7 +233,7 @@ function ProfileSettingsContent() {
             </button>
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <a
               href="/api/auth/google?next=/settings"
               className="duo-btn ghost"
@@ -257,37 +244,11 @@ function ProfileSettingsContent() {
 
             {oauthError && (
               <div style={{ fontSize: 12, color: "var(--accent-sindoor)", fontWeight: 600 }}>
-                Google Sign-In is almost ready. You can save your profile below for now.
+                Google Sign-In is currently unavailable.
               </div>
             )}
-
-            <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "2px 0" }}>
-              <div style={{ flex: 1, height: 1, background: "var(--border-ink)" }} />
-              <span style={{ fontSize: 11, color: "var(--ink-muted)", fontWeight: 700 }}>or quick profile</span>
-              <div style={{ flex: 1, height: 1, background: "var(--border-ink)" }} />
-            </div>
-
-            <form onSubmit={handleManualSave} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <input
-                className="input-box"
-                placeholder="Your name"
-                value={nameInput}
-                onChange={(e) => setNameInput(e.target.value)}
-              />
-              <input
-                className="input-box"
-                type="email"
-                placeholder="Email address"
-                value={emailInput}
-                onChange={(e) => setEmailInput(e.target.value)}
-              />
-              <button type="submit" className="duo-btn" style={{ width: "100%", padding: "10px 12px", fontSize: 13 }}>
-                Save Profile
-              </button>
-            </form>
           </div>
         )}
-        {authMsg && <div style={{ fontSize: 12, color: "var(--accent-emerald-deep)", marginTop: 8, fontWeight: 700 }}>{authMsg}</div>}
       </section>
 
       {/* App Language */}
@@ -406,23 +367,6 @@ function ProfileSettingsContent() {
           onChange={(e) => setProfession(e.target.value)}
           placeholder="e.g. CS student, software dev, designer..."
         />
-      </section>
-
-      {/* Age */}
-      <section className="card">
-        <div className="card-title" style={{ fontSize: 13.5, marginBottom: 8 }}>{t.age}</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-          {(["18-22", "23-28", "29+"] as const).map((age) => (
-            <button
-              key={age}
-              onClick={() => setAgeGroup(age)}
-              className={`duo-btn ${state.ageGroup === age ? "" : "ghost"}`}
-              style={{ padding: "8px 6px", fontSize: 12 }}
-            >
-              {age}
-            </button>
-          ))}
-        </div>
       </section>
 
       {/* Spend Alerts + Voice Roasts + Clear Data */}
