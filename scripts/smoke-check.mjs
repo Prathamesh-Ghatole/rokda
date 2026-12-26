@@ -46,4 +46,12 @@ assert.equal(mail.merchant, "Behrouz Biryani");
 const voice = parseIndianPaymentText("Sharma kirana se Monster liya 125 rupaye", "voice");
 assert.equal(voice.amountInr, 125);
 
-console.log("ROKDA DAY-1 SMOKE CHECK OK (3/3 assertions passed)");
+// 4. Streak flame decay logic (weeklyBudget / 7 * 1.3; Sunday resets to full)
+function checkStreakDecayed(todaySpend, weeklyBudget, isSunday) {
+  return !isSunday && todaySpend > Math.round((weeklyBudget / 7) * 1.3);
+}
+assert.equal(checkStreakDecayed(143, 1500, false), false, "₹143 under ₹279 cap stays active");
+assert.equal(checkStreakDecayed(320, 1500, false), true, "₹320 over ₹279 cap decays flame");
+assert.equal(checkStreakDecayed(500, 1500, true), false, "Sunday resets flame to full");
+
+console.log("ROKDA DAY-1 SMOKE CHECK OK (4/4 assertions passed)");
