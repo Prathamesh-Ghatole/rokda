@@ -13,16 +13,16 @@ android + web (Next.js Web/PWA + Play-Store-compliant Android Kotlin companion; 
 
 ## Product Purpose
 
-Rokda (रोकड़ा) helps young Indians spend smarter and save more money (Sarvam AI Year-End Hackathon — Resolution 03: Save More Money) around one razor-sharp hero hook and three lightweight loops:
-1. **#1 Hero Feature — Blazing-Fast Pre-Spend Roast Popup (`<50ms`, Zero Loader):** The instant you open GPay, PhonePe, Swiggy, or Zepto, an ultra-lightweight heads-up popup fires a fresh, non-repeating, age-calibrated Indian 1-liner from a pre-warmed `Sarvam 105B` cache — zero loading spinner, zero need to open the Rokda app.
+Rokda (रोकड़ा) helps young Indians spend smarter and save more money (Sarvam AI Year-End Hackathon, Resolution 03: Save More Money) around one razor-sharp hero hook and three lightweight loops:
+1. **#1 Hero Feature: Blazing-Fast Pre-Spend Roast Popup (`<50ms`, Zero Loader):** The instant you open GPay, PhonePe, Swiggy, or Zepto, an ultra-lightweight heads-up popup fires a fresh, non-repeating, age-calibrated Indian 1-liner from a pre-warmed `Sarvam 105B` cache. Zero loading spinner, zero need to open the Rokda app.
 2. **Zero-App-Open Post-Spend Popup + UPI-ID Habit Memory:** After a UPI debit notification, a lightweight quick-reply popup offers 1-tap habit chips (`Tapri`, `Monster`, `Food`, `2s Voice via Saaras v4`) that permanently map that UPI ID + amount (`raju.pan@okaxis + ₹18 = Cigarette`) and dismiss in <100ms.
 3. **Automatic Viral Meme-to-Roast Engine:** Background pipeline ingests trending Indian meme templates & catchphrases (public Reddit/trend feeds), filters for brand-safety and maps each meme to a spending vice via `Sarvam Prism`, then uses `Sarvam 105B` to mint fresh, non-repeating 1-liner dialogs straight into the `<50ms` pre-warmed popup cache (e.g. *"Dekh raha hai Binod? ₹26-₹26 karke mahine ka ₹1,560 dhuein me uda diya."*).
 4. **Rokda Wrapped (Weekly Bezatti / BKL Card):** A shareable, screenshot-ready Desi Bahi-Khata roast card (Spotify Wrapped style: ₹ saved by closing apps, top repeat leak, and a savage `Sarvam 105B` verdict) built for Instagram Stories, WhatsApp groups, and X.
-5. **वसूली (Vasooli — Free Splitwise):** Unlimited group bill splitting with zero daily paywall plus 1-tap **WhatsApp Reminder** (`wa.me/?text=...`) that redirects straight to WhatsApp with the pre-filled message.
+5. **वसूली (Vasooli, Free Splitwise):** Unlimited group bill splitting with zero daily paywall plus 1-tap **WhatsApp Reminder** (`wa.me/?text=...`) that redirects straight to WhatsApp with the pre-filled message.
 
 ## Positioning
 
-Unlike passive English expense trackers (CRED, Fold, Axio) that show rear-view pie charts after money is already gone, Rokda acts as a street-smart, culturally native Indian money guard that intervenes *before* impulse spends and permanently remembers your repeat UPI micro-habits — powered by three Sarvam AI APIs.
+Unlike passive English expense trackers (CRED, Fold, Axio) that show rear-view pie charts after money is already gone, Rokda acts as a street-smart, culturally native Indian money guard that intervenes *before* impulse spends and permanently remembers your repeat UPI micro-habits, powered by three Sarvam AI APIs.
 
 ## Operating Context
 
@@ -31,10 +31,10 @@ Unlike passive English expense trackers (CRED, Fold, Axio) that show rear-view p
   - **Next.js (Web/PWA + API Backend):** Deployed live on Vercel for instant zero-login judge access and shared backend APIs (`Sarvam Prism`, `Sarvam 105B`, `Saaras v4`, DPDP OTP scrubber, pre-warmed `<50ms` roast queue).
   - **Android Kotlin Companion:** Real `NotificationListenerService` (Play-Store-compliant, zero banned `READ_SMS`) + `UsageStatsManager` (GPay/PhonePe/Swiggy/Zepto app-open watcher) + on-device financial filter & OTP scrubber.
 - **Core Navigation (3 Clean Bottom Tabs + User Profile):**
-  1. `Home` — Weekly budget vs. verified spend, streak, PhonePe-style Big Square `Scan Bill`, voice shortcut, pending Vasooli, Sunday Wrapped.
-  2. `BKL` (Bahi-Khata Ledger) — `Why am I broke?` 1-tap Sarvam 105B diagnosis, Repeat Spends, 2-second voice note, automated Recent Transactions (RBI mandatory bank email alerts + app notifications).
-  3. `Vasooli` — Itemized receipt scanner, saved friends chips, collective-pressure WhatsApp Reminders with auto-friend invite links.
-  4. `Profile` (top-right avatar) — Google Sign-In, App Language (10 Indian languages), Watched Apps, Rokda Bhai Accent, Profession, Spend Alerts.
+  1. `Home`: Weekly budget vs. verified spend, streak, PhonePe-style Big Square `Scan Bill`, voice shortcut, pending Vasooli, Sunday Wrapped.
+  2. `BKL` (Bahi-Khata Ledger): `Why am I broke?` 1-tap Sarvam 105B diagnosis, Repeat Spends, 2-second voice note, automated Recent Transactions (RBI mandatory bank email alerts + app notifications).
+  3. `Vasooli`: Itemized receipt scanner, saved friends chips, collective-pressure WhatsApp Reminders with auto-friend invite links.
+  4. `Profile` (top-right avatar): Google Sign-In, App Language (10 Indian languages), Watched Apps, Rokda Bhai Accent, Profession, Spend Alerts.
 
 ## Capabilities and Constraints
 
@@ -73,10 +73,10 @@ Unlike passive English expense trackers (CRED, Fold, Axio) that show rear-view p
 
 - **Name:** Rokda (`रोकड़ा · ROKDA`)
 - **Visual Direction:** Crisp Pure White (`#FFFFFF` / `#F6F8F7`) + **RBI ₹500 Emerald Green (`#059669` / `#065F46`)** + Deep Emerald Ink (`#0F1F18`) + Sindoor Red (`#DC2626`) strictly for leaks/overdue Vasooli. Clean 1px hairline structure, minimum 12px type floor, tabular rupee numerals (`JetBrains Mono`), `Bricolage Grotesque` + `Plus Jakarta Sans`. Zero dark-mint crypto slop, zero beige/cream parchment slop.
-- **Mascot Design (LOCKED — One Mascot All Along: `Rokda Bhai`):**
-  - **Unified Brand Mascot — `Rokda Bhai`:** One unmistakable personality across the entire product (Onboarding, Pre-Spend Popups, BKL, Vasooli, Wrapped) — just like Duo for Duolingo.
+- **Mascot Design (LOCKED, One Mascot All Along: `Rokda Bhai`):**
+  - **Unified Brand Mascot, `Rokda Bhai`:** One unmistakable personality across the entire product (Onboarding, Pre-Spend Popups, BKL, Vasooli, Wrapped), just like Duo for Duolingo.
   - **10 Regional Outfits & Accents:** Same **`Rokda Bhai`**, switching outfit and slang across 10 Indian vibes (`Mumbaiya`, `Gujarati`, `Bihari`, `Punjabi`, `Hyderabadi`, `Tamil`, `Bengali`, `Kannadiga`, `Malayali`, `Odia`).
-  - **Animation Logic:** Studied from `@NOTYOURTYPE` — squishy round heads, huge oval eyes with tiny pinprick stress pupils, wavy clenched-teeth meltdown, stepped `steps(2)` boiling-line rage jitter, and 4 reactive states (`smug`, `suspicious`, `unhinged`, `proud`) + `swagat`.
+  - **Animation Logic:** Studied from `@NOTYOURTYPE`: squishy round heads, huge oval eyes with tiny pinprick stress pupils, wavy clenched-teeth meltdown, stepped `steps(2)` boiling-line rage jitter, and 4 reactive states (`smug`, `suspicious`, `unhinged`, `proud`) + `swagat`.
   - **Zero-Lag Rule:** Pure inline modular SVG (`~4 KB`, `0ms` load) so the `<50ms` floating popup never shows a spinner.
 - **Voice & Accents:** 9 authentic Indian accents (`Desi Storytime`, `Mumbai · Kya Bolti Public`, `Hyderabadi · Baigan`, `Bihari · Ka Ho Babua`, `Delhi · Kothi Bangle`, `Pune · Kay Re Bhau`, `Punjabi · Oye Paaji`, `Kolkata · Ki Dada`, `Bangalore · Ayyo Macha`), silent-first notifications only, strictly non-repeating.
 
@@ -86,4 +86,4 @@ Unlike passive English expense trackers (CRED, Fold, Axio) that show rear-view p
 - **Intervene before the spend:** Catch impulse triggers early rather than only showing rear-view pie charts.
 - **Near-zero friction:** Pre-warmed `<50ms` silent notifications, 1-tap habit chips, 2-second Hinglish voice confession, and zero-login live web testing for judges.
 - **Never repeat a roast:** Track sent lines persistently so every nudge feels fresh and alive.
-- **Raw Indian first:** Design, slang, ledger metaphors (`BKL · बही-खाता Ledger`, `वसूली`, `खर्चा रोक`), and humor built natively for India — never a reskinned Western SaaS app.
+- **Raw Indian first:** Design, slang, ledger metaphors (`BKL · बही-खाता Ledger`, `वसूली`, `खर्चा रोक`), and humor built natively for India. Never a reskinned Western SaaS app.
