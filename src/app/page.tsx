@@ -115,6 +115,35 @@ export default function LandingPage() {
   const settleTimerRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
 
+  const roguesScrollerRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateRoguesScrollState = () => {
+    const el = roguesScrollerRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    const el = roguesScrollerRef.current;
+    if (!el) return;
+    updateRoguesScrollState();
+    el.addEventListener("scroll", updateRoguesScrollState, { passive: true });
+    window.addEventListener("resize", updateRoguesScrollState);
+    return () => {
+      el.removeEventListener("scroll", updateRoguesScrollState);
+      window.removeEventListener("resize", updateRoguesScrollState);
+    };
+  }, []);
+
+  const scrollRogues = (dir: "left" | "right") => {
+    const el = roguesScrollerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir === "right" ? el.clientWidth * 0.8 : -el.clientWidth * 0.8, behavior: "smooth" });
+  };
+
   const betaOpen = isGharWaliAwazWindowOpen();
   const betaDaysLeft = getGharWaliDaysLeft();
 
@@ -319,101 +348,217 @@ export default function LandingPage() {
   };
 
   return (
-    <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", background: "#ffffff", overflowX: "hidden", maxWidth: "100vw" }}>
+    <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", background: "#ffffff" }}>
       <style>{`
-        /* Mobile-first responsive fixes without touching globals.css */
         @media (max-width: 560px) {
+          /* Push the red margin rule into the actual margin gutter and lighten it
+             so body text and chapter markers no longer sit on top of it. */
           .comic-page {
-            overflow-x: hidden !important;
-            max-width: 100vw !important;
+            background-image:
+              linear-gradient(
+                to right,
+                transparent 12px,
+                rgba(220, 38, 38, 0.16) 12px,
+                rgba(220, 38, 38, 0.16) 13.5px,
+                transparent 13.5px
+              ),
+              repeating-linear-gradient(
+                to bottom,
+                transparent 0,
+                transparent 31px,
+                rgba(15, 23, 20, 0.035) 31px,
+                rgba(15, 23, 20, 0.035) 32px
+              ) !important;
           }
-          .comic-cover-title {
-            font-size: clamp(42px, 12vw, 72px) !important;
-            line-height: 1 !important;
-          }
+          /* Ch. 01 / 02 / 03 / 04 markers: drop the -20px negative margin and
+             let the title wrap. Hide the decorative horizontal rule that was
+             eating all the horizontal space on narrow viewports. A blunt
+             dotted top border visually separates each chapter from the one
+             above it. */
           .chapter-marker {
+            margin-left: 0 !important;
+            margin-right: 0 !important;
             flex-wrap: wrap !important;
             row-gap: 6px !important;
-          }
-          .chapter-marker .title {
-            font-size: 18px !important;
-            line-height: 1.15 !important;
-            flex: 1 1 100% !important;
-            white-space: normal !important;
-          }
-          .chapter-marker .title .devanagari {
-            display: inline !important;
+            border-top: 2px dotted rgba(15, 23, 20, 0.14) !important;
+            padding-top: 28px !important;
           }
           .chapter-marker .rule {
             display: none !important;
           }
-          .sfx.xl {
-            font-size: clamp(32px, 10vw, 56px) !important;
-            max-width: 90vw;
-            word-break: break-word;
+          .chapter-marker .title {
+            white-space: normal !important;
+            font-size: 20px !important;
+            line-height: 1.15 !important;
+            flex: 1 1 100% !important;
           }
-          .sfx.lg { font-size: clamp(22px, 7vw, 42px) !important; }
-          .sfx.md { font-size: clamp(18px, 5vw, 28px) !important; }
-          .comic-cover {
-            padding: 22px 18px !important;
+          .chapter-marker .title .devanagari {
+            display: inline !important;
           }
-          .framed-spread,
-          .spread-text,
-          .comic-page-image {
-            max-width: 100% !important;
-            width: 100% !important;
-            box-sizing: border-box;
+          /* Ch. 02 (framed-spread.image-right): on mobile, show the image
+             BEFORE the text block. The desktop rule orders text first + image
+             second for the right-aligned desktop layout; override on mobile. */
+          .framed-spread.image-right .photo-frame {
+            order: 0 !important;
           }
-          .cta-slab {
-            font-size: 13px !important;
-            padding: 10px 14px !important;
+          .framed-spread.image-right .spread-text {
+            order: 1 !important;
           }
-          /* Rogues gallery: collapse 10 full cards into a compact horizontal scroller */
+          /* Wrap the 5-item Paanch cheezein list in a clean bordered card on
+             mobile and drop the hairline that was floating under it. */
+          .spread-list {
+            border: 1.5px solid var(--border-ink) !important;
+            border-radius: 3px;
+            background: #ffffff;
+            padding: 12px 14px !important;
+            margin-top: 18px !important;
+          }
+          .spread-list li {
+            padding: 6px 0 !important;
+          }
+          /* Rogues gallery: 2-row horizontal scroller. 10 personas stack as
+             2 rows x 5 cols; user swipes sideways. No ragged trailing row.
+             Flip the wrapper out of display:contents on mobile so its
+             absolutely-positioned arrows + fades anchor to it. */
+          .rogues-gallery-wrap {
+            display: block !important;
+            position: relative;
+          }
+          /* Dark edge fades: hint that there's more content in that direction.
+             Only visible when the scroller actually CAN scroll that way. */
+          .rogues-gallery-wrap::before,
+          .rogues-gallery-wrap::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 56px;
+            pointer-events: none;
+            z-index: 4;
+            opacity: 0;
+            transition: opacity 180ms ease;
+          }
+          .rogues-gallery-wrap::before {
+            left: 0;
+            background: linear-gradient(
+              to right,
+              rgba(15, 23, 20, 0.28) 0%,
+              rgba(15, 23, 20, 0.12) 40%,
+              rgba(15, 23, 20, 0) 100%
+            );
+          }
+          .rogues-gallery-wrap::after {
+            right: 0;
+            background: linear-gradient(
+              to left,
+              rgba(15, 23, 20, 0.28) 0%,
+              rgba(15, 23, 20, 0.12) 40%,
+              rgba(15, 23, 20, 0) 100%
+            );
+          }
+          .rogues-gallery-wrap.can-left::before { opacity: 1; }
+          .rogues-gallery-wrap.can-right::after { opacity: 1; }
+          /* Floating chevron arrows: tappable, pinned to edges, nudging the user */
+          .rogues-swipe-arrow {
+            position: absolute !important;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: none;
+            padding: 0;
+            background: var(--ink);
+            color: #ffffff;
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-mono);
+            font-weight: 800;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            z-index: 5;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 180ms ease;
+          }
+          .rogues-swipe-arrow.left { left: 6px; }
+          .rogues-swipe-arrow.right { right: 6px; }
+          .rogues-gallery-wrap.can-left .rogues-swipe-arrow.left {
+            opacity: 1;
+            pointer-events: auto;
+            animation: swipe-nudge-left 1.4s ease-in-out infinite;
+          }
+          .rogues-gallery-wrap.can-right .rogues-swipe-arrow.right {
+            opacity: 1;
+            pointer-events: auto;
+            animation: swipe-nudge-right 1.4s ease-in-out infinite;
+          }
+          @keyframes swipe-nudge-right {
+            0%, 100% { transform: translateY(-50%) translateX(0); }
+            50% { transform: translateY(-50%) translateX(-4px); }
+          }
+          @keyframes swipe-nudge-left {
+            0%, 100% { transform: translateY(-50%) translateX(0); }
+            50% { transform: translateY(-50%) translateX(4px); }
+          }
           .rogues-gallery {
-            display: flex !important;
-            flex-wrap: nowrap !important;
+            display: grid !important;
+            grid-auto-flow: column !important;
+            grid-template-rows: repeat(2, 1fr) !important;
+            grid-template-columns: unset !important;
+            grid-auto-columns: 46% !important;
             overflow-x: auto !important;
             overflow-y: hidden !important;
             scroll-snap-type: x mandatory;
-            gap: 8px !important;
-            padding: 6px 2px !important;
-            margin: 0 -8px !important;
             -webkit-overflow-scrolling: touch;
             scrollbar-width: none;
           }
           .rogues-gallery::-webkit-scrollbar { display: none; }
-          .rogues-gallery > .rogue-card {
-            flex: 0 0 auto !important;
-            width: auto !important;
-            min-width: 110px !important;
-            max-width: 110px !important;
-            padding: 8px 10px !important;
+          .rogue-card {
             scroll-snap-align: start;
-            display: flex !important;
-            flex-direction: column;
-            align-items: center;
+            padding: 10px 6px !important;
             gap: 4px !important;
           }
-          .rogues-gallery > .rogue-card > :first-child {
-            width: 40px !important;
-            height: 40px !important;
+          .rogue-card > :first-child {
+            width: 44px !important;
+            height: 44px !important;
           }
-          .rogues-gallery .rogue-sub {
+          .rogue-card .rogue-sub {
+            font-size: 11px !important;
+            margin-top: 0 !important;
+          }
+          .rogue-card .rogue-label {
             font-size: 10px !important;
-          }
-          .rogues-gallery .rogue-label {
-            font-size: 10.5px !important;
             letter-spacing: 0.04em !important;
           }
+          /* Sticky sample preview panel: when you tap a Bhai card below,
+             the speech bubble text visibly flips in place at the top. */
+          .rogues-preview-panel {
+            position: sticky !important;
+            top: 44px !important;
+            z-index: 5;
+            background: var(--bg-card);
+          }
         }
-        /* Kill horizontal overflow at any viewport */
-        .comic-page * {
-          max-width: 100%;
-        }
-        .comic-page img,
-        .comic-page svg {
-          max-width: 100%;
-          height: auto;
+        /* Desktop default: swipe arrows hidden + the wrapper div becomes
+           layout-transparent so the rogues-gallery renders exactly as a
+           direct child of its section (identical to the pre-wrap layout).
+           Both only switch on at <=560px via the @media block above. */
+        .rogues-swipe-arrow { display: none; }
+        .rogues-gallery-wrap { display: contents; }
+        /* Clean 5x2 grid on desktop so all 10 personas fit with no empty
+           trailing cells, and each card is square (5:5 aspect ratio).
+           Overrides the auto-fill minmax(160px,1fr) default. */
+        @media (min-width: 561px) {
+          .rogues-gallery {
+            grid-template-columns: repeat(5, 1fr) !important;
+          }
+          .rogues-gallery > .rogue-card {
+            aspect-ratio: 1 / 1;
+          }
         }
       `}</style>
       <header className="issue-masthead" style={{ position: "sticky", top: 0, zIndex: 40 }}>
@@ -575,7 +720,7 @@ export default function LandingPage() {
 
           <div
             key={`${activePersona}-${roastIdx}-${demoMood}`}
-            className="panel halftone step-in"
+            className="panel halftone step-in rogues-preview-panel"
             style={{ maxWidth: 520, marginBottom: 18, padding: "16px 18px" }}
           >
             <div style={{ display: "flex", gap: 14, alignItems: "flex-end" }}>
@@ -591,22 +736,42 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="rogues-gallery">
-            {PERSONAS.map((p) => {
-              const active = p.id === activePersona;
-              return (
-                <button
-                  key={p.id}
-                  onClick={() => handleSelectPersona(p.id)}
-                  className={`rogue-card ${active ? "active" : ""}`}
-                  type="button"
-                >
-                  <MascotAvatar persona={p.id} mood="smug" size={56} />
-                  <div className="rogue-sub">Rokda Bhai</div>
-                  <div className="rogue-label">{p.regionLabel}</div>
-                </button>
-              );
-            })}
+          <div
+            className={`rogues-gallery-wrap ${canScrollLeft ? "can-left" : ""} ${canScrollRight ? "can-right" : ""}`}
+          >
+            <div className="rogues-gallery" ref={roguesScrollerRef}>
+              {PERSONAS.map((p) => {
+                const active = p.id === activePersona;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => handleSelectPersona(p.id)}
+                    className={`rogue-card ${active ? "active" : ""}`}
+                    type="button"
+                  >
+                    <MascotAvatar persona={p.id} mood="smug" size={56} />
+                    <div className="rogue-sub">Rokda Bhai</div>
+                    <div className="rogue-label">{p.regionLabel}</div>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="rogues-swipe-arrow left"
+              aria-label="Scroll Bhais left"
+              onClick={() => scrollRogues("left")}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="rogues-swipe-arrow right"
+              aria-label="Scroll Bhais right"
+              onClick={() => scrollRogues("right")}
+            >
+              ›
+            </button>
           </div>
         </section>
 
@@ -1036,7 +1201,7 @@ export default function LandingPage() {
       )}
 
       <footer style={{ marginTop: "auto", borderTop: "1.5px solid var(--border-ink)", color: "var(--ink-muted)", padding: "20px", textAlign: "center", fontSize: 13, fontWeight: 600 }}>
-        Rokda. Ruk. Soch. Bacha.
+        Ruk. Soch. Rokda Bacha.
       </footer>
 
     </div>
