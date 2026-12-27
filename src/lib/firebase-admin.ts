@@ -12,11 +12,20 @@ export function getAdminApp(): App {
     adminAppInstance = apps[0];
     return adminAppInstance;
   }
-  const credPath = process.env.FIREBASE_ADMIN_CREDENTIALS_PATH || "./.firebase-admin.json";
-  const absPath = path.isAbsolute(credPath) ? credPath : path.join(process.cwd(), credPath);
-  const raw = readFileSync(absPath, "utf-8");
-  const serviceAccount = JSON.parse(raw);
-  adminAppInstance = initializeApp({ credential: cert(serviceAccount) });
+  // Credentials load order:
+  //   1. FIREBASE_ADMIN_CREDENTIALS_JSON — raw JSON string (Vercel-friendly)
+  //   2. FIREBASE_ADMIN_CREDENTIALS_PATH — filesystem path (local dev)
+  const credJson = process.env.FIREBASE_ADMIN_CREDENTIALS_JSON;
+  let serviceAccount: unknown;
+  if (credJson && credJson.trim().startsWith("{")) {
+    serviceAccount = JSON.parse(credJson);
+  } else {
+    const credPath = process.env.FIREBASE_ADMIN_CREDENTIALS_PATH || "./.firebase-admin.json";
+    const absPath = path.isAbsolute(credPath) ? credPath : path.join(process.cwd(), credPath);
+    const raw = readFileSync(absPath, "utf-8");
+    serviceAccount = JSON.parse(raw);
+  }
+  adminAppInstance = initializeApp({ credential: cert(serviceAccount as Parameters<typeof cert>[0]) });
   return adminAppInstance;
 }
 
