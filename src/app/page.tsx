@@ -319,7 +319,103 @@ export default function LandingPage() {
   };
 
   return (
-    <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", background: "#ffffff" }}>
+    <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column", background: "#ffffff", overflowX: "hidden", maxWidth: "100vw" }}>
+      <style>{`
+        /* Mobile-first responsive fixes without touching globals.css */
+        @media (max-width: 560px) {
+          .comic-page {
+            overflow-x: hidden !important;
+            max-width: 100vw !important;
+          }
+          .comic-cover-title {
+            font-size: clamp(42px, 12vw, 72px) !important;
+            line-height: 1 !important;
+          }
+          .chapter-marker {
+            flex-wrap: wrap !important;
+            row-gap: 6px !important;
+          }
+          .chapter-marker .title {
+            font-size: 18px !important;
+            line-height: 1.15 !important;
+            flex: 1 1 100% !important;
+            white-space: normal !important;
+          }
+          .chapter-marker .title .devanagari {
+            display: inline !important;
+          }
+          .chapter-marker .rule {
+            display: none !important;
+          }
+          .sfx.xl {
+            font-size: clamp(32px, 10vw, 56px) !important;
+            max-width: 90vw;
+            word-break: break-word;
+          }
+          .sfx.lg { font-size: clamp(22px, 7vw, 42px) !important; }
+          .sfx.md { font-size: clamp(18px, 5vw, 28px) !important; }
+          .comic-cover {
+            padding: 22px 18px !important;
+          }
+          .framed-spread,
+          .spread-text,
+          .comic-page-image {
+            max-width: 100% !important;
+            width: 100% !important;
+            box-sizing: border-box;
+          }
+          .cta-slab {
+            font-size: 13px !important;
+            padding: 10px 14px !important;
+          }
+          /* Rogues gallery: collapse 10 full cards into a compact horizontal scroller */
+          .rogues-gallery {
+            display: flex !important;
+            flex-wrap: nowrap !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            scroll-snap-type: x mandatory;
+            gap: 8px !important;
+            padding: 6px 2px !important;
+            margin: 0 -8px !important;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+          }
+          .rogues-gallery::-webkit-scrollbar { display: none; }
+          .rogues-gallery > .rogue-card {
+            flex: 0 0 auto !important;
+            width: auto !important;
+            min-width: 110px !important;
+            max-width: 110px !important;
+            padding: 8px 10px !important;
+            scroll-snap-align: start;
+            display: flex !important;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px !important;
+          }
+          .rogues-gallery > .rogue-card > :first-child {
+            width: 40px !important;
+            height: 40px !important;
+          }
+          .rogues-gallery .rogue-sub {
+            font-size: 10px !important;
+          }
+          .rogues-gallery .rogue-label {
+            font-size: 10.5px !important;
+            letter-spacing: 0.04em !important;
+          }
+        }
+        /* Kill horizontal overflow at any viewport */
+        .comic-page * {
+          max-width: 100%;
+        }
+        .comic-page img,
+        .comic-page svg {
+          max-width: 100%;
+          height: auto;
+        }
+      `}</style>
       <header className="issue-masthead" style={{ position: "sticky", top: 0, zIndex: 40 }}>
         <Link href="/" style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "#ffffff", textDecoration: "none" }}>
           <NoteGaddiIcon size={22} />

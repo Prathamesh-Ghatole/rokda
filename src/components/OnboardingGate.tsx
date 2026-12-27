@@ -52,6 +52,7 @@ function SignInStep() {
   const pathname = usePathname();
   const nextPath = pathname && pathname !== "/" ? pathname : "/app";
   const href = `/api/auth/google?next=${encodeURIComponent(nextPath)}`;
+  const { loginAsJohnDoe } = useRokda();
 
   return (
     <div
@@ -146,6 +147,49 @@ function SignInStep() {
 
       <div
         style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          color: "var(--ink-muted)",
+          fontSize: 10.5,
+          fontFamily: "var(--font-mono)",
+          textTransform: "uppercase",
+          letterSpacing: "0.12em",
+          padding: "2px 0",
+        }}
+      >
+        <span style={{ flex: 1, height: 1, background: "var(--border-ink, rgba(0,0,0,0.15))" }} />
+        ya
+        <span style={{ flex: 1, height: 1, background: "var(--border-ink, rgba(0,0,0,0.15))" }} />
+      </div>
+
+      <button
+        type="button"
+        onClick={() => loginAsJohnDoe()}
+        className="duo-btn"
+        style={{
+          width: "100%",
+          padding: "13px 16px",
+          fontSize: 14,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 8,
+          background: "var(--accent-gold)",
+          color: "var(--ink)",
+          border: "2.5px solid var(--ink)",
+          borderRadius: 2,
+          boxShadow: "3px 3px 0 var(--ink)",
+          fontWeight: 800,
+          fontFamily: "var(--font-display)",
+          cursor: "pointer",
+        }}
+      >
+        Login as John Doe · Demo
+      </button>
+
+      <div
+        style={{
           fontSize: 11.5,
           color: "var(--ink-muted)",
           textAlign: "center",
@@ -154,7 +198,7 @@ function SignInStep() {
           padding: "0 6px",
         }}
       >
-        Naam aur email lenge. Birthday Google se mila toh age bhi.
+        Google sign-in: naam + email. Demo mode: pre-loaded sample data.
       </div>
     </div>
   );
