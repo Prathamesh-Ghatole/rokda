@@ -1,5 +1,13 @@
 import { NextResponse } from "next/server";
 import { createClonedVoice, transcribeConfession } from "@/lib/sarvam";
+import { AuthError, requireUser } from "@/lib/requireUser";
+import { sanitizePromptInput } from "@/lib/sanitize";
+import {
+  BudgetExhaustedError,
+  budgetExhaustedBody,
+  chargeBudget,
+  checkBudget,
+} from "@/lib/sarvamBudget";
 
 const SCRIPT_KEYWORDS = [
   "swiggy", "स्विगी",
@@ -21,49 +29,38 @@ const SCRIPT_KEYWORDS = [
   "batati", "बताती",
 ];
 
-function extractHumanError(rawMessage: string): string {
-  const jsonStart = rawMessage.indexOf("{");
-  if (jsonStart >= 0) {
-    try {
-      const parsed = JSON.parse(rawMessage.slice(jsonStart));
-      const reasons: unknown = parsed?.error?.failure_reasons;
-      if (Array.isArray(reasons) && reasons.length > 0) {
-        const first = String(reasons[0]);
-        if (/too short/i.test(first)) {
-          return "Recording is too short. Please read the full script for 8-10 seconds and try again.";
-        }
-        if (/noise|noisy|silent|quiet/i.test(first)) {
-          return "Background noise was too high or voice was too quiet. Move to a quieter spot and re-record.";
-        }
-        return `${first}. Please re-record clearly for 8-10 seconds.`;
-      }
-      if (parsed?.error?.message) {
-        return "Audio validation failed. Please record clearly for 8-10 seconds in a quiet spot.";
-      }
-    } catch {
-      // Fall through to generic friendly copy
-    }
-  }
-  if (/too short/i.test(rawMessage)) {
-    return "Recording is too short. Please read the full script for 8-10 seconds and try again.";
-  }
-  return "Could not train voice right now. Please record clearly for 8-10 seconds and try again.";
-}
+const MAX_CLONE_BYTES = 2 * 1024 * 1024;
 
 export async function POST(req: Request) {
   try {
+    await requireUser();
+    await checkBudget("voice_clone");
+    // Also need STT headroom for the pre-clone transcript check.
+    await checkBudget("saaras_stt");
+
     const form = await req.formData();
     const file = form.get("file");
+    const consent = String(form.get("consent") || "");
     const caller = String(form.get("caller") || "mummy") === "papa" ? "papa" : "mummy";
-    const name = String(form.get("name") || `rokda-${caller}`).trim();
-    const language = String(form.get("language") || "hi-IN");
-    const expectedText = String(form.get("expectedText") || "").trim();
+    const name = sanitizePromptInput(form.get("name"), 80) || `rokda-${caller}`;
+    const language = sanitizePromptInput(form.get("language"), 10) || "hi-IN";
+    const expectedText = sanitizePromptInput(form.get("expectedText"), 400);
+
+    if (consent !== "true") {
+      return NextResponse.json(
+        { error: "consent_required", message: "Voice clone consent is required." },
+        { status: 400 }
+      );
+    }
 
     if (!(file instanceof Blob) || file.size < 8000) {
       return NextResponse.json(
-        { error: "Recording is too short. Please read the full script for 8-10 seconds and try again." },
+        { error: "recording_too_short", message: "Recording is too short. Please read the full script for 8-10 seconds and try again." },
         { status: 400 }
       );
+    }
+    if (file.size > MAX_CLONE_BYTES) {
+      return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
     }
 
     const filename = file instanceof File && file.name ? file.name : `${caller}-sample.webm`;
@@ -72,9 +69,10 @@ export async function POST(req: Request) {
     try {
       const stt = await transcribeConfession(file, filename);
       transcript = stt.transcript;
+      await chargeBudget("saaras_stt");
     } catch {
       return NextResponse.json(
-        { error: "Could not hear the recording clearly. Please re-record in a quiet spot for 8-10 seconds." },
+        { error: "audio_unclear", message: "Could not hear the recording clearly. Please re-record in a quiet spot for 8-10 seconds." },
         { status: 422 }
       );
     }
@@ -83,7 +81,7 @@ export async function POST(req: Request) {
     const lowerTranscript = transcript.toLowerCase();
     const expectedWords = expectedText
       .toLowerCase()
-      .replace(/[^a-z0-9\u0900-\u097f\s]/g, " ")
+      .replace(/[^a-z0-9ऀ-ॿ\s]/g, " ")
       .split(/\s+/)
       .filter((w) => w.length >= 4);
 
@@ -93,7 +91,8 @@ export async function POST(req: Request) {
     if (words.length < 4 || (matchedKnown < 2 && matchedExpected < 2)) {
       return NextResponse.json(
         {
-          error:
+          error: "script_mismatch",
+          message:
             "Voice was not clear or did not match the script. Please read the script aloud clearly for 8-10 seconds and re-record.",
           transcript,
         },
@@ -108,6 +107,7 @@ export async function POST(req: Request) {
       language,
       gender: caller === "papa" ? "male" : "female",
     });
+    await chargeBudget("voice_clone");
 
     return NextResponse.json({
       ok: true,
@@ -116,7 +116,11 @@ export async function POST(req: Request) {
       referenceText: result.referenceText || transcript,
     });
   } catch (err) {
-    const raw = err instanceof Error ? err.message : "Voice cloning failed";
-    return NextResponse.json({ error: extractHumanError(raw) }, { status: 422 });
+    if (err instanceof AuthError)
+      return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    if (err instanceof BudgetExhaustedError)
+      return NextResponse.json(budgetExhaustedBody(err), { status: 429 });
+    console.error("voice-clone error:", err);
+    return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }
 }

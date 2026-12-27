@@ -1,19 +1,27 @@
 import { NextResponse } from "next/server";
 import { readDb, writeDb } from "@/lib/db";
+import { AuthError, requireUser } from "@/lib/requireUser";
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const userId = searchParams.get("userId") || "u_default";
-  const db = readDb();
-  return NextResponse.json({
-    friends: db.friends.filter((f) => f.ownerUserId === userId),
-  });
+const MAX_FRIENDS_PER_USER = 500;
+
+export async function GET() {
+  try {
+    const userId = await requireUser();
+    const db = readDb();
+    return NextResponse.json({
+      friends: db.friends.filter((f) => f.ownerUserId === userId),
+    });
+  } catch (e) {
+    if (e instanceof AuthError) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    console.error("friends GET error:", e);
+    return NextResponse.json({ error: "operation_failed" }, { status: 500 });
+  }
 }
 
 export async function POST(req: Request) {
   try {
+    const userId = await requireUser();
     const body = await req.json();
-    const userId = String(body.userId || "u_default");
     const friendName = String(body.friendName || "").trim();
     const friendPhone = String(body.friendPhone || "").trim() || undefined;
     if (!friendName) {
@@ -21,6 +29,11 @@ export async function POST(req: Request) {
     }
 
     const db = readDb();
+    const current = db.friends.filter((f) => f.ownerUserId === userId).length;
+    if (current >= MAX_FRIENDS_PER_USER) {
+      return NextResponse.json({ error: "friends_cap_reached" }, { status: 400 });
+    }
+
     const handle =
       String(body.friendHandle || "")
         .trim()
@@ -52,10 +65,9 @@ export async function POST(req: Request) {
       friend: entry,
       friends: db.friends.filter((f) => f.ownerUserId === userId),
     });
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Could not add friend" },
-      { status: 500 }
-    );
+  } catch (e) {
+    if (e instanceof AuthError) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    console.error("friends POST error:", e);
+    return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }
 }

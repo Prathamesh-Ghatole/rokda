@@ -41,6 +41,58 @@ const LEDGER_ENTRIES = [
 
 const LANDING_MUMMY_AUDIO = "/audio/landing-mummy-call.mp3";
 
+function UserCountChip() {
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/stats/user-count")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        if (typeof data.count === "number") setCount(data.count);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (count === null) return null;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        padding: "4px 10px",
+        background: "rgba(255,255,255,0.1)",
+        color: "#ffffff",
+        border: "1px solid rgba(255,255,255,0.25)",
+        borderRadius: 999,
+        fontFamily: "var(--font-mono)",
+        fontWeight: 600,
+        fontSize: 11,
+        letterSpacing: "0.02em",
+      }}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: "50%",
+          background: "var(--accent-emerald)",
+          flexShrink: 0,
+        }}
+      />
+      <span>{count.toLocaleString("en-IN")} users tried</span>
+    </div>
+  );
+}
+
 export default function LandingPage() {
   const [activePersona, setActivePersona] = useState<PersonaId>("vasooli");
   const [roastIdx, setRoastIdx] = useState(0);
@@ -290,10 +342,16 @@ export default function LandingPage() {
                 GPay khola? Zepto kholi? <strong style={{ color: "var(--ink)" }}>Bhai PIN se pehle aa jaata hai.</strong> Har ₹18 ki chai bhi hisaab mein.
               </p>
               <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 28 }}>
-                <Link href="/app" className="cta-slab">
+                <button
+                  type="button"
+                  className="cta-slab"
+                  disabled
+                  style={{ opacity: 0.55, cursor: "not-allowed" }}
+                  title="APK jald aayega"
+                >
                   <Download size={16} />
-                  Install karo. Barbaadi band.
-                </Link>
+                  Install karo · Coming soon
+                </button>
                 <Link href="/app" className="cta-slab ghost">
                   Pehle dekh <ArrowRight size={16} />
                 </Link>
@@ -566,14 +624,14 @@ export default function LandingPage() {
 
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10, marginTop: 20, paddingLeft: 14 }}>
                   <Link href="/app" className="cta-mini">
-                    Try now!!
+                    Bhai ko sun
                   </Link>
                   <button
                     type="button"
                     onClick={handleTriggerMummyDemo}
                     className="text-link"
                   >
-                    Replay mummy call
+                    Replay Mummy ka call
                   </button>
                 </div>
               </div>
@@ -698,8 +756,8 @@ export default function LandingPage() {
           </div>
           <div className="notice-body">
             <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--ink-2)" }}>
-              <strong style={{ color: "var(--ink)" }}>Banks stopped sending SMS alerts for UPI spends under ₹500.</strong>{" "}
-              SMS-only trackers miss ₹18 tapri, ₹125 snacks, and ₹420 food orders. Rokda catches every ₹1+ spend via mandatory bank email alerts and app notifications.
+              <strong style={{ color: "var(--ink)" }}>RBI bola: ₹500 se kam ka UPI? Bank ab SMS nahi karega.</strong>{" "}
+              SMS pe chalne wale tracker ₹18 chai, ₹125 snack, ₹420 Swiggy chup-chaap chhod dete hain. Rokda har ₹1 pakadta hai, email alert aur app notification dono se.
             </p>
           </div>
         </div>
@@ -882,8 +940,9 @@ export default function LandingPage() {
       )}
 
       <footer style={{ marginTop: "auto", borderTop: "1.5px solid var(--border-ink)", color: "var(--ink-muted)", padding: "20px", textAlign: "center", fontSize: 13, fontWeight: 600 }}>
-        Rokda. Save what you meant to.
+        Rokda. Ruk. Soch. Bacha.
       </footer>
+
     </div>
   );
 }

@@ -1,10 +1,18 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { ScanLine, Check, UserPlus, Camera, Pencil, Hourglass } from "lucide-react";
+import { ScanLine, Check, UserPlus, Camera, Pencil, Hourglass, Search } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { Rupee } from "@/components/Rupee";
 import { NoteGaddiIcon } from "@/components/NoteGaddiIcon";
+import { ScanCamera } from "@/components/ScanCamera";
+import { UserSearchModal, type RokdaUserHit } from "@/components/UserSearchModal";
+
+interface SelectedFriend {
+  name: string;
+  rokdaUserId?: string;
+  handle?: string;
+}
 
 interface ReceiptItem {
   name: string;
@@ -12,13 +20,8 @@ interface ReceiptItem {
 }
 
 const DEFAULT_RECEIPT = {
-  title: "Bawarchi Biryani & Chai",
-  items: [
-    { name: "Hyderabadi Chicken Biryani (2×)", priceInr: 760 },
-    { name: "Tandoori Roti & Butter Chicken", priceInr: 680 },
-    { name: "Cold Drinks", priceInr: 200 },
-    { name: "Masala Chai (4×)", priceInr: 160 },
-  ] as ReceiptItem[],
+  title: "",
+  items: [] as ReceiptItem[],
 };
 
 function ReceiptTearEdge() {
@@ -48,9 +51,12 @@ export default function VasooliPage() {
   const [editMode, setEditMode] = useState(false);
   const [rawPaste, setRawPaste] = useState("");
   const [scanning, setScanning] = useState(false);
-  const [selectedFriends, setSelectedFriends] = useState<string[]>(["Prathamesh", "Rahul", "Aman"]);
+  const [selectedFriends, setSelectedFriends] = useState<SelectedFriend[]>([]);
   const [newFriendName, setNewFriendName] = useState("");
   const [addingFriend, setAddingFriend] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [inviteToast, setInviteToast] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const totalInr = items.reduce((sum, it) => sum + it.priceInr, 0);
@@ -62,7 +68,11 @@ export default function VasooliPage() {
   const pendingTotalAll = pendingFriendsAll.reduce((sum, f) => sum + f.shareInr, 0);
 
   const toggleSelectFriend = (name: string) => {
-    setSelectedFriends((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
+    setSelectedFriends((prev) => {
+      const hit = prev.find((f) => f.name === name);
+      if (hit) return prev.filter((f) => f.name !== name);
+      return [...prev, { name }];
+    });
   };
 
   const handleAddFriend = async (e: React.FormEvent) => {
@@ -70,9 +80,24 @@ export default function VasooliPage() {
     const clean = newFriendName.trim();
     if (!clean) return;
     await addFriend(clean);
-    setSelectedFriends((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+    setSelectedFriends((prev) =>
+      prev.some((f) => f.name === clean) ? prev : [...prev, { name: clean }]
+    );
     setNewFriendName("");
     setAddingFriend(false);
+  };
+
+  const handlePickRokdaUser = (u: RokdaUserHit) => {
+    const display = u.name || u.handle;
+    setSelectedFriends((prev) => {
+      if (prev.some((f) => f.rokdaUserId === u.id)) return prev;
+      // Avoid duplicate display name collisions with manual entries.
+      const dedupName = prev.some((f) => f.name === display && !f.rokdaUserId)
+        ? `${display} (@${u.handle})`
+        : display;
+      return [...prev, { name: dedupName, rokdaUserId: u.id, handle: u.handle }];
+    });
+    setSearchOpen(false);
   };
 
   const handleParseCustomBill = async () => {
@@ -101,10 +126,11 @@ export default function VasooliPage() {
     }
   };
 
-  const handleCreateSplit = () => {
-    const participants = ["You", ...selectedFriends];
+  const handleCreateSplit = async () => {
+    const participants = ["You", ...selectedFriends.map((f) => f.name)];
+    const splitTitle = receiptTitle || "Group Bill";
     addSplit({
-      title: receiptTitle || "Group Bill",
+      title: splitTitle,
       totalInr,
       friends: participants.map((name, idx) => ({
         name,
@@ -112,6 +138,44 @@ export default function VasooliPage() {
         paid: idx === 0,
       })),
     });
+
+    // Fire invites for Rokda users (non-manual friends) so they land in Track J's inbox.
+    const rokdaTargets = selectedFriends
+      .filter((f) => f.rokdaUserId && f.handle)
+      .map((f) => ({
+        targetUserId: f.rokdaUserId as string,
+        targetHandle: f.handle as string,
+        shareInr: perHeadLive,
+      }));
+
+    if (rokdaTargets.length > 0) {
+      const clientSplitId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `s_${Date.now()}`;
+      try {
+        const res = await fetch("/api/splits/invite", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            splitId: clientSplitId,
+            splitTitle,
+            totalInr,
+            targets: rokdaTargets,
+          }),
+        });
+        if (res.ok) {
+          setInviteToast(`Invites bhej diye: ${rokdaTargets.length} Rokda user${rokdaTargets.length === 1 ? "" : "s"} ko`);
+          setTimeout(() => setInviteToast(null), 3200);
+        } else {
+          setInviteToast("Invite bhejne mein gadbad hui");
+          setTimeout(() => setInviteToast(null), 3200);
+        }
+      } catch {
+        setInviteToast("Network gadbad, invite nahi gaya");
+        setTimeout(() => setInviteToast(null), 3200);
+      }
+    }
   };
 
   const origin = typeof window !== "undefined" ? window.location.origin : "https://rokda-nu.vercel.app";
@@ -132,47 +196,33 @@ export default function VasooliPage() {
           className="duo-btn"
           style={{ padding: "8px 12px", fontSize: 12 }}
           disabled={scanning}
-          onClick={() => fileInputRef.current?.click()}
+          onClick={() => setCameraOpen(true)}
         >
           <Camera size={14} /> {scanning ? "Scanning..." : "Scan Photo"}
         </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*,.pdf"
-          capture="environment"
-          style={{ display: "none" }}
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            setScanning(true);
-            try {
-              const form = new FormData();
-              form.append("file", file);
-              const res = await fetch("/api/scan-bill", { method: "POST", body: form });
-              const data = await res.json();
-              if (data?.title) setReceiptTitle(String(data.title));
-              if (Array.isArray(data?.items) && data.items.length > 0) {
-                setItems(data.items);
-              } else if (data?.totalInr) {
-                setItems([{ name: "Bill Total", priceInr: Number(data.totalInr) }]);
-              }
-            } catch {
-              setReceiptTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 28) || "Scanned Receipt");
-            } finally {
-              setScanning(false);
-              e.target.value = "";
-            }
-          }}
-        />
       </div>
+
+      <ScanCamera
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onResult={(data) => {
+          if (data.title) setReceiptTitle(String(data.title));
+          if (Array.isArray(data.items) && data.items.length > 0) {
+            setItems(data.items);
+          } else if (data.totalInr) {
+            setItems([{ name: "Bill Total", priceInr: Number(data.totalInr) }]);
+          }
+        }}
+      />
 
       {/* Thermal Receipt Card: 0 radius, solid hairline, perforated SVG tear-off bottom */}
       <section className="card" style={{ padding: 15 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
             <ScanLine size={17} color="var(--accent-emerald)" />
-            <span className="card-title" style={{ fontSize: 15.5 }}>{receiptTitle}</span>
+            <span className="card-title" style={{ fontSize: 15.5 }}>
+              {receiptTitle || "Koi bill nahi hai"}
+            </span>
           </div>
           <button
             type="button"
@@ -193,7 +243,29 @@ export default function VasooliPage() {
           </button>
         </div>
 
-        {editMode ? (
+        {items.length === 0 && !editMode ? (
+          <div
+            style={{
+              padding: "28px 14px",
+              textAlign: "center",
+              color: "var(--ink-muted)",
+              border: "1.5px dashed var(--border-ink)",
+              borderRadius: 2,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <Camera size={22} color="var(--accent-emerald)" />
+            <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 13.5, color: "var(--ink)" }}>
+              Scan Photo tap kar
+            </div>
+            <div style={{ fontSize: 11.5 }}>
+              Bill scan hoga, items + total apne aap aa jayenge. Phir friends ke saath split kar.
+            </div>
+          </div>
+        ) : editMode ? (
           <div style={{ marginBottom: 14 }}>
             <textarea
               className="input-box"
@@ -261,32 +333,51 @@ export default function VasooliPage() {
           </div>
         )}
 
-        {/* Friends Picker (1-Tap Saved Friends + Add Friend) */}
+        {/* Friends Picker (Saved pills + Rokda search + manual fallback) */}
         <div style={{ marginBottom: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
             <span className="card-title" style={{ fontSize: 13 }}>Split with</span>
-            <button
-              type="button"
-              onClick={() => setAddingFriend((a) => !a)}
-              style={{
-                background: "none",
-                border: "none",
-                color: "var(--accent-emerald-deep)",
-                fontSize: 12,
-                fontWeight: 800,
-                cursor: "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-              }}
-            >
-              <UserPlus size={13} /> Add Friend
-            </button>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: "var(--accent-emerald-deep)",
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                <Search size={13} /> Rokda users
+              </button>
+              <button
+                type="button"
+                onClick={() => setAddingFriend((a) => !a)}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: "var(--ink-muted)",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                <UserPlus size={13} /> + manual
+              </button>
+            </div>
           </div>
 
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {state.friends.map((f) => {
-              const active = selectedFriends.includes(f.friendName);
+              const active = selectedFriends.some((sf) => sf.name === f.friendName);
               return (
                 <button
                   key={f.id}
@@ -300,6 +391,22 @@ export default function VasooliPage() {
                 </button>
               );
             })}
+            {selectedFriends
+              .filter((sf) => sf.rokdaUserId && !state.friends.some((f) => f.friendName === sf.name))
+              .map((sf) => (
+                <button
+                  key={sf.rokdaUserId}
+                  type="button"
+                  onClick={() =>
+                    setSelectedFriends((prev) => prev.filter((p) => p.rokdaUserId !== sf.rokdaUserId))
+                  }
+                  className="tag green"
+                  style={{ cursor: "pointer" }}
+                  title={`@${sf.handle}`}
+                >
+                  ✓ {sf.name}
+                </button>
+              ))}
           </div>
 
           {addingFriend && (
@@ -417,6 +524,41 @@ export default function VasooliPage() {
           })}
         </div>
       </section>
+
+      <UserSearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onSelect={handlePickRokdaUser}
+        alreadySelectedIds={selectedFriends
+          .map((f) => f.rokdaUserId)
+          .filter((id): id is string => Boolean(id))}
+      />
+
+      {inviteToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: "fixed",
+            left: "50%",
+            bottom: 90,
+            transform: "translateX(-50%)",
+            background: "var(--ink)",
+            color: "var(--bg-card)",
+            fontSize: 12.5,
+            fontWeight: 700,
+            padding: "10px 14px",
+            border: "2.5px solid var(--ink)",
+            borderRadius: 2,
+            boxShadow: "4px 4px 0 var(--accent-emerald)",
+            zIndex: 80,
+            maxWidth: 360,
+            textAlign: "center",
+          }}
+        >
+          {inviteToast}
+        </div>
+      )}
     </>
   );
 }

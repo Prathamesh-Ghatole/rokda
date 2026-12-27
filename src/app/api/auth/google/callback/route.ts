@@ -1,5 +1,23 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { readDb, writeDb } from "@/lib/db";
+import {
+  incrementFirestoreUserCount,
+  incrementUserCount,
+  readDb,
+  syncUserToFirestore,
+  writeDb,
+} from "@/lib/db";
+import { createSession } from "@/lib/session";
+
+const OAUTH_STATE_COOKIE = "rokda_oauth_state";
+
+function isSafeNext(next: string): boolean {
+  if (!next.startsWith("/")) return false;
+  if (next.startsWith("//")) return false;
+  if (next.includes("\\")) return false;
+  if (next.includes(":")) return false;
+  return true;
+}
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -9,12 +27,29 @@ export async function GET(req: Request) {
 
   let refHandle = "";
   let nextPath = "/app";
+  let stateNonce = "";
   try {
     const parsed = JSON.parse(Buffer.from(stateRaw, "base64url").toString("utf8"));
     if (typeof parsed.ref === "string") refHandle = parsed.ref.trim().toLowerCase();
-    if (typeof parsed.next === "string" && parsed.next.startsWith("/")) nextPath = parsed.next;
+    if (typeof parsed.next === "string" && isSafeNext(parsed.next)) nextPath = parsed.next;
+    if (typeof parsed.nonce === "string") stateNonce = parsed.nonce;
   } catch {
-    // Ignore malformed state
+    // Malformed state: treat as invalid below
+  }
+
+  const cookieStore = await cookies();
+  const cookieNonce = cookieStore.get(OAUTH_STATE_COOKIE)?.value || "";
+  // Always clear the state cookie after use
+  cookieStore.set(OAUTH_STATE_COOKIE, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
+
+  if (!stateNonce || !cookieNonce || stateNonce !== cookieNonce) {
+    return NextResponse.redirect(`${origin}/settings?oauth_error=invalid_state`);
   }
 
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -62,7 +97,9 @@ export async function GET(req: Request) {
     }
 
     const db = readDb();
-    let user = db.users.find((u) => u.email.toLowerCase() === email);
+    const existingUser = db.users.find((u) => u.email.toLowerCase() === email);
+    const isNewUser = !existingUser;
+    let user = existingUser;
     const now = new Date().toISOString();
 
     if (!user) {
@@ -122,23 +159,23 @@ export async function GET(req: Request) {
       }
     }
 
-    writeDb(db);
+    await writeDb(db);
+    if (isNewUser) {
+      await incrementUserCount();
+    }
+    try {
+      await syncUserToFirestore(user);
+      if (isNewUser) {
+        await incrementFirestoreUserCount();
+      }
+    } catch (fbErr) {
+      console.warn("firestore user sync failed (non-fatal):", fbErr);
+    }
+    await createSession(user.id);
 
-    const sessionPayload = Buffer.from(
-      JSON.stringify({ id: user.id, name: user.name, email: user.email, handle: user.handle, avatarUrl: user.avatarUrl })
-    ).toString("base64url");
-
-    const response = NextResponse.redirect(`${origin}${nextPath}`);
-    response.cookies.set("rokda_session", sessionPayload, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: origin.startsWith("https://"),
-      path: "/",
-      maxAge: 60 * 60 * 24 * 30,
-    });
-
-    return response;
-  } catch {
+    return NextResponse.redirect(`${origin}${nextPath}`);
+  } catch (err) {
+    console.error("google callback error:", err);
     return NextResponse.redirect(`${origin}/settings?oauth_error=unexpected`);
   }
 }

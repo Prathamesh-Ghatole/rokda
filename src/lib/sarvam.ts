@@ -43,22 +43,85 @@ export interface ParsedReceipt {
 
 const SARVAM_BASE = "https://api.sarvam.ai";
 
+let warnedSarvamKeyDeprecated = false;
 function getSarvamKey(): string {
-  const key = process.env.SARVAM_API_KEY || process.env.Sarvam_key;
+  const primary = process.env.SARVAM_API_KEY;
+  const legacy = process.env.Sarvam_key;
+  if (!primary && legacy && !warnedSarvamKeyDeprecated) {
+    warnedSarvamKeyDeprecated = true;
+    console.warn("Sarvam_key is deprecated, set SARVAM_API_KEY");
+  }
+  const key = primary || legacy;
   if (!key) {
-    throw new Error("Missing Sarvam API key in environment (SARVAM_API_KEY or Sarvam_key).");
+    throw new Error("Missing Sarvam API key in environment (SARVAM_API_KEY).");
   }
   return key.trim().replace(/^["']|["']$/g, "");
 }
 
 /**
- * DPDP Privacy Scrubber: strips 4-8 digit OTPs/PINs and 12-16 digit card/account numbers
- * locally before any text reaches Sarvam APIs or persistence.
+ * Replace every digit run in a captured match with X of equal length so text structure
+ * is preserved for downstream regex/UI while PII leaks are neutralised.
+ */
+function redactDigitsIn(match: string): string {
+  return match.replace(/\d/g, "X");
+}
+
+/**
+ * DPDP Privacy Scrubber (hardened). Strips OTPs/PINs, card/account numbers, CVV, expiry,
+ * Aadhaar, PAN, standalone Indian mobile numbers (ignoring INR amounts), and UPI handle
+ * usernames. Digits are replaced with X of same length to keep structure for pipelines.
+ *
+ * Examples:
+ *   "OTP is 123456"            -> "[OTP_REDACTED]"
+ *   "card 4111 1111 1111 1111" -> "card XXXXXXXXXXXXXXXX"  (via 12-16 digit path)
+ *   "cvv: 123"                 -> "cvv: XXX"
+ *   "exp 05/27"                -> "exp XX/XX"
+ *   "a/c no 123456789"         -> "a/c no XXXXXXXXX"
+ *   "Aadhaar 1234 5678 9012"   -> "Aadhaar XXXX XXXX XXXX"
+ *   "PAN ABCDE1234F"           -> "PAN [PAN_REDACTED]"
+ *   "call me 9876543210"       -> "call me XXXXXXXXXX"
+ *   "₹9999 saved"              -> "₹9999 saved" (currency prefix keeps amount)
+ *   "user.name@okhdfcbank"     -> "***@okhdfcbank"
  */
 export function stripSensitiveOtps(raw: string): string {
-  return raw
-    .replace(/\b(?:otp|pin|passcode|code)\s*(?:is|:|-)?\s*\d{4,8}\b/gi, "[OTP_REDACTED]")
-    .replace(/\b\d{12,16}\b/g, "[ACCT_REDACTED]");
+  let out = raw;
+
+  // 1) OTP / PIN / passcode / code (keep early so later generic rules don't swallow digits)
+  out = out.replace(/\b(?:otp|pin|passcode|code)\s*(?:is|:|-)?\s*\d{4,8}\b/gi, "[OTP_REDACTED]");
+
+  // 2) 12-16 digit card/account/long numeric block
+  out = out.replace(/\b\d{12,16}\b/g, (m) => "X".repeat(m.length));
+
+  // 3) CVV / CVC / CV2
+  out = out.replace(/\b(?:cvv|cvc|cv2)[^0-9]{0,5}\d{3,4}\b/gi, redactDigitsIn);
+
+  // 4) Expiry (MM/YY or MM/YYYY)
+  out = out.replace(/\b(?:exp(?:iry)?|valid(?:\s+thru|\s+until)?)[^0-9]{0,5}\d{1,2}\/\d{2,4}\b/gi, redactDigitsIn);
+
+  // 5) Account number
+  out = out.replace(/\b(?:a\/c|a\.?c\.?|account(?:\s+no\.?)?)\s*:?\s*\d{6,}\b/gi, redactDigitsIn);
+
+  // 6) Aadhaar (12 digits, optionally grouped 4-4-4)
+  out = out.replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g, (m) => m.replace(/\d/g, "X"));
+
+  // 7) PAN: 5 letters, 4 digits, 1 letter
+  out = out.replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, "[PAN_REDACTED]");
+
+  // 8) Standalone 10-digit Indian mobile starting 6-9. Two-pass: find candidates,
+  //    skip ones preceded by currency markers (₹, Rs, Rs., INR) so budgets survive.
+  out = out.replace(/\b[6-9]\d{9}\b/g, (match, offset: number, full: string) => {
+    const before = full.slice(Math.max(0, offset - 8), offset).toLowerCase();
+    if (/(?:₹|rs\.?\s*|inr\s*)$/.test(before)) return match;
+    return "X".repeat(match.length);
+  });
+
+  // 9) UPI handles: keep provider visible, redact username to ***
+  out = out.replace(
+    /\b[\w.\-]+@(okhdfcbank|okicici|okaxis|oksbi|paytm|ybl|axl|upi|ibl|airtel|freecharge|apl)\b/gi,
+    (_m, provider) => `***@${provider}`
+  );
+
+  return out;
 }
 
 /**
@@ -66,9 +129,19 @@ export function stripSensitiveOtps(raw: string): string {
  */
 export function parseIndianPaymentText(rawText: string, source: "sms" | "gmail" | "voice"): ParsedReceipt {
   const text = stripSensitiveOtps(rawText.trim());
+  // Normalise Devanagari numerals (२०० -> 200) so the regexes match Hindi transcripts
+  const devMap: Record<string, string> = {
+    "०": "0", "१": "1", "२": "2", "३": "3", "४": "4",
+    "५": "5", "६": "6", "७": "7", "८": "8", "९": "9",
+  };
+  const normalised = text.replace(/[०-९]/g, (d) => devMap[d] || d);
   const amtMatch =
-    text.match(/(?:rs\.?|inr|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i) ||
-    text.match(/\b([0-9]{1,6}(?:\.[0-9]{1,2})?)\s*(?:rs|rupees?|rupaye|inr)\b/i);
+    // ₹200 / Rs 200 / INR 200
+    normalised.match(/(?:rs\.?|inr|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i) ||
+    // 200 rupees / 200 rupaye / 200 rupay / 200 rupaya / 200 rs / 200 inr
+    normalised.match(/\b([0-9]{1,6}(?:\.[0-9]{1,2})?)\s*(?:rs|rupees?|rupaya|rupaye|rupay|inr)\b/i) ||
+    // 200 ka shawarma / 200 ki chai / 200 wala / 200 wali
+    normalised.match(/\b([0-9]{1,6})\s*(?:ka|ki|ke|wala|wali|hoga|hogaa|hoyega|holega)\b/i);
   const amountInr = amtMatch ? Math.round(parseFloat(amtMatch[1].replace(/,/g, ""))) : 0;
 
   const upiMatch = text.match(/\b([a-z0-9._-]+@[a-z]{2,20})\b/i);

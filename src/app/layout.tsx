@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { RokdaProvider } from "@/lib/store";
 import { AppShell } from "@/components/AppShell";
@@ -6,6 +6,14 @@ import { AppShell } from "@/components/AppShell";
 export const metadata: Metadata = {
   title: "Rokda",
   description: "The Rokda App",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0f1714",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

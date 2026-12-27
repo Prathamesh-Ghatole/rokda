@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
+import { clearSession } from "@/lib/session";
 
 export async function POST() {
-  const response = NextResponse.json({ ok: true });
-  response.cookies.set("rokda_session", "", {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 0,
-  });
-  return response;
+  try {
+    await clearSession();
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("logout error:", err);
+    return NextResponse.json({ error: "operation_failed" }, { status: 500 });
+  }
 }

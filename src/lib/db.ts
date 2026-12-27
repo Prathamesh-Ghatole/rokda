@@ -14,6 +14,9 @@ export interface DbUser {
   email: string;
   avatarUrl?: string;
   ageGroup: AgeGroup;
+  ageYears?: number;
+  birthdayYmd?: string;
+  ageYearsFromGoogle?: boolean;
   profession: string;
   city: string;
   personaId: PersonaId;
@@ -23,6 +26,7 @@ export interface DbUser {
   savedInr: number;
   streakDays: number;
   createdAt: string;
+  clonedVoiceId?: string;
 }
 
 export interface DbFriend {
@@ -75,6 +79,8 @@ export interface RokdaDatabase {
   seenByUser: Record<string, string[]>;
   appOpensToday: Record<string, Record<string, number>>; // userId -> appName -> count
   lastMemeScrapeAt?: string;
+  sarvamSpend?: Record<string, number>; // YYYY-MM-DD UTC -> spent INR
+  userCount?: number; // Global unique sign-in count
 }
 
 const DB_DIR = path.join(process.cwd(), "data");
@@ -171,10 +177,16 @@ function defaultSeed(): RokdaDatabase {
     contentBank: [],
     seenByUser: {},
     appOpensToday: {},
+    sarvamSpend: {},
+    userCount: 0,
   };
 }
 
 let memoryFallback: RokdaDatabase | null = null;
+
+export async function getDb(): Promise<RokdaDatabase> {
+  return readDb();
+}
 
 export function readDb(): RokdaDatabase {
   try {
@@ -191,13 +203,72 @@ export function readDb(): RokdaDatabase {
   }
 }
 
-export function writeDb(db: RokdaDatabase): void {
-  memoryFallback = db;
+let writeQueue: Promise<void> = Promise.resolve();
+
+export function writeDb(data: RokdaDatabase): Promise<void> {
+  memoryFallback = data;
+  writeQueue = writeQueue.then(async () => {
+    try {
+      if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
+      const tmp = DB_PATH + ".tmp";
+      await fs.promises.writeFile(tmp, JSON.stringify(data, null, 2), "utf8");
+      await fs.promises.rename(tmp, DB_PATH);
+    } catch (err) {
+      // Read-only serverless filesystems (e.g., Vercel) fall back to in-memory cache
+      console.error("db write failed:", err);
+    }
+  });
+  return writeQueue;
+}
+
+export async function incrementUserCount(): Promise<number> {
+  const db = readDb();
+  const next = (db.userCount ?? 0) + 1;
+  db.userCount = next;
+  await writeDb(db);
+  return next;
+}
+
+export async function syncUserToFirestore(user: DbUser): Promise<void> {
   try {
-    if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
-    fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2), "utf8");
-  } catch {
-    // On read-only serverless filesystems (e.g., Vercel), gracefully fall back to in-memory cache
+    const { getAdminFirestore } = await import("./firebase-admin");
+    const fs = getAdminFirestore();
+    await fs.collection("users").doc(user.id).set(
+      {
+        id: user.id,
+        handle: user.handle,
+        name: user.name,
+        email: user.email.toLowerCase(),
+        avatarUrl: user.avatarUrl || null,
+        createdAt: user.createdAt,
+        fcmTokens: [],
+      },
+      { merge: true }
+    );
+
+    const { FieldValue } = await import("firebase-admin/firestore");
+    await fs.doc("appMeta/global").set(
+      {
+        userCount: FieldValue.increment(0),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn("syncUserToFirestore failed (non-fatal):", err);
+  }
+}
+
+export async function incrementFirestoreUserCount(): Promise<number> {
+  try {
+    const { getAdminFirestore } = await import("./firebase-admin");
+    const { FieldValue } = await import("firebase-admin/firestore");
+    const fs = getAdminFirestore();
+    await fs.doc("appMeta/global").set({ userCount: FieldValue.increment(1) }, { merge: true });
+    const snap = await fs.doc("appMeta/global").get();
+    return (snap.data()?.userCount as number) || 1;
+  } catch (err) {
+    console.warn("incrementFirestoreUserCount failed (non-fatal):", err);
+    return 0;
   }
 }
 

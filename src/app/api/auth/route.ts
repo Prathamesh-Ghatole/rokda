@@ -1,34 +1,28 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { readDb, writeDb, type DbUser } from "@/lib/db";
 import { CURATED_CONTENT_BANK } from "@/lib/content-bank";
+import { createSession, readSession } from "@/lib/session";
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("rokda_session")?.value;
-
-  let sessionUser: { id: string; name: string; email: string; handle: string; avatarUrl?: string } | null = null;
-  if (sessionCookie) {
-    try {
-      sessionUser = JSON.parse(Buffer.from(sessionCookie, "base64url").toString("utf8"));
-    } catch {
-      sessionUser = null;
-    }
+export async function GET() {
+  const session = await readSession();
+  if (!session) {
+    return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
   }
 
-  const email = (sessionUser?.email || searchParams.get("email") || "").toLowerCase().trim();
   const db = readDb();
+  const user = db.users.find((u) => u.id === session.userId);
+  if (!user) {
+    return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+  }
 
-  const user = (email ? db.users.find((u) => u.email.toLowerCase() === email) : db.users[0]) ?? db.users[0];
   const friends = db.friends.filter((f) => f.ownerUserId === user.id);
   const transactions = db.transactions.filter((t) => t.userId === user.id).slice(0, 30);
   const splits = db.splits.filter((s) => s.ownerUserId === user.id);
 
   return NextResponse.json({
-    authenticated: Boolean(sessionUser),
+    authenticated: true,
     googleConfigured: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
-    user: sessionUser ? { ...user, ...sessionUser } : user,
+    user,
     friends,
     transactions,
     splits,
@@ -78,7 +72,6 @@ export async function POST(req: Request) {
       if (body.city) user.city = String(body.city);
     }
 
-    // Viral Invite Loop: if invited via /join?ref=<senderHandle>, auto-add sender <-> receiver as friends!
     let invitedBy: string | null = null;
     if (refHandle) {
       const sender = db.users.find((u) => u.handle.toLowerCase() === refHandle);
@@ -117,15 +110,15 @@ export async function POST(req: Request) {
     }
 
     writeDb(db);
+    await createSession(user.id);
+
     return NextResponse.json({
       user: user as DbUser,
       invitedBy,
       friends: db.friends.filter((f) => f.ownerUserId === user!.id),
     });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Auth failed" },
-      { status: 500 }
-    );
+    console.error("auth error:", err);
+    return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }
 }

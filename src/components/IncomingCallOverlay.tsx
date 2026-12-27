@@ -191,6 +191,12 @@ export function IncomingCallOverlay() {
       aria-modal="true"
       aria-label="Simulated call from Rokda Bhai, not a real call"
       className="incoming-call-screen"
+      style={{
+        paddingTop: "calc(env(safe-area-inset-top) + 12px)",
+        paddingBottom: "calc(env(safe-area-inset-bottom) + 12px)",
+        paddingLeft: "env(safe-area-inset-left)",
+        paddingRight: "env(safe-area-inset-right)",
+      }}
     >
       <div style={{ textAlign: "center", paddingTop: 28 }}>
         <div

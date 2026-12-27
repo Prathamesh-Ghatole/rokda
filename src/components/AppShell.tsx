@@ -9,6 +9,22 @@ import { MascotAvatar } from "./MascotAvatar";
 import { NoteGaddiIcon } from "./NoteGaddiIcon";
 import { OnboardingGate } from "./OnboardingGate";
 import { IncomingCallOverlay } from "./IncomingCallOverlay";
+import { VoiceCaptureProvider } from "./VoiceCapture";
+import { InviteBell } from "./InviteBell";
+
+async function initNativeShell() {
+  if (typeof window === "undefined") return;
+  try {
+    const { Capacitor } = await import("@capacitor/core");
+    if (!Capacitor.isNativePlatform()) return;
+    const { StatusBar, Style } = await import("@capacitor/status-bar");
+    await StatusBar.setOverlaysWebView({ overlay: false });
+    await StatusBar.setBackgroundColor({ color: "#0f1714" });
+    await StatusBar.setStyle({ style: Style.Dark });
+  } catch {
+    // Capacitor not available in web — safe to ignore.
+  }
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -28,6 +44,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [speaking, setSpeaking] = useState(false);
   const [lockoutLeftSec, setLockoutLeftSec] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    initNativeShell();
+  }, []);
 
   useEffect(() => {
     const until = popup?.lockoutUntilMs;
@@ -104,7 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return Array.from(new Set([...fromHistory, ...contextual])).slice(0, 4);
   }, [state.habits, popup?.amountInr]);
 
-  if (pathname === "/" || pathname.startsWith("/join")) {
+  if (pathname === "/" || pathname.startsWith("/join") || pathname === "/app") {
     return <>{children}</>;
   }
 
@@ -119,22 +139,75 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
+    <VoiceCaptureProvider>
+    <div
+      className="app-shell"
+      style={{
+        position: "relative",
+        paddingLeft: "env(safe-area-inset-left)",
+        paddingRight: "env(safe-area-inset-right)",
+      }}
+    >
+      <header
+        className="topbar"
+        style={{
+          paddingTop: "calc(env(safe-area-inset-top) + 10px)",
+        }}
+      >
         <Link href="/app" className="brand-mark">
           <NoteGaddiIcon size={24} />
           {t.brand}
         </Link>
 
-        <Link href="/settings" className="icon-btn" aria-label="Profile">
-          <User size={13} />
-          {state.signedIn ? state.userName.split(" ")[0] : "Profile"}
-        </Link>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+          <InviteBell />
+          <Link
+            href="/settings"
+            aria-label="Profile"
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: "50%",
+              background: state.userAvatarUrl ? "transparent" : "var(--accent-emerald)",
+              color: "#ffffff",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              overflow: "hidden",
+              border: "1.5px solid var(--ink)",
+              fontFamily: "var(--font-display)",
+              fontWeight: 800,
+              fontSize: 13,
+              textDecoration: "none",
+              flexShrink: 0,
+            }}
+          >
+            {state.signedIn && state.userAvatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={state.userAvatarUrl}
+                alt=""
+                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                referrerPolicy="no-referrer"
+              />
+            ) : state.signedIn && state.userName ? (
+              state.userName.trim().charAt(0).toUpperCase()
+            ) : (
+              <User size={14} />
+            )}
+          </Link>
+        </div>
       </header>
 
       <main className="page-body">{children}</main>
 
-      <nav className="bottom-nav" aria-label="Primary Navigation">
+      <nav
+        className="bottom-nav"
+        aria-label="Primary Navigation"
+        style={{
+          paddingBottom: "calc(env(safe-area-inset-bottom) + 10px)",
+        }}
+      >
         <Link href="/app" className={`nav-item ${pathname === "/app" ? "active" : ""}`}>
           <Home size={18} strokeWidth={pathname === "/app" ? 2.6 : 2} />
           <span>{t.navHome}</span>
@@ -153,12 +226,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div
           className="bhai-popup step-in"
           style={{
-            position: "fixed",
-            top: 14,
-            left: "50%",
-            transform: "translateX(-50%)",
-            width: "calc(100% - 24px)",
-            maxWidth: 416,
+            position: "absolute",
+            top: "calc(env(safe-area-inset-top) + 14px)",
+            left: 12,
+            right: 12,
             zIndex: 60,
           }}
         >
@@ -203,7 +274,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     }}
                   >
                     {state.voiceRoastsEnabled ? <Volume2 size={12} /> : <VolumeX size={12} />}
-                    {state.voiceRoastsEnabled ? (speaking ? "Speaking" : "Voice ON") : "Muted"}
+                    {state.voiceRoastsEnabled ? (speaking ? "Bol raha hai" : "Awaaz chaalu") : "Chup"}
                   </button>
                   <button
                     onClick={() => {
@@ -276,7 +347,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <input
                     className="input-box"
                     style={{ padding: "7px 10px", fontSize: 12 }}
-                    placeholder="What was it for?"
+                    placeholder="Kis cheez ka tha?"
                     value={customLabel}
                     onChange={(e) => setCustomLabel(e.target.value)}
                     autoFocus
@@ -327,5 +398,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <IncomingCallOverlay />
     </div>
+    </VoiceCaptureProvider>
   );
 }

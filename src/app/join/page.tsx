@@ -59,14 +59,13 @@ function JoinContent() {
           </div>
         </div>
 
-        <button
-          type="button"
-          disabled
+        <a
+          href={`/api/auth/google?ref=${encodeURIComponent(refHandle)}&next=/vasooli`}
           className="duo-btn ghost"
-          style={{ width: "100%", padding: "12px 16px", fontSize: 14, marginBottom: 12, opacity: 0.58, cursor: "not-allowed" }}
+          style={{ width: "100%", padding: "12px 16px", fontSize: 14, marginBottom: 12, textDecoration: "none" }}
         >
-          <GoogleGIcon /> Continue with Google · Coming soon
-        </button>
+          <GoogleGIcon /> Sign in with Google
+        </a>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
           <div style={{ flex: 1, height: 1, background: "var(--border-ink)" }} />

@@ -1,13 +1,38 @@
 import { NextResponse } from "next/server";
 import { generateGharWaliCallLine, synthesizeWithClonedVoice } from "@/lib/sarvam";
+import { AuthError, requireUser } from "@/lib/requireUser";
+import { sanitizePromptInput } from "@/lib/sanitize";
+import { readDb } from "@/lib/db";
+import {
+  BudgetExhaustedError,
+  budgetExhaustedBody,
+  chargeBudget,
+  checkBudget,
+} from "@/lib/sarvamBudget";
 
 export async function POST(req: Request) {
   try {
+    const userId = await requireUser();
+    // Need headroom for LLM line + TTS synth.
+    await checkBudget("reasoning_105b");
+    await checkBudget("bulbul_tts");
+
     const body = await req.json();
-    const voiceId = String(body.voiceId || "").trim();
     const caller = body.caller === "papa" ? "papa" : "mummy";
     const mood = body.mood === "angry" ? "angry" : "concerned";
-    const fallbackText = String(body.fallbackText || "").trim();
+    const fallbackText = sanitizePromptInput(body.fallbackText, 400);
+    const nickname = sanitizePromptInput(body.nickname, 40);
+    const catchphrase = sanitizePromptInput(body.catchphrase, 40);
+    const appName = sanitizePromptInput(body.appName, 40);
+    const goalName = sanitizePromptInput(body.goalName, 40);
+    const reason = sanitizePromptInput(body.reason, 40) || "impulse_spend";
+    const langCode = sanitizePromptInput(body.langCode, 10) || "hi-IN";
+
+    // IDOR hardening: ignore any client-supplied voiceId. Use the signed-in
+    // user's cloned voice from the DB.
+    const db = readDb();
+    const user = db.users.find((u) => u.id === userId);
+    const voiceId = user?.clonedVoiceId || "";
 
     let line = fallbackText;
     if (!body.useExactText) {
@@ -15,18 +40,21 @@ export async function POST(req: Request) {
         line = await generateGharWaliCallLine({
           caller,
           mood,
-          nickname: body.nickname ? String(body.nickname) : undefined,
-          catchphrase: body.catchphrase ? String(body.catchphrase) : undefined,
-          appName: body.appName ? String(body.appName) : undefined,
+          nickname: nickname || undefined,
+          catchphrase: catchphrase || undefined,
+          appName: appName || undefined,
           amountInr: Number(body.amountInr || 0),
           weeklySpentInr: Number(body.weeklySpentInr || 0),
           weeklyBudgetInr: Number(body.weeklyBudgetInr || 1500),
-          goalName: body.goalName ? String(body.goalName) : undefined,
+          goalName: goalName || undefined,
           goalTargetInr: Number(body.goalTargetInr || 0),
           savedInr: Number(body.savedInr || 0),
-          reason: String(body.reason || "impulse_spend"),
+          reason,
         });
-      } catch {
+        await chargeBudget("reasoning_105b");
+      } catch (err) {
+        if (err instanceof BudgetExhaustedError) throw err;
+        console.warn("ghar-wali-call line fallback:", err);
         line = fallbackText || "Paisa bachaooo beta, rukh abhi ghar pe batati hu!";
       }
     }
@@ -38,11 +66,14 @@ export async function POST(req: Request) {
         const audio = await synthesizeWithClonedVoice({
           voiceId,
           text: line,
-          langCode: body.langCode ? String(body.langCode) : "hi-IN",
+          langCode,
         });
         audioBase64 = audio.audioBase64;
         mimeType = audio.mimeType;
-      } catch {
+        await chargeBudget("bulbul_tts");
+      } catch (err) {
+        if (err instanceof BudgetExhaustedError) throw err;
+        console.warn("ghar-wali-call tts fallback:", err);
         audioBase64 = null;
       }
     }
@@ -54,9 +85,11 @@ export async function POST(req: Request) {
       source: audioBase64 ? "live_cloned_voice" : "subtitle_only",
     });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Ghar Wali Awaz call generation failed" },
-      { status: 500 }
-    );
+    if (err instanceof AuthError)
+      return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    if (err instanceof BudgetExhaustedError)
+      return NextResponse.json(budgetExhaustedBody(err), { status: 429 });
+    console.error("ghar-wali-call error:", err);
+    return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }
 }

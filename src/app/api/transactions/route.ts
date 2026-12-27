@@ -1,38 +1,59 @@
 import { NextResponse } from "next/server";
 import { getAppCategory, readDb, writeDb } from "@/lib/db";
 import { parseIndianPaymentText } from "@/lib/sarvam";
+import { AuthError, requireUser } from "@/lib/requireUser";
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const userId = searchParams.get("userId") || "u_default";
-  const db = readDb();
-  return NextResponse.json({
-    transactions: db.transactions.filter((t) => t.userId === userId).slice(0, 40),
-  });
+const ALLOWED_SOURCES = new Set([
+  "manual",
+  "voice",
+  "sms",
+  "android_notification",
+  "upi_push",
+  "bank_push",
+  "gmail_sync",
+  "popup",
+]);
+
+function stripTags(s: string): string {
+  return s.replace(/[<>]/g, "");
 }
 
-/**
- * Automated transaction ingest endpoint (used by Android NotificationListenerService, Gmail sync, and voice).
- * Scrubs OTPs/card numbers via parseIndianPaymentText before storing.
- */
+export async function GET() {
+  try {
+    const userId = await requireUser();
+    const db = readDb();
+    return NextResponse.json({
+      transactions: db.transactions.filter((t) => t.userId === userId).slice(0, 40),
+    });
+  } catch (e) {
+    if (e instanceof AuthError) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    console.error("transactions GET error:", e);
+    return NextResponse.json({ error: "operation_failed" }, { status: 500 });
+  }
+}
+
 export async function POST(req: Request) {
   try {
+    const userId = await requireUser();
     const body = await req.json();
-    const userId = String(body.userId || "u_default");
-    const source = (body.source || "android_notification") as
+    const rawSource = String(body.source || "android_notification");
+    if (!ALLOWED_SOURCES.has(rawSource)) {
+      return NextResponse.json({ error: "invalid_source" }, { status: 400 });
+    }
+    const source = rawSource as
       | "android_notification"
       | "gmail_sync"
       | "voice"
       | "popup";
 
     let amountInr = Number(body.amountInr ?? 0);
-    let merchant = String(body.merchant || "").trim();
+    let merchant = stripTags(String(body.merchant || "").trim());
     let upiId = String(body.upiId || "").trim();
 
     if (body.rawNotificationText) {
       const parsed = parseIndianPaymentText(String(body.rawNotificationText), source === "gmail_sync" ? "gmail" : "sms");
       amountInr = amountInr || parsed.amountInr;
-      merchant = merchant || parsed.merchant;
+      merchant = merchant || stripTags(parsed.merchant);
       upiId = upiId || parsed.upiId || `${parsed.merchant.toLowerCase().replace(/[^a-z0-9]/g, "")}@upi`;
     }
 
@@ -42,7 +63,7 @@ export async function POST(req: Request) {
       userId,
       upiId: upiId || "merchant@upi",
       merchant: merchant || "UPI Payment",
-      label: String(body.label || merchant || "Spend").slice(0, 28),
+      label: stripTags(String(body.label || merchant || "Spend")).slice(0, 28),
       amountInr: Math.max(0, Math.round(amountInr)),
       appCategory: getAppCategory(merchant || upiId),
       source,
@@ -54,10 +75,9 @@ export async function POST(req: Request) {
     writeDb(db);
 
     return NextResponse.json({ transaction: tx });
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to save transaction" },
-      { status: 500 }
-    );
+  } catch (e) {
+    if (e instanceof AuthError) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    console.error("transactions POST error:", e);
+    return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }
 }

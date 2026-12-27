@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import type { AgeGroup } from "@/lib/sarvam";
+import { stripSensitiveOtps, type AgeGroup } from "@/lib/sarvam";
 import { getPersona, type PersonaConfig, type PersonaId } from "@/lib/personas";
 import { getUiCopy, type AppLang, type UiCopy } from "@/lib/i18n";
 import type { MascotMood } from "@/components/MascotAvatar";
@@ -122,6 +122,7 @@ export interface RokdaState {
   streakDays: number;
   goalName: string;
   goalTargetInr: number;
+  goalAmountInr: number;
   habits: HabitEntry[];
   friends: SavedFriend[];
   transactions: RecentTransaction[];
@@ -160,6 +161,7 @@ const DEFAULT_STATE: RokdaState = {
   streakDays: 4,
   goalName: "Goa Trip Goal",
   goalTargetInr: 7500,
+  goalAmountInr: 0,
   habits: [
     {
       id: "h1",
@@ -218,7 +220,116 @@ const DEFAULT_STATE: RokdaState = {
   recentRoasts: [],
 };
 
-const STORAGE_KEY = "rokda_state_v1";
+const LEGACY_STORAGE_KEY = "rokda_state_v1";
+const PREFS_KEY = "rokda_prefs_v1";
+const FIN_KEY = "rokda_fin_v1";
+const PII_KEY = "rokda_pii_v1";
+
+// Partition RokdaState across three localStorage keys by sensitivity.
+// Non-sensitive UI prefs.
+const PREFS_FIELDS = [
+  "onboarded",
+  "appLang",
+  "personaId",
+  "dailyBannerDismissedDay",
+  "nudgesPaused",
+  "voiceRoastsEnabled",
+  "gharWaliEnabled",
+  "gharWaliTestSeen",
+  "signedIn",
+] as const;
+
+// Financial data.
+const FIN_FIELDS = [
+  "transactions",
+  "habits",
+  "savedInr",
+  "monthlyBudgetInr",
+  "weeklyBudgetInr",
+  "watchedApps",
+  "skippedCount",
+  "streakDays",
+  "goalName",
+  "goalTargetInr",
+  "goalAmountInr",
+  "splits",
+  "callsFired",
+  "callsAccepted",
+  "callsDeclined",
+  "callsIgnored",
+  "gharWaliLastFiredByApp",
+  "recentRoasts",
+] as const;
+
+// Identity / PII.
+const PII_FIELDS = [
+  "userEmail",
+  "userName",
+  "userHandle",
+  "userId",
+  "userAvatarUrl",
+  "ageYears",
+  "ageGroup",
+  "profession",
+  "friends",
+  "mummyVoiceId",
+  "papaVoiceId",
+  "customCallerName",
+  "gharWaliNickname",
+  "gharWaliCatchphrase",
+] as const;
+
+function pick<K extends keyof RokdaState>(state: RokdaState, keys: readonly K[]): Partial<RokdaState> {
+  const out: Partial<RokdaState> = {};
+  for (const k of keys) {
+    out[k] = state[k];
+  }
+  return out;
+}
+
+function readSplitStorage(): Partial<RokdaState> | null {
+  try {
+    const prefsRaw = localStorage.getItem(PREFS_KEY);
+    const finRaw = localStorage.getItem(FIN_KEY);
+    const piiRaw = localStorage.getItem(PII_KEY);
+    if (!prefsRaw && !finRaw && !piiRaw) return null;
+    return {
+      ...(prefsRaw ? JSON.parse(prefsRaw) : {}),
+      ...(finRaw ? JSON.parse(finRaw) : {}),
+      ...(piiRaw ? JSON.parse(piiRaw) : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSplitStorage(state: RokdaState) {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(pick(state, PREFS_FIELDS)));
+    localStorage.setItem(FIN_KEY, JSON.stringify(pick(state, FIN_FIELDS)));
+    localStorage.setItem(PII_KEY, JSON.stringify(pick(state, PII_FIELDS)));
+  } catch {
+    // Ignore quota issues
+  }
+}
+
+function clearAllRokdaStorage() {
+  try {
+    for (const k of [LEGACY_STORAGE_KEY, PREFS_KEY, FIN_KEY, PII_KEY]) {
+      localStorage.removeItem(k);
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+// Scrub + clamp habit label to prevent raw transcripts / PII hitting persistence.
+function sanitizeHabitLabel(label: string | undefined, fallback: string): string {
+  const base = (label ?? "").toString();
+  const scrubbed = stripSensitiveOtps(base).trim();
+  const clipped = scrubbed.slice(0, 32).trim();
+  return clipped || fallback;
+}
 
 interface RokdaContextValue {
   state: RokdaState;
@@ -238,12 +349,22 @@ interface RokdaContextValue {
   acceptIncomingCall: () => void;
   declineIncomingCall: () => void;
   finishIncomingCall: () => void;
-  completeOnboarding: (ageGroup: AgeGroup, personaId: PersonaId, profession?: string, weeklyBudget?: number, ageYears?: number) => void;
+  completeOnboarding: (
+    ageGroup: AgeGroup,
+    personaId: PersonaId,
+    profession?: string,
+    weeklyBudget?: number,
+    ageYears?: number,
+    goalName?: string,
+    goalAmountInr?: number
+  ) => void;
   resetOnboarding: () => void;
   setPersonaId: (id: PersonaId) => void;
   setAgeGroup: (age: AgeGroup) => void;
   setProfession: (profession: string) => void;
   setWeeklyBudgetInr: (budget: number) => void;
+  setGoalName: (name: string) => void;
+  setGoalAmountInr: (amount: number) => void;
   toggleWatchedApp: (app: string) => void;
   setNudgesPaused: (paused: boolean) => void;
   setVoiceRoastsEnabled: (enabled: boolean) => void;
@@ -260,6 +381,7 @@ interface RokdaContextValue {
   triggerLivePopup: (mode: "gpay" | "swiggy" | "amazon" | "postspend" | "tapri" | "meme") => Promise<void>;
   dismissPopup: () => void;
   seedDemoData: () => void;
+  loginAsJohnDoe: () => void;
   wipeAllData: () => void;
 }
 
@@ -273,15 +395,28 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        setState((prev) => ({ ...prev, ...parsed }));
-      } else if (typeof navigator !== "undefined") {
-        // Default to Hinglish for Indian locales (en-IN, hi*, mr*), English otherwise
-        const lang = (navigator.language || "").toLowerCase();
-        const isIndianLocale = lang.startsWith("en-in") || lang.startsWith("hi") || lang.startsWith("mr");
-        setState((prev) => ({ ...prev, appLang: isIndianLocale ? "hinglish" : "en" }));
+      // Migration: if legacy single-blob key exists, split it into three and delete.
+      const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacyRaw) {
+        try {
+          const parsed = JSON.parse(legacyRaw) as Partial<RokdaState>;
+          const merged = { ...DEFAULT_STATE, ...parsed } as RokdaState;
+          writeSplitStorage(merged);
+          localStorage.removeItem(LEGACY_STORAGE_KEY);
+          setState((prev) => ({ ...prev, ...parsed }));
+        } catch {
+          localStorage.removeItem(LEGACY_STORAGE_KEY);
+        }
+      } else {
+        const split = readSplitStorage();
+        if (split) {
+          setState((prev) => ({ ...prev, ...split }));
+        } else if (typeof navigator !== "undefined") {
+          // Default to Hinglish for Indian locales (en-IN, hi*, mr*), English otherwise
+          const lang = (navigator.language || "").toLowerCase();
+          const isIndianLocale = lang.startsWith("en-in") || lang.startsWith("hi") || lang.startsWith("mr");
+          setState((prev) => ({ ...prev, appLang: isIndianLocale ? "hinglish" : "en" }));
+        }
       }
     } catch {
       // Ignore corrupt storage
@@ -294,39 +429,73 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!data) return;
-        setState((prev) => ({
-          ...prev,
-          ...(data.authenticated && data.user
+        setState((prev) => {
+          // Fresh sign-in detection: previously signed-out, now server says signed-in.
+          // Wipe the DEFAULT_STATE demo seeds so a new user sees real zeros, not demo data.
+          const isFreshSignIn = !prev.signedIn && data.authenticated === true;
+          const freshUserDefaults = isFreshSignIn
             ? {
-                onboarded: true,
-                signedIn: true,
-                userId: data.user.id,
-                userName: data.user.name,
-                userEmail: data.user.email,
-                userHandle: data.user.handle,
-                userAvatarUrl: data.user.avatarUrl,
+                habits: [],
+                transactions: [],
+                splits: [],
+                splitsHistoryShared: [],
+                recentRoasts: [],
+                streakDays: 0,
+                skippedCount: 0,
+                callsIgnored: 0,
+                savedInr: 0,
+                todaySpendInr: 0,
+                lastSpendAt: 0,
+                dailyBannerDismissedDay: "",
               }
-            : {}),
-          friends: Array.isArray(data.friends) && data.friends.length > 0 ? data.friends : prev.friends,
-          splits: Array.isArray(data.splits) && data.splits.length > 0 ? data.splits : prev.splits,
-        }));
+            : {};
+          return {
+            ...prev,
+            ...(data.authenticated && data.user
+              ? {
+                  // Do NOT force onboarded:true here — let the gate's `onboarded`
+                  // flag reflect whether the user actually walked through the
+                  // age/goal/budget/permission steps. Only completeOnboarding()
+                  // flips it to true.
+                  signedIn: true,
+                  userId: data.user.id,
+                  userName: data.user.name,
+                  userEmail: data.user.email,
+                  userHandle: data.user.handle,
+                  userAvatarUrl: data.user.avatarUrl,
+                }
+              : {}),
+            ...freshUserDefaults,
+            // Server-side data only overrides when it exists AND not a fresh wipe
+            friends: Array.isArray(data.friends) && data.friends.length > 0
+              ? data.friends
+              : isFreshSignIn ? [] : prev.friends,
+            splits: Array.isArray(data.splits) && data.splits.length > 0
+              ? data.splits
+              : isFreshSignIn ? [] : prev.splits,
+          };
+        });
       })
       .catch(() => {});
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore quota issues
-    }
+    writeSplitStorage(state);
   }, [state, hydrated]);
 
   const persona = getPersona(state.personaId);
   const t = getUiCopy(state.appLang);
 
-  const completeOnboarding = (ageGroup: AgeGroup, personaId: PersonaId, profession = "", weeklyBudget = 1500, ageYears?: number) => {
+  const completeOnboarding = (
+    ageGroup: AgeGroup,
+    personaId: PersonaId,
+    profession = "",
+    weeklyBudget = 1500,
+    ageYears?: number,
+    goalName?: string,
+    goalAmountInr?: number
+  ) => {
     setState((prev) => ({
       ...prev,
       onboarded: true,
@@ -335,6 +504,8 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       personaId,
       profession: profession.trim(),
       weeklyBudgetInr: weeklyBudget,
+      goalName: typeof goalName === "string" && goalName.trim().length > 0 ? goalName.trim() : prev.goalName,
+      goalAmountInr: typeof goalAmountInr === "number" && goalAmountInr > 0 ? Math.round(goalAmountInr) : prev.goalAmountInr,
     }));
   };
 
@@ -347,6 +518,10 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const setProfession = (profession: string) => setState((prev) => ({ ...prev, profession }));
   const setWeeklyBudgetInr = (weeklyBudgetInr: number) =>
     setState((prev) => ({ ...prev, weeklyBudgetInr: Math.max(100, Math.round(weeklyBudgetInr) || 1500) }));
+  const setGoalName = (goalName: string) =>
+    setState((prev) => ({ ...prev, goalName: goalName.slice(0, 40) }));
+  const setGoalAmountInr = (goalAmountInr: number) =>
+    setState((prev) => ({ ...prev, goalAmountInr: Math.max(0, Math.round(goalAmountInr) || 0) }));
   const setNudgesPaused = (nudgesPaused: boolean) => setState((prev) => ({ ...prev, nudgesPaused }));
   const setVoiceRoastsEnabled = (voiceRoastsEnabled: boolean) => setState((prev) => ({ ...prev, voiceRoastsEnabled }));
   const dismissDailyBanner = () =>
@@ -375,16 +550,19 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addHabit = (entry: Omit<HabitEntry, "id" | "lastSeen">) => {
+    const fallback = `misc · ₹${entry.amountInr}`;
+    const safeLabel = sanitizeHabitLabel(entry.label, fallback);
+    const safeEntry: Omit<HabitEntry, "id" | "lastSeen"> = { ...entry, label: safeLabel };
     setState((prev) => {
       const existing = prev.habits.find(
-        (h) => h.upiId.toLowerCase() === entry.upiId.toLowerCase() && h.amountInr === entry.amountInr
+        (h) => h.upiId.toLowerCase() === safeEntry.upiId.toLowerCase() && h.amountInr === safeEntry.amountInr
       );
       if (existing) {
         return {
           ...prev,
           habits: prev.habits.map((h) =>
             h.id === existing.id
-              ? { ...h, count: h.count + entry.count, label: entry.label || h.label, lastSeen: "Just now" }
+              ? { ...h, count: h.count + safeEntry.count, label: safeEntry.label || h.label, lastSeen: "Just now" }
               : h
           ),
         };
@@ -392,7 +570,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       return {
         ...prev,
         habits: [
-          { ...entry, id: `h_${Date.now()}`, lastSeen: "Just now" },
+          { ...safeEntry, id: `h_${Date.now()}`, lastSeen: "Just now" },
           ...prev.habits,
         ],
       };
@@ -458,7 +636,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     if (res.ok && data.user) {
       setState((prev) => ({
         ...prev,
-        onboarded: true,
+        // Keep prev.onboarded — only completeOnboarding() should flip it.
         signedIn: true,
         userId: data.user.id,
         userName: data.user.name,
@@ -849,9 +1027,29 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  const loginAsJohnDoe = () => {
+    // Bypass Google OAuth for demo: pretend John Doe is signed in,
+    // skip onboarding, and seed the full demo dataset (habits, txns, splits).
+    setState(() => ({
+      ...DEFAULT_STATE,
+      onboarded: true,
+      signedIn: true,
+    }));
+  };
+
   const wipeAllData = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setState({ ...DEFAULT_STATE, onboarded: true, habits: [], transactions: [], splits: [], savedInr: 0, streakDays: 0, recentRoasts: [] });
+    clearAllRokdaStorage();
+    setState({ ...DEFAULT_STATE, onboarded: false });
+    // Fire-and-forget server-side logout
+    try {
+      void fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    } catch {
+      // Ignore
+    }
+    // Force clean reload to clear any in-memory caches held by consumers
+    if (typeof window !== "undefined") {
+      window.location.href = "/";
+    }
   };
 
   return (
@@ -880,6 +1078,8 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         setAgeGroup,
         setProfession,
         setWeeklyBudgetInr,
+        setGoalName,
+        setGoalAmountInr,
         toggleWatchedApp,
         setNudgesPaused,
         setVoiceRoastsEnabled,
@@ -896,6 +1096,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         triggerLivePopup,
         dismissPopup,
         seedDemoData,
+        loginAsJohnDoe,
         wipeAllData,
       }}
     >

@@ -69,7 +69,7 @@ export const PERSONAS: PersonaConfig[] = [
     sampleRoasts: [
       "Kya re mamu, zyada paisa aa gaya kya tere paas?",
       "Phir ₹18?! Tere baap ko call karu kya? Jaldi bol!",
-      "Dekh raha hai Binod? ₹420 Swiggy pe uda raha hai mahine ke end me!",
+      "Dekh raha hai bhidu? ₹420 Swiggy pe uda raha hai mahine ke end me!",
       "Bhai 11:45 PM ko Zepto khol ke kaunsa startup bana raha hai tu?",
     ],
   },

@@ -1,18 +1,19 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { Mic, Square } from "lucide-react";
+import { Mic } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "@/components/MascotAvatar";
 import { Rupee } from "@/components/Rupee";
 import { NoteGaddiIcon } from "@/components/NoteGaddiIcon";
+import { useVoiceCapture } from "@/components/VoiceCapture";
 
 export default function BklPage() {
-  const { state, hydrated, persona, t, addHabit } = useRokda();
-  const [recording, setRecording] = useState(false);
-  const [voiceStatus, setVoiceStatus] = useState("");
+  const { state, hydrated, persona, t } = useRokda();
+  const { openVoice } = useVoiceCapture();
   const [brokeVerdict, setBrokeVerdict] = useState("");
   const [loadingVerdict, setLoadingVerdict] = useState(false);
+  const recentVerdictsRef = useRef<string[]>([]);
 
   const handleWhyBroke = async () => {
     setLoadingVerdict(true);
@@ -22,70 +23,32 @@ export default function BklPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          transactions: state.transactions.map((tx) => ({
+            label: tx.label,
+            merchant: tx.merchant,
+            amountInr: tx.amountInr,
+            createdAt: tx.createdAt,
+          })),
           habits: state.habits,
           totalSpent,
+          weeklyBudgetInr: state.weeklyBudgetInr,
           ageGroup: state.ageGroup,
           profession: state.profession,
           slang: persona.slangKey,
+          recentVerdicts: recentVerdictsRef.current,
         }),
       });
       const data = await res.json();
-      if (data?.verdict) setBrokeVerdict(String(data.verdict));
+      if (data?.verdict) {
+        const verdict = String(data.verdict);
+        setBrokeVerdict(verdict);
+        recentVerdictsRef.current = [verdict, ...recentVerdictsRef.current].slice(0, 5);
+      }
     } finally {
       setLoadingVerdict(false);
     }
   };
 
-  const mediaRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-
-  const toggleRecording = async () => {
-    if (recording && mediaRef.current) {
-      mediaRef.current.stop();
-      setRecording(false);
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
-      chunksRef.current = [];
-      mr.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-      mr.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        setVoiceStatus("Listening, go ahead...");
-        const form = new FormData();
-        form.append("audio", blob, "confession.webm");
-        try {
-          const res = await fetch("/api/voice", { method: "POST", body: form });
-          const data = await res.json();
-          if (data?.transcript) {
-            setVoiceStatus(`Heard: "${data.transcript}"`);
-            addHabit({
-              upiId: "voice.entry@upi",
-              label: data.transcript.slice(0, 32),
-              amountInr: data.amountInr || 50,
-              count: 1,
-              source: "voice",
-            });
-          } else {
-            setVoiceStatus(data?.error || "Could not hear clearly. Try again.");
-          }
-        } catch {
-          setVoiceStatus("Voice request failed. Check connection.");
-        }
-      };
-      mr.start();
-      mediaRef.current = mr;
-      setRecording(true);
-      setVoiceStatus("Speak now (e.g. '₹125 Monster liya')...");
-    } catch {
-      setVoiceStatus("Mic permission blocked in browser.");
-    }
-  };
 
   const totalRepeatBurn = state.habits.reduce((sum, h) => sum + h.amountInr * h.count, 0);
   const weeklyTxTotal = state.transactions.reduce((sum, tx) => sum + tx.amountInr, 0);
@@ -113,7 +76,7 @@ export default function BklPage() {
             Bahi-Khata Ledger
           </h1>
           <p style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>
-            Repeat leaks and recent spends in one place.
+            Jahan tera paisa bar-bar bhaagta hai.
           </p>
         </div>
         <div style={{ textAlign: "right" }}>
@@ -137,17 +100,26 @@ export default function BklPage() {
               Why am I broke?
             </div>
             <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>
-              Bhai reads your repeat UPI leaks.
+              Tera UPI leak Bhai ko dikha.
             </div>
           </div>
           <button
             type="button"
             className="duo-btn danger"
-            style={{ padding: "8px 12px", fontSize: 12, flexShrink: 0 }}
+            style={{
+              padding: "8px 12px",
+              fontSize: 12,
+              flexShrink: 0,
+              minWidth: 92,
+              width: 92,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
             disabled={loadingVerdict}
             onClick={handleWhyBroke}
           >
-            {loadingVerdict ? "Auditing..." : "Audit"}
+            {loadingVerdict ? "Padh raha…" : "Hisaab de"}
           </button>
         </div>
 
@@ -200,7 +172,9 @@ export default function BklPage() {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column" }}>
-            {state.habits.map((h, idx) => {
+            {[...state.habits]
+              .sort((a, b) => b.amountInr * b.count - a.amountInr * a.count)
+              .map((h, idx) => {
               const monthlyTotal = h.amountInr * h.count;
               const isBarbaad = monthlyTotal >= 400 || h.count >= 5;
               return (
@@ -224,9 +198,9 @@ export default function BklPage() {
                       >
                         {h.count}×
                       </span>
-                      <span className={`rubber-stamp sm ${isBarbaad ? "" : "vasool"}`}>
-                        {isBarbaad ? "BARBAAD" : "VASOOL"}
-                      </span>
+                      {isBarbaad && (
+                        <span className="rubber-stamp sm">BARBAAD</span>
+                      )}
                     </div>
                     <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2, display: "flex", alignItems: "baseline", gap: 4 }}>
                       <Rupee amount={h.amountInr} size={11.5} weight={700} color="var(--ink-2)" />
@@ -263,29 +237,14 @@ export default function BklPage() {
             <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>{persona.voiceSub}</div>
           </div>
           <button
-            className={`duo-btn ${recording ? "danger" : ""}`}
+            className="duo-btn"
             style={{ padding: "9px 14px", fontSize: 12 }}
-            onClick={toggleRecording}
+            onClick={openVoice}
           >
-            {recording ? <Square size={15} /> : <Mic size={15} />}
-            {recording ? "Stop" : "Speak"}
+            <Mic size={15} />
+            Speak
           </button>
         </div>
-        {voiceStatus && (
-          <div
-            style={{
-              marginTop: 10,
-              fontSize: 12.5,
-              fontWeight: 700,
-              background: "var(--bg-canvas)",
-              border: "1px solid var(--border-ink)",
-              padding: "7px 10px",
-              borderRadius: 6,
-            }}
-          >
-            {voiceStatus}
-          </div>
-        )}
       </section>
 
       {/* Section 3: Recent Transactions (Clean hairline rows + leak dot + VASOOL stamp) */}

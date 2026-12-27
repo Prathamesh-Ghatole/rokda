@@ -225,45 +225,57 @@ function ProfileSettingsContent() {
             <span style={{ fontSize: 12, color: "var(--accent-emerald-deep)", fontWeight: 700 }}>Signed in</span>
             <button
               type="button"
-              onClick={signOutUser}
+              onClick={async () => {
+                try {
+                  await fetch("/api/auth/logout", { method: "POST" });
+                } catch {
+                  // Ignore network error, local wipe still proceeds
+                }
+                await signOutUser();
+                wipeAllData();
+                if (typeof window !== "undefined") {
+                  window.location.href = "/";
+                }
+              }}
               className="tag"
-              style={{ cursor: "pointer", padding: "6px 10px" }}
+              style={{
+                cursor: "pointer",
+                padding: "6px 10px",
+                color: "var(--accent-sindoor)",
+                borderColor: "var(--accent-sindoor)",
+              }}
             >
               <LogOut size={12} /> Sign out
             </button>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <button
-              type="button"
-              disabled
+            <a
+              href="/api/auth/google?next=/settings"
               className="duo-btn ghost"
-              style={{ width: "100%", padding: "11px 14px", fontSize: 13.5, opacity: 0.58, cursor: "not-allowed" }}
+              style={{ width: "100%", padding: "11px 14px", fontSize: 13.5, textDecoration: "none" }}
             >
-              <GoogleGIcon /> Continue with Google · Coming soon
-            </button>
+              <GoogleGIcon /> Sign in with Google
+            </a>
+            {oauthError && (
+              <div style={{ fontSize: 11.5, color: "var(--accent-sindoor)", fontWeight: 700 }}>
+                Google sign-in nahi hua: {oauthError}
+              </div>
+            )}
           </div>
         )}
       </section>
 
       {/* App Language */}
       <section className="card">
-        <label htmlFor="app-language" className="card-title" style={{ display: "block", fontSize: 13.5, marginBottom: 8 }}>
+        <div className="card-title" style={{ fontSize: 13.5, marginBottom: 8 }}>
           {t.language}
-        </label>
-        <select
-          id="app-language"
-          className="input-box"
+        </div>
+        <LanguagePicker
           value={state.appLang}
-          onChange={(e) => setAppLang(e.target.value as AppLang)}
-          style={{ fontWeight: 700, cursor: "pointer" }}
-        >
-          {APP_LANGUAGES.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.label}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => setAppLang(v)}
+          options={APP_LANGUAGES}
+        />
       </section>
 
       {/* Watched Apps */}
@@ -723,6 +735,93 @@ function ProfileSettingsContent() {
         </div>
       </section>
     </>
+  );
+}
+
+function LanguagePicker({
+  value,
+  onChange,
+  options,
+}: {
+  value: AppLang;
+  onChange: (v: AppLang) => void;
+  options: readonly { code: AppLang; label: string }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const current = options.find((o) => o.code === value) ?? options[0];
+  return (
+    <div style={{ position: "relative" }}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        style={{
+          width: "100%",
+          padding: "9px 12px",
+          background: "var(--bg-canvas)",
+          border: "1.5px solid var(--ink)",
+          borderRadius: 2,
+          fontFamily: "inherit",
+          fontWeight: 700,
+          fontSize: 13,
+          color: "var(--ink)",
+          cursor: "pointer",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
+      >
+        <span>{current.label}</span>
+        <span aria-hidden style={{ fontSize: 10, opacity: 0.7 }}>▾</span>
+      </button>
+      {open && (
+        <div
+          role="listbox"
+          style={{
+            position: "absolute",
+            top: "calc(100% + 4px)",
+            left: 0,
+            right: 0,
+            background: "var(--bg-card)",
+            border: "1.5px solid var(--ink)",
+            borderRadius: 2,
+            boxShadow: "3px 3px 0 var(--ink)",
+            zIndex: 20,
+            maxHeight: 220,
+            overflowY: "auto",
+          }}
+        >
+          {options.map((o) => (
+            <button
+              key={o.code}
+              type="button"
+              onClick={() => {
+                onChange(o.code);
+                setOpen(false);
+              }}
+              style={{
+                display: "block",
+                width: "100%",
+                textAlign: "left",
+                padding: "8px 12px",
+                background: o.code === value ? "var(--accent-emerald)" : "transparent",
+                color: o.code === value ? "#fff" : "var(--ink)",
+                border: "none",
+                borderBottom: "1px solid rgba(0,0,0,0.08)",
+                fontFamily: "inherit",
+                fontWeight: o.code === value ? 800 : 600,
+                fontSize: 13,
+                cursor: "pointer",
+              }}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

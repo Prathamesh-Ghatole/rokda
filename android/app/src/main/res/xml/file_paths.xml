@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Narrowed FileProvider paths. Only the `shared/` subdir of
+  external-files and cache is exposed so the webview can hand off
+  user-generated artefacts (export JSON, screenshots) without
+  granting read access to the entire data dir.
+-->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-path name="shared" path="shared/" />
+    <cache-path name="cache" path="shared/" />
+</paths>

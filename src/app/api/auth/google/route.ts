@@ -1,4 +1,16 @@
+import crypto from "node:crypto";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+
+const OAUTH_STATE_COOKIE = "rokda_oauth_state";
+
+function isSafeNext(next: string): boolean {
+  if (!next.startsWith("/")) return false;
+  if (next.startsWith("//")) return false;
+  if (next.includes("\\")) return false;
+  if (next.includes(":")) return false;
+  return true;
+}
 
 export async function GET(req: Request) {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -10,8 +22,20 @@ export async function GET(req: Request) {
   }
 
   const ref = url.searchParams.get("ref") || "";
-  const next = url.searchParams.get("next") || "/app";
-  const state = Buffer.from(JSON.stringify({ ref, next })).toString("base64url");
+  const rawNext = url.searchParams.get("next") || "/app";
+  const next = isSafeNext(rawNext) ? rawNext : "/app";
+
+  const nonce = crypto.randomBytes(32).toString("base64url");
+  const state = Buffer.from(JSON.stringify({ ref, next, nonce })).toString("base64url");
+
+  const cookieStore = await cookies();
+  cookieStore.set(OAUTH_STATE_COOKIE, nonce, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 10,
+  });
 
   const params = new URLSearchParams({
     client_id: clientId,

@@ -6,12 +6,23 @@ import {
   type AgeGroup,
   type SlangStyle,
 } from "@/lib/sarvam";
+import { sanitizePromptInput, sanitizeStringArray } from "@/lib/sanitize";
+import { AuthError, requireUser } from "@/lib/requireUser";
+import {
+  BudgetExhaustedError,
+  budgetExhaustedBody,
+  chargeBudget,
+  checkBudget,
+} from "@/lib/sarvamBudget";
 
 export async function POST(req: Request) {
   try {
+    await requireUser();
+    await checkBudget("reasoning_105b");
     const body = await req.json();
-    const rawText = String(body.rawText || "");
+    const rawText = sanitizePromptInput(body.rawText, 400);
     const source = body.source === "gmail" ? "gmail" : "sms";
+    const recentRoasts = sanitizeStringArray(body.recentRoasts, 20, 120);
     const parsed = parseIndianPaymentText(rawText, source);
 
     let roast: string | undefined;
@@ -34,17 +45,20 @@ export async function POST(req: Request) {
         slang: (body.slang as SlangStyle) || "bambaiya",
         repeatCount: 2,
         monthlyViceInr: parsed.amountInr * 4,
-        recentRoasts: Array.isArray(body.recentRoasts) ? body.recentRoasts : [],
+        recentRoasts,
       });
-    } catch {
-      // Keep parsed deterministic result even if API key is missing in local preview
+      await chargeBudget("reasoning_105b");
+    } catch (err) {
+      console.warn("parse-sms roast fallback:", err);
     }
 
     return NextResponse.json({ parsed, roast });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to parse receipt" },
-      { status: 400 }
-    );
+    if (err instanceof AuthError)
+      return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    if (err instanceof BudgetExhaustedError)
+      return NextResponse.json(budgetExhaustedBody(err), { status: 429 });
+    console.error("parse-sms error:", err);
+    return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }
 }
