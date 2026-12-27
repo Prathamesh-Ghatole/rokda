@@ -169,8 +169,8 @@ export default function BklPage() {
         )}
       </section>
 
-      {/* Signature Move A: Bahi-Khata Ruled Paper Ledger (28px baseline + 32px red margin rule) */}
-      <section className="card-ledger">
+      {/* Repeat Spends card (plain, matches Recent Transactions) */}
+      <section className="card" style={{ padding: "14px 16px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
           <div className="card-title">Repeat Spends</div>
           <span style={{ fontFamily: "var(--font-mono)", fontSize: 10.5, fontWeight: 700, color: "var(--ink-muted)" }}>
