@@ -315,7 +315,7 @@ function writeSplitStorage(state: RokdaState) {
 
 function clearAllRokdaStorage() {
   try {
-    for (const k of [LEGACY_STORAGE_KEY, PREFS_KEY, FIN_KEY, PII_KEY]) {
+    for (const k of [LEGACY_STORAGE_KEY, PREFS_KEY, FIN_KEY, PII_KEY, "rokda_john_doe_seed"]) {
       localStorage.removeItem(k);
     }
   } catch {
@@ -439,7 +439,11 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         setState((prev) => {
           // Fresh sign-in detection: previously signed-out, now server says signed-in.
           // Wipe the DEFAULT_STATE demo seeds so a new user sees real zeros, not demo data.
-          const isFreshSignIn = !prev.signedIn && data.authenticated === true;
+          // Exception: John Doe demo accounts (email starts with "john.doe+" or is
+          // "john.doe@example.com") keep their seeds so the demo stays rich on reload.
+          const email = String(data?.user?.email || "").toLowerCase();
+          const isJohnDoeDemo = email === "john.doe@example.com" || email.startsWith("john.doe+");
+          const isFreshSignIn = !prev.signedIn && data.authenticated === true && !isJohnDoeDemo;
           const freshUserDefaults = isFreshSignIn
             ? {
                 habits: [],
@@ -1094,17 +1098,41 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     // skip onboarding, and seed the full demo dataset (habits, txns, splits).
     // Also seed a real server-side session so /api/voice and other
     // requireUser()-gated endpoints authenticate instead of 401-ing.
+    //
+    // CRITICAL: use a per-browser ephemeral email like john.doe+abc123@...
+    // so every device gets its OWN server user. Without this, every John Doe
+    // worldwide would share one db record and one phone's scans/splits/txns
+    // would leak into another phone's John Doe session.
+    const ephemeralEmail = (() => {
+      if (typeof window === "undefined") return DEFAULT_STATE.userEmail;
+      try {
+        let seed = window.localStorage.getItem("rokda_john_doe_seed");
+        if (!seed) {
+          seed =
+            (window.crypto?.randomUUID?.() ??
+              Math.random().toString(36).slice(2) + Date.now().toString(36))
+              .replace(/-/g, "")
+              .slice(0, 12);
+          window.localStorage.setItem("rokda_john_doe_seed", seed);
+        }
+        return `john.doe+${seed}@example.com`;
+      } catch {
+        return DEFAULT_STATE.userEmail;
+      }
+    })();
+
     setState(() => ({
       ...DEFAULT_STATE,
       onboarded: true,
       signedIn: true,
+      userEmail: ephemeralEmail,
     }));
     void fetch("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: DEFAULT_STATE.userName,
-        email: DEFAULT_STATE.userEmail,
+        email: ephemeralEmail,
         profession: DEFAULT_STATE.profession,
         ageGroup: DEFAULT_STATE.ageGroup,
       }),
