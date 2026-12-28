@@ -92,20 +92,34 @@ const DEFAULT_SCREEN_H = 780;
 
 /** Returns phone dimensions that grow with the viewport, clamped to look right. */
 function usePhoneDims(): { screenW: number; screenH: number; innerW: number; innerH: number } {
-  const [dims, setDims] = React.useState({ screenW: DEFAULT_SCREEN_W, screenH: DEFAULT_SCREEN_H });
+  const [dims, setDims] = React.useState({
+    screenW: DEFAULT_SCREEN_W,
+    screenH: DEFAULT_SCREEN_H,
+    bezel: 10,
+  });
 
   React.useEffect(() => {
     const update = () => {
       if (typeof window === "undefined") return;
-      const vh = window.innerHeight;
-      const vw = window.innerWidth;
-      // Reserve some room for the /app padding + attribution gutter.
-      const availH = Math.max(560, vh - 40);
-      // Attribution block sits to the right on wide viewports (~220px).
-      // On narrow screens it wraps below, so we can use more width.
-      const attributionReserve = vw > 820 ? 240 : 24;
-      const availW = Math.max(300, vw - attributionReserve);
-      // Modern Android phones are roughly ~2:1 height:width. Fit to viewport.
+      // visualViewport reflects the *actual* usable area after the URL bar
+      // hides/shows on mobile and after fullscreen enters/exits. Fall back to
+      // window.inner* on browsers without the API.
+      const vv = window.visualViewport;
+      const vw = Math.round(vv?.width ?? window.innerWidth);
+      const vh = Math.round(vv?.height ?? window.innerHeight);
+      // Phone viewports (<=560px): fill the entire device screen edge-to-edge.
+      // No bezel reserve so the app reads as a native fullscreen app.
+      if (vw <= 560) {
+        setDims({ screenW: vw, screenH: vh, bezel: 0 });
+        return;
+      }
+      // Desktop / tablet: keep the framed phone look, sized so the whole page
+      // fits in the viewport without a scrollbar. Reserve matches the actual
+      // vertical padding of /app/page.tsx (16px top + 72px bottom + safety).
+      const PAGE_V_RESERVE = 104;
+      const PAGE_H_RESERVE = 32; // attribution is position:fixed, doesn't claim flex space
+      const availH = Math.max(420, vh - PAGE_V_RESERVE);
+      const availW = Math.max(280, vw - PAGE_H_RESERVE);
       const ASPECT = 2.0;
       let h = availH;
       let w = h / ASPECT;
@@ -113,21 +127,43 @@ function usePhoneDims(): { screenW: number; screenH: number; innerW: number; inn
         w = availW;
         h = w * ASPECT;
       }
-      // Clamp to sensible absolute bounds so it never gets ugly.
-      w = Math.min(Math.max(w, 300), 560);
-      h = Math.min(Math.max(h, 600), 1100);
-      setDims({ screenW: Math.round(w), screenH: Math.round(h) });
+      // Hard clamp so tiny viewports don't produce ugly phones — but keep the
+      // ceiling low enough that there's no page overflow at common 720p+.
+      w = Math.min(Math.max(w, 280), 520);
+      h = Math.min(Math.max(h, 420), 1040);
+      setDims({ screenW: Math.round(w), screenH: Math.round(h), bezel: 10 });
+    };
+    // Debounced resize: coalesces the storm of resize events browsers fire
+    // around fullscreen toggles + URL-bar collapses, then runs after settle.
+    let settleId: number | null = null;
+    const scheduleUpdate = () => {
+      if (settleId !== null) window.clearTimeout(settleId);
+      settleId = window.setTimeout(() => {
+        settleId = null;
+        update();
+      }, 60);
     };
     update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    window.addEventListener("resize", scheduleUpdate);
+    window.addEventListener("orientationchange", scheduleUpdate);
+    document.addEventListener("fullscreenchange", scheduleUpdate);
+    window.visualViewport?.addEventListener("resize", scheduleUpdate);
+    window.visualViewport?.addEventListener("scroll", scheduleUpdate);
+    return () => {
+      if (settleId !== null) window.clearTimeout(settleId);
+      window.removeEventListener("resize", scheduleUpdate);
+      window.removeEventListener("orientationchange", scheduleUpdate);
+      document.removeEventListener("fullscreenchange", scheduleUpdate);
+      window.visualViewport?.removeEventListener("resize", scheduleUpdate);
+      window.visualViewport?.removeEventListener("scroll", scheduleUpdate);
+    };
   }, []);
 
   return {
     screenW: dims.screenW,
     screenH: dims.screenH,
-    innerW: dims.screenW - 20,
-    innerH: dims.screenH - 20,
+    innerW: dims.screenW - dims.bezel * 2,
+    innerH: dims.screenH - dims.bezel * 2,
   };
 }
 
@@ -520,10 +556,20 @@ export function PhoneSimulator({ className }: PhoneSimulatorProps) {
       >
         <style>{`
           .sim-noscroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+          /* On real phones (<=560px) strip the bezel so the app fills the device edge-to-edge like a native install. */
+          @media (max-width: 560px) {
+            .rokda-phone-frame {
+              border-radius: 0 !important;
+              padding: 0 !important;
+              box-shadow: none !important;
+              background: #000 !important;
+            }
+          }
         `}</style>
         <div
           role="group"
           aria-label="Rokda live demo phone"
+          className="rokda-phone-frame"
           style={{
             width: SCREEN_W,
             height: SCREEN_H,
@@ -757,20 +803,6 @@ export function PhoneSimulator({ className }: PhoneSimulatorProps) {
           </div>
         </div>
 
-      </div>
-
-      <div
-        style={{
-          maxWidth: 200,
-          color: "rgba(255,255,255,0.55)",
-          fontSize: 10,
-          lineHeight: 1.4,
-          fontFamily: "var(--font-mono, ui-monospace, monospace)",
-          alignSelf: "center",
-          padding: "8px 2px",
-        }}
-      >
-        All brand names and logos are property of their respective owners. Demo use only, no commercial affiliation.
       </div>
 
       <style jsx>{`

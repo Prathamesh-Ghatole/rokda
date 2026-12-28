@@ -1030,11 +1030,25 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const loginAsJohnDoe = () => {
     // Bypass Google OAuth for demo: pretend John Doe is signed in,
     // skip onboarding, and seed the full demo dataset (habits, txns, splits).
+    // Also seed a real server-side session so /api/voice and other
+    // requireUser()-gated endpoints authenticate instead of 401-ing.
     setState(() => ({
       ...DEFAULT_STATE,
       onboarded: true,
       signedIn: true,
     }));
+    void fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: DEFAULT_STATE.userName,
+        email: DEFAULT_STATE.userEmail,
+        profession: DEFAULT_STATE.profession,
+        ageGroup: DEFAULT_STATE.ageGroup,
+      }),
+    }).catch(() => {
+      // Session seed is best-effort; client state already shows signed-in.
+    });
   };
 
   const wipeAllData = () => {

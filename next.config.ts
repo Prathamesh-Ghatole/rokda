@@ -21,6 +21,16 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Allow the dev server (Turbopack HMR + chunks) to serve its assets to
+  // phones on the same LAN. Without this, Next.js 16 blocks cross-origin
+  // requests from 192.168.*.* and React never hydrates on mobile devices.
+  allowedDevOrigins: [
+    "192.168.1.67",
+    "192.168.56.1",
+    "192.168.1.*",
+    "192.168.0.*",
+    "10.0.0.*",
+  ],
   async headers() {
     return [
       {
