@@ -9,30 +9,12 @@ export interface GharWaliLine {
   text: string;
 }
 
-/** Hard beta sunset: Dec 30 2026 23:59 IST. Source of truth, no overrides. */
-export const GHAR_WALI_AWAZ_ENDS_AT = new Date("2026-12-30T23:59:00+05:30");
-
-export function isGharWaliAwazWindowOpen(now: Date = new Date()): boolean {
-  return now.getTime() < GHAR_WALI_AWAZ_ENDS_AT.getTime();
-}
-
-export function getGharWaliDaysLeft(now: Date = new Date()): number {
-  const diffMs = GHAR_WALI_AWAZ_ENDS_AT.getTime() - now.getTime();
-  if (diffMs <= 0) return 0;
-  return Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-}
-
 export const GHAR_WALI_TEST_LINE: GharWaliLine = {
   voice: "papa",
   lineId: "test-call",
   mood: "angry",
   viceCategory: "general",
   text: "Beta, yeh Rokda ka test call hai. Jab real mein tune galti ki, main sach mein shout karunga.",
-};
-
-export const GHAR_WALI_FAREWELL_LINES: Record<GharWaliCaller, string> = {
-  mummy: "Beta, beta khatam ho gaya. Ab khud hi paisa bachaana seekh le, theek hai?",
-  papa: "Beta khatam. Ab bina phone kiye hi samajhdari dikhaana. Shabash.",
 };
 
 export const GHAR_WALI_LINES: GharWaliLine[] = [

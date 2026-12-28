@@ -44,7 +44,7 @@ export interface ParsedReceipt {
 const SARVAM_BASE = "https://api.sarvam.ai";
 
 let warnedSarvamKeyDeprecated = false;
-function getSarvamKey(): string {
+export function getSarvamKey(): string {
   const primary = process.env.SARVAM_API_KEY;
   const legacy = process.env.Sarvam_key;
   if (!primary && legacy && !warnedSarvamKeyDeprecated) {

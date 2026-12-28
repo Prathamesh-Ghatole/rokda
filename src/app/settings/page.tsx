@@ -8,8 +8,6 @@ import { APP_LANGUAGES, type AppLang } from "@/lib/i18n";
 import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "@/components/MascotAvatar";
 import {
-  getGharWaliDaysLeft,
-  isGharWaliAwazWindowOpen,
   type GharWaliCaller,
 } from "@/lib/ghar-wali-lines";
 
@@ -66,8 +64,6 @@ function ProfileSettingsContent() {
   const recordTickRef = useRef<number | null>(null);
   const longPressRef = useRef<number | null>(null);
 
-  const betaOpen = isGharWaliAwazWindowOpen();
-  const betaDaysLeft = getGharWaliDaysLeft();
 
   const callerSlot: GharWaliCaller = /papa|dad|baba|pitaji/i.test(state.customCallerName || "") ? "papa" : "mummy";
   const callerDisplay = state.customCallerName.trim() || "Mummy";
@@ -410,19 +406,18 @@ function ProfileSettingsContent() {
           id="ghar-wali"
           style={{
             border: "1.5px solid var(--border-ink)",
-            borderLeft: betaOpen ? "4px solid var(--accent-sindoor)" : "4px solid var(--border-ink)",
+            borderLeft: "4px solid var(--accent-sindoor)",
             borderRadius: 8,
             padding: "12px",
-            background: betaOpen ? "#ffffff" : "var(--bg-canvas)",
-            opacity: betaOpen ? 1 : 0.72,
+            background: "#ffffff",
+            opacity: 1,
           }}
         >
           <button
             type="button"
             role="switch"
-            aria-checked={betaOpen && state.gharWaliEnabled}
-            disabled={!betaOpen}
-            onClick={() => betaOpen && setGharWaliEnabled(!state.gharWaliEnabled)}
+            aria-checked={state.gharWaliEnabled}
+            onClick={() => setGharWaliEnabled(!state.gharWaliEnabled)}
             style={{
               width: "100%",
               display: "flex",
@@ -431,29 +426,25 @@ function ProfileSettingsContent() {
               gap: 10,
               border: "none",
               background: "transparent",
-              cursor: betaOpen ? "pointer" : "not-allowed",
+              cursor: "pointer",
               textAlign: "left",
               color: "var(--ink)",
             }}
           >
             <div>
               <div style={{ fontFamily: "var(--font-display)", fontSize: 13.5, fontWeight: 800 }}>
-                {betaOpen
-                  ? `Ghar Wali Awaz · Beta · ${betaDaysLeft} din baaki`
-                  : "Beta khatam · dhanyawad Mummy aur Papa."}
+                Ghar Wali Awaz
               </div>
               <div style={{ fontSize: 11.5, color: "var(--ink-muted)", marginTop: 2 }}>
-                {betaOpen
-                  ? "Mummy ya Papa ka incoming call jab tum 'Phir Bhi Dunga' dabao."
-                  : "Limited-time hackathon beta ended Dec 30 23:59 IST."}
+                {"Mummy ya Papa ka incoming call jab tum 'Phir Bhi Dunga' dabao."}
               </div>
             </div>
-            <span className={`hw-toggle ${betaOpen && state.gharWaliEnabled ? "on" : ""}`} aria-hidden="true">
+            <span className={`hw-toggle ${state.gharWaliEnabled ? "on" : ""}`} aria-hidden="true">
               <span className="hw-toggle-knob" />
             </span>
           </button>
 
-          {betaOpen && state.gharWaliEnabled && (
+          {state.gharWaliEnabled && (
             <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--border-ink)" }}>
               <button
                 type="button"
@@ -468,7 +459,7 @@ function ProfileSettingsContent() {
         </div>
 
         {/* Part 2: Standalone Train Voice Accordion Card (header + body live in ONE card) */}
-        {betaOpen && state.gharWaliEnabled && (
+        {state.gharWaliEnabled && (
           <div
             style={{
               border: "1.5px solid var(--border-ink)",

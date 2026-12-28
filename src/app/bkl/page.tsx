@@ -1,16 +1,15 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
-import { Mic } from "lucide-react";
+import React, { useRef, useState } from "react";
 import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "@/components/MascotAvatar";
 import { Rupee } from "@/components/Rupee";
 import { NoteGaddiIcon } from "@/components/NoteGaddiIcon";
-import { useVoiceCapture } from "@/components/VoiceCapture";
+import { VoiceBar } from "@/components/VoiceCapture";
+import { ExpenseRow } from "@/components/ExpenseRow";
 
 export default function BklPage() {
   const { state, hydrated, persona, t } = useRokda();
-  const { openVoice } = useVoiceCapture();
   const [brokeVerdict, setBrokeVerdict] = useState("");
   const [loadingVerdict, setLoadingVerdict] = useState(false);
   const recentVerdictsRef = useRef<string[]>([]);
@@ -53,19 +52,6 @@ export default function BklPage() {
   const totalRepeatBurn = state.habits.reduce((sum, h) => sum + h.amountInr * h.count, 0);
   const weeklyTxTotal = state.transactions.reduce((sum, tx) => sum + tx.amountInr, 0);
 
-  // Repeat-UPI set for the Rokda ₹ leak dot + median spend for VASOOL stamp
-  const repeatUpiSet = useMemo(
-    () => new Set(state.habits.map((h) => h.upiId.toLowerCase())),
-    [state.habits]
-  );
-
-  const medianTxAmount = useMemo(() => {
-    if (state.transactions.length === 0) return 0;
-    const sorted = [...state.transactions].map((tx) => tx.amountInr).sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
-  }, [state.transactions]);
-
   return (
     <>
       {/* Bilingual Tab Header: बही-खाता + Bahi-Khata Ledger */}
@@ -84,6 +70,50 @@ export default function BklPage() {
           <Rupee amount={weeklyTxTotal} size={18} color="var(--ink)" />
         </div>
       </div>
+
+      <VoiceBar />
+
+      {/* Section 3: Recent Transactions (Clean hairline rows + leak dot + VASOOL stamp) */}
+      <section className="card" style={{ padding: "14px 16px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
+          <div className="card-title">Recent Transactions</div>
+          {state.transactions.length > 0 && (
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", display: "inline-flex", alignItems: "baseline", gap: 4 }}>
+              <span>This week:</span>
+              <Rupee amount={weeklyTxTotal} size={13} color="var(--ink)" />
+            </div>
+          )}
+        </div>
+        {!hydrated ? (
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {[0, 1, 2].map((n) => (
+              <div key={n} className="skeleton-row" style={{ borderTop: n === 0 ? "none" : undefined }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, width: "60%" }}>
+                  <div className="skeleton-bar" style={{ width: "70%" }} />
+                  <div className="skeleton-bar" style={{ width: "44%", height: 9 }} />
+                </div>
+                <div className="skeleton-bar" style={{ width: 42, height: 14 }} />
+              </div>
+            ))}
+          </div>
+        ) : state.transactions.length === 0 ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0" }}>
+            <NoteGaddiIcon size={26} />
+            <div>
+              <div className="devanagari-eyebrow">कोई लेन-देन नहीं</div>
+              <p style={{ fontSize: 12.5, color: "var(--ink-muted)", marginTop: 2 }}>
+                {t.emptyBklPrompt}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {state.transactions.map((tx) => (
+              <ExpenseRow key={tx.id} tx={tx} />
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Signature Red-Rule-Left "Why am I broke?" Prompt Card + Rokda Bhai beside it */}
       <section className="card-red-rule" style={{ padding: "12px 14px" }}>
@@ -229,94 +259,6 @@ export default function BklPage() {
         )}
       </section>
 
-      {/* Section 2: Voice Expense Note, white card + 4px emerald left-rule (zero mint wash) */}
-      <section className="card-khata">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-          <div>
-            <div className="card-title" style={{ fontSize: 15.5 }}>{persona.voiceTitle}</div>
-            <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>{persona.voiceSub}</div>
-          </div>
-          <button
-            className="duo-btn"
-            style={{ padding: "9px 14px", fontSize: 12 }}
-            onClick={openVoice}
-          >
-            <Mic size={15} />
-            Speak
-          </button>
-        </div>
-      </section>
-
-      {/* Section 3: Recent Transactions (Clean hairline rows + leak dot + VASOOL stamp) */}
-      <section className="card" style={{ padding: "14px 16px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
-          <div className="card-title">Recent Transactions</div>
-          {state.transactions.length > 0 && (
-            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)", display: "inline-flex", alignItems: "baseline", gap: 4 }}>
-              <span>This week:</span>
-              <Rupee amount={weeklyTxTotal} size={13} color="var(--ink)" />
-            </div>
-          )}
-        </div>
-        {!hydrated ? (
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            {[0, 1, 2].map((n) => (
-              <div key={n} className="skeleton-row" style={{ borderTop: n === 0 ? "none" : undefined }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, width: "60%" }}>
-                  <div className="skeleton-bar" style={{ width: "70%" }} />
-                  <div className="skeleton-bar" style={{ width: "44%", height: 9 }} />
-                </div>
-                <div className="skeleton-bar" style={{ width: 42, height: 14 }} />
-              </div>
-            ))}
-          </div>
-        ) : state.transactions.length === 0 ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0" }}>
-            <NoteGaddiIcon size={26} />
-            <div>
-              <div className="devanagari-eyebrow">कोई लेन-देन नहीं</div>
-              <p style={{ fontSize: 12.5, color: "var(--ink-muted)", marginTop: 2 }}>
-                {t.emptyBklPrompt}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            {state.transactions.map((tx, idx) => {
-              const isLeak = repeatUpiSet.has(tx.upiId.toLowerCase());
-              const beatsMedian = medianTxAmount > 0 && tx.amountInr <= medianTxAmount && !isLeak;
-              return (
-                <div
-                  key={tx.id}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    padding: "10px 0",
-                    borderTop: idx === 0 ? "none" : "1px solid var(--border-ink)",
-                  }}
-                >
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>{tx.merchant}</span>
-                      {beatsMedian && <span className="rubber-stamp sm vasool">VASOOL</span>}
-                    </div>
-                    <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>
-                      {tx.label} · {tx.createdAt}
-                    </div>
-                  </div>
-                  <Rupee
-                    amount={tx.amountInr}
-                    leak={isLeak}
-                    size={15}
-                    color={isLeak ? "var(--accent-sindoor)" : "var(--ink)"}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
     </>
   );
 }

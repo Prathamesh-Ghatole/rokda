@@ -8,7 +8,6 @@ import { NoteGaddiIcon } from "@/components/NoteGaddiIcon";
 import { MascotAvatar, type MascotMood } from "@/components/MascotAvatar";
 import { Rupee } from "@/components/Rupee";
 import { PERSONAS, type PersonaId } from "@/lib/personas";
-import { getGharWaliDaysLeft, isGharWaliAwazWindowOpen } from "@/lib/ghar-wali-lines";
 import { startPhoneRingtone, stopPhoneRingtone, unlockRingtoneAudio } from "@/lib/ringtone";
 
 const LEDGER_ENTRIES = [
@@ -143,9 +142,6 @@ export default function LandingPage() {
     if (!el) return;
     el.scrollBy({ left: dir === "right" ? el.clientWidth * 0.8 : -el.clientWidth * 0.8, behavior: "smooth" });
   };
-
-  const betaOpen = isGharWaliAwazWindowOpen();
-  const betaDaysLeft = getGharWaliDaysLeft();
 
   // Unlock browser AudioContext on first user tap/keypress so scroll-triggered ringtone plays aloud
   useEffect(() => {

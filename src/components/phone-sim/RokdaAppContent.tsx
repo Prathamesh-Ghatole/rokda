@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Mic, Flame, X, Home, BookOpen, IndianRupee, User } from "lucide-react";
+import { Mic, Flame, X, Home, BookOpen, IndianRupee, Sprout, User } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { WrappedModal } from "@/components/WrappedModal";
 import { MascotAvatar, getBudgetMood } from "@/components/MascotAvatar";
@@ -10,9 +10,10 @@ import { getStreakFlameState } from "@/lib/streak";
 import { useVoiceCapture, VoiceCaptureProvider } from "@/components/VoiceCapture";
 import BklPage from "@/app/bkl/page";
 import VasooliPage from "@/app/vasooli/page";
+import NiveshPage from "@/app/nivesh/page";
 import SettingsPage from "@/app/settings/page";
 
-type InnerRoute = "home" | "bkl" | "vasooli" | "settings";
+type InnerRoute = "home" | "bkl" | "vasooli" | "nivesh" | "settings";
 
 const DEMO_CYCLE: ("gpay" | "swiggy" | "amazon" | "postspend")[] = [
   "gpay",
@@ -132,7 +133,7 @@ function PhoneRouteFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
-function HomeTab() {
+export function HomeTab() {
   const { state, persona, t, triggerLivePopup, dismissDailyBanner } = useRokda();
   const { openVoice } = useVoiceCapture();
   const [wrappedOpen, setWrappedOpen] = useState(false);
@@ -506,6 +507,7 @@ function InnerNav({
     { id: "home", label: "Home", Icon: Home },
     { id: "bkl", label: "BKL", Icon: BookOpen },
     { id: "vasooli", label: "Vasooli", Icon: IndianRupee },
+    { id: "nivesh", label: "Nivesh", Icon: Sprout },
   ];
   return (
     <div
@@ -517,7 +519,7 @@ function InnerNav({
         background: "var(--ink)",
         borderTop: "3px solid var(--accent-emerald)",
         display: "grid",
-        gridTemplateColumns: "repeat(3, 1fr)",
+        gridTemplateColumns: "repeat(4, 1fr)",
         zIndex: 12,
       }}
     >
@@ -674,6 +676,7 @@ function RokdaAppContentInner() {
         {route === "home" && <HomeTab />}
         {route === "bkl" && <PhoneRouteFrame><BklPage /></PhoneRouteFrame>}
         {route === "vasooli" && <PhoneRouteFrame><VasooliPage /></PhoneRouteFrame>}
+        {route === "nivesh" && <PhoneRouteFrame><NiveshPage /></PhoneRouteFrame>}
         {route === "settings" && <PhoneRouteFrame><SettingsPage /></PhoneRouteFrame>}
       </div>
 

@@ -8,12 +8,12 @@ import type { MascotMood } from "@/components/MascotAvatar";
 import {
   GHAR_WALI_TEST_LINE,
   getPrebakedAudioPath,
-  isGharWaliAwazWindowOpen,
   pickCaller,
   type GharWaliCaller,
   type GharWaliMood,
 } from "@/lib/ghar-wali-lines";
 import { isTodayTimestamp } from "@/lib/streak";
+import type { ExpenseDraft, PaymentMethod, PrimaryTag } from "@/lib/expense";
 
 export interface HabitEntry {
   id: string;
@@ -84,6 +84,12 @@ export interface RecentTransaction {
   amountInr: number;
   source: string;
   createdAt: string;
+  storeName?: string;
+  paymentMethod?: PaymentMethod;
+  primaryTag?: PrimaryTag;
+  secondaryTags?: string[];
+  status?: "confirmed" | "needs_review";
+  question?: string;
 }
 
 export interface RokdaState {
@@ -380,6 +386,9 @@ interface RokdaContextValue {
     amountInr: number;
     source?: string;
   }) => void;
+  addExpenses: (drafts: ExpenseDraft[], source: string) => RecentTransaction[];
+  updateTransaction: (id: string, patch: Partial<RecentTransaction>) => void;
+  deleteTransaction: (id: string) => void;
   addSplit: (split: Omit<VasooliSplit, "id" | "createdAt">) => void;
   toggleFriendPaid: (splitId: string, friendName: string) => void;
   addFriend: (name: string, phone?: string) => Promise<void>;
@@ -587,13 +596,43 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       label: String(txn.label || txn.merchant || "Payment").slice(0, 60),
       amountInr: Math.round(txn.amountInr),
       source: txn.source || "sim",
-      createdAt: "Just now",
+      createdAt: new Date().toISOString(),
     };
     setState((prev) => ({
       ...prev,
-      transactions: [entry, ...prev.transactions].slice(0, 60),
+      transactions: [entry, ...prev.transactions].slice(0, 200),
     }));
   };
+
+  const addExpenses = (drafts: ExpenseDraft[], source: string): RecentTransaction[] => {
+    const now = new Date().toISOString();
+    const entries = drafts.map((d): RecentTransaction => ({
+      id: `tx_${crypto.randomUUID()}`,
+      upiId: "",
+      merchant: d.storeName || d.item,
+      label: d.item,
+      amountInr: d.amountInr ?? 0,
+      source,
+      createdAt: now,
+      storeName: d.storeName,
+      paymentMethod: d.paymentMethod,
+      primaryTag: d.primaryTag,
+      secondaryTags: d.secondaryTags,
+      status: d.status,
+      question: d.question,
+    }));
+    setState((prev) => ({ ...prev, transactions: [...entries, ...prev.transactions].slice(0, 200) }));
+    return entries;
+  };
+
+  const updateTransaction = (id: string, patch: Partial<RecentTransaction>) =>
+    setState((prev) => ({
+      ...prev,
+      transactions: prev.transactions.map((tx) => (tx.id === id ? { ...tx, ...patch, id } : tx)),
+    }));
+
+  const deleteTransaction = (id: string) =>
+    setState((prev) => ({ ...prev, transactions: prev.transactions.filter((tx) => tx.id !== id) }));
 
   const addHabit = (entry: Omit<HabitEntry, "id" | "lastSeen">) => {
     const fallback = `misc · ₹${entry.amountInr}`;
@@ -839,7 +878,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
   const dismissPopup = () => setPopup(null);
 
-  const isGharWaliAwazActive = () => Boolean(state.gharWaliEnabled && isGharWaliAwazWindowOpen());
+  const isGharWaliAwazActive = () => state.gharWaliEnabled;
 
   const setGharWaliEnabled = (gharWaliEnabled: boolean) =>
     setState((prev) => ({ ...prev, gharWaliEnabled }));
@@ -973,7 +1012,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
   /**
    * Escalation-only trigger guard when user taps "Phir Bhi Dunga" on a pre-spend popup:
-   * Fires ONLY when (a) active + before sunset, (b) Settings test-call seen,
+   * Fires ONLY when (a) active, (b) Settings test-call seen,
    * (c) vice-router escalation matched, (d) not fired in last 30m for same app.
    */
   const handlePopupPayAnyway = () => {
@@ -1193,6 +1232,9 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         recordPayAnyway,
         addHabit,
         logTransaction,
+        addExpenses,
+        updateTransaction,
+        deleteTransaction,
         addSplit,
         toggleFriendPaid,
         addFriend,

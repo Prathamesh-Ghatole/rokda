@@ -1,52 +1,54 @@
 import { NextResponse } from "next/server";
-import { parseIndianPaymentText, transcribeConfession } from "@/lib/sarvam";
+import { extractExpenses } from "@/lib/expense-extract";
 import { AuthError, requireUser } from "@/lib/requireUser";
-import {
-  BudgetExhaustedError,
-  budgetExhaustedBody,
-  chargeBudget,
-  checkBudget,
-} from "@/lib/sarvamBudget";
+import { getSarvamKey, stripSensitiveOtps, transcribeConfession } from "@/lib/sarvam";
+import { BudgetExhaustedError, budgetExhaustedBody, chargeBudget, checkBudget } from "@/lib/sarvamBudget";
 
-const ALLOWED_AUDIO_TYPES = new Set([
-  "audio/webm",
-  "audio/mp4",
-  "audio/ogg",
-  "audio/wav",
-  "audio/mpeg",
-]);
-const MAX_BYTES = 5 * 1024 * 1024;
+export const maxDuration = 60;
 
+const EXTENSIONS: Record<string, string> = {
+  "audio/webm": "webm",
+  "audio/mp4": "m4a",
+  "audio/ogg": "ogg",
+  "audio/wav": "wav",
+  "audio/mpeg": "mp3",
+};
+const MAX_BYTES = 4 * 1024 * 1024; // Vercel rejects bodies over 4.5 MB.
+const MAX_PARTS = 8;
+
+/** Takes one ramble as "audio" parts of up to 30 seconds each, Saaras's limit per request. */
 export async function POST(req: Request) {
   try {
     await requireUser();
     await checkBudget("saaras_stt");
-    const form = await req.formData();
-    const file = form.get("audio");
-    if (!(file instanceof Blob)) {
-      return NextResponse.json({ error: "Missing audio file" }, { status: 400 });
+    const parts = (await req.formData()).getAll("audio");
+    if (!parts.length || parts.length > MAX_PARTS || !parts.every((p) => p instanceof Blob)) {
+      return NextResponse.json({ error: "invalid_audio" }, { status: 400 });
     }
-    if (file.size > MAX_BYTES) {
+    const files = parts as Blob[];
+    if (files.reduce((n, f) => n + f.size, 0) > MAX_BYTES) {
       return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
     }
-    const type = file.type || "";
-    if (!ALLOWED_AUDIO_TYPES.has(type)) {
+    // Browsers send "audio/webm;codecs=opus", so compare only the base type.
+    const types = files.map((f) => f.type.split(";")[0].trim());
+    if (!types.every((t) => t in EXTENSIONS)) {
       return NextResponse.json({ error: "invalid_audio_type" }, { status: 400 });
     }
-    const result = await transcribeConfession(file, "confession.webm");
+
+    const heard = await Promise.all(
+      files.map((f, i) => transcribeConfession(new Blob([f], { type: types[i] }), `ramble-${i}.${EXTENSIONS[types[i]]}`)),
+    );
     await chargeBudget("saaras_stt");
-    const parsed = parseIndianPaymentText(result.transcript, "voice");
-    return NextResponse.json({
-      transcript: result.transcript,
-      languageCode: result.languageCode,
-      amountInr: parsed.amountInr,
-      merchant: parsed.merchant,
-    });
+    const transcript = stripSensitiveOtps(heard.map((h) => h.transcript).filter(Boolean).join(" "));
+    if (!transcript) return NextResponse.json({ transcript: "", expenses: [] });
+
+    await checkBudget("reasoning_105b");
+    const expenses = await extractExpenses(transcript, getSarvamKey());
+    await chargeBudget("reasoning_105b");
+    return NextResponse.json({ transcript, languageCode: heard[0].languageCode, expenses });
   } catch (e) {
-    if (e instanceof AuthError)
-      return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
-    if (e instanceof BudgetExhaustedError)
-      return NextResponse.json(budgetExhaustedBody(e), { status: 429 });
+    if (e instanceof AuthError) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    if (e instanceof BudgetExhaustedError) return NextResponse.json(budgetExhaustedBody(e), { status: 429 });
     console.error("voice error:", e);
     return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }

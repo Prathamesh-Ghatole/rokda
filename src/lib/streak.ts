@@ -23,8 +23,20 @@ export function isTodayTimestamp(createdAt: string, now: Date = new Date()): boo
     if (unit === "h") return val < 24;
     return true;
   }
-  const isoDay = now.toISOString().slice(0, 10);
-  return s.startsWith(isoDay);
+  const at = new Date(createdAt);
+  return !Number.isNaN(at.getTime()) && at.toDateString() === now.toDateString();
+}
+
+/** "10:42 pm", "Yesterday" or "26 Dec". Old demo rows already hold display text. */
+export function formatWhen(createdAt: string, now: Date = new Date()): string {
+  const at = new Date(createdAt);
+  if (!/^\d{4}-/.test(createdAt) || Number.isNaN(at.getTime())) return createdAt;
+  if (at.toDateString() === now.toDateString())
+    return at.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (at.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return at.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
 /**

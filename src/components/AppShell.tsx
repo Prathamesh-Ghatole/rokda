@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, BookOpen, IndianRupee, User, Volume2, VolumeX, X } from "lucide-react";
+import { Home, BookOpen, IndianRupee, Sprout, User, Volume2, VolumeX, X } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "./MascotAvatar";
 import { NoteGaddiIcon } from "./NoteGaddiIcon";
@@ -154,7 +154,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           paddingTop: "calc(env(safe-area-inset-top) + 10px)",
         }}
       >
-        <Link href="/app" className="brand-mark">
+        <Link href="/home" className="brand-mark">
           <NoteGaddiIcon size={24} />
           {t.brand}
         </Link>
@@ -208,8 +208,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           paddingBottom: "calc(env(safe-area-inset-bottom) + 10px)",
         }}
       >
-        <Link href="/app" className={`nav-item ${pathname === "/app" ? "active" : ""}`}>
-          <Home size={18} strokeWidth={pathname === "/app" ? 2.6 : 2} />
+        <Link href="/home" className={`nav-item ${pathname === "/home" ? "active" : ""}`}>
+          <Home size={18} strokeWidth={pathname === "/home" ? 2.6 : 2} />
           <span>{t.navHome}</span>
         </Link>
         <Link href="/bkl" className={`nav-item ${pathname === "/bkl" ? "active" : ""}`}>
@@ -219,6 +219,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link href="/vasooli" className={`nav-item ${pathname === "/vasooli" ? "active" : ""}`}>
           <IndianRupee size={18} strokeWidth={pathname === "/vasooli" ? 2.6 : 2} />
           <span>{t.navVasooli}</span>
+        </Link>
+        <Link href="/nivesh" className={`nav-item ${pathname === "/nivesh" ? "active" : ""}`}>
+          <Sprout size={18} strokeWidth={pathname === "/nivesh" ? 2.6 : 2} />
+          <span>Nivesh</span>
         </Link>
       </nav>
 
