@@ -22,3 +22,5 @@ local-voices/
 next-env.d.ts
 tsconfig.tsbuildinfo
 data/
+# The installers people download from the website
+!public/download/*.apk

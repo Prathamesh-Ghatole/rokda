@@ -12,6 +12,7 @@ const config: CapacitorConfig = {
   appId: "com.rokda.app",
   appName: "Rokda",
   webDir: "out",
+  backgroundColor: "#9c1458", // the splash colour, so nothing flashes white while the first page loads
   server: { url: `${url}/home`, cleartext: isLocal, allowNavigation },
   plugins: {
     StatusBar: { overlaysWebView: false, style: "LIGHT", backgroundColor: "#ffffff" },

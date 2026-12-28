@@ -17,7 +17,7 @@ import "./landing.css";
 const LEDGER_KEY = "rokda_fin_v1"; // written by lib/store
 const useMedia = (query: string) => useSyncExternalStore(onViewport, () => matchMedia(query).matches, () => false);
 
-function useWords() {
+export function useWords() {
   const { state } = useRokda();
   return { t: getCopy(state.appLang), l: landingCopy(state.appLang) };
 }
@@ -104,7 +104,7 @@ export function Landing() {
 }
 
 /** Two halves of one sentence, one per line. */
-const Lines = ({ text }: { text: string }) => text.split("\n").map((s, i) => <span key={i}>{s} </span>);
+export const Lines = ({ text }: { text: string }) => text.split("\n").map((s, i) => <span key={i}>{s} </span>);
 
 /** Room left for Bhai's head once the words and buttons have theirs. */
 const heroScale = () =>
@@ -162,11 +162,16 @@ function Hero({ frame }: { frame: React.RefObject<HTMLIFrameElement | null> }) {
         <AppLink className="btn" onPointerEnter={() => setMood("peer")} onPointerLeave={() => setMood("happy")} onFocus={() => setMood("peer")} onBlur={() => setMood("happy")}>
           {inside ? l.open : t.demo}
         </AppLink>
-        {guest && (
-          <a className="quiet" href="/api/auth/google?next=%2Fhome">
-            {t.google}
+        <p className="also">
+          {guest && (
+            <a className="quiet" href="/api/auth/google?next=%2Fhome">
+              {t.google}
+            </a>
+          )}
+          <a className="quiet" href="/install">
+            {l.app}
           </a>
-        )}
+        </p>
       </Stand>
       {phone && (
         <div className="phone">

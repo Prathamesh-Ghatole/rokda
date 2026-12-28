@@ -30,7 +30,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     initNativeShell();
   }, []);
 
-  if (pathname === "/" || pathname.startsWith("/join")) return <>{children}</>;
+  if (pathname === "/" || pathname === "/install" || pathname.startsWith("/join")) return <>{children}</>;
   // Saved data loads after the first paint. Waiting avoids flashing sign-in at people who already did it.
   if (!hydrated) return <div className="rk" />;
   if (!state.onboarded) return <Welcome />;
