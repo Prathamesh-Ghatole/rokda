@@ -46,6 +46,8 @@ export default function AppPage() {
   const enterFullscreen = () => {
     if (fullscreenActive) return;
     setFullscreenActive(true);
+    // Fire fullscreen + mic permission together while the user gesture is
+    // still fresh. Both are best-effort; neither blocks the other.
     try {
       const el = document.documentElement as HTMLElement & {
         webkitRequestFullscreen?: () => Promise<void>;
@@ -59,6 +61,27 @@ export default function AppPage() {
       }
     } catch {
       // iOS Safari / policy denied — state is already flipped.
+    }
+    // Pre-prompt mic permission so the user says yes once, up front,
+    // instead of being surprised later when they tap Kya bolta hai?.
+    // getUserMedia fails silently on HTTP origins (dev LAN) — that's fine;
+    // on HTTPS (prod) the browser shows its native permission prompt.
+    try {
+      if (navigator?.mediaDevices?.getUserMedia) {
+        navigator.mediaDevices
+          .getUserMedia({ audio: true })
+          .then((stream) => {
+            // We only needed the permission grant — release the mic immediately
+            // so no recording indicator stays on.
+            stream.getTracks().forEach((t) => t.stop());
+          })
+          .catch(() => {
+            // Denied, blocked (HTTP), or no device — Kya bolta hai? will
+            // handle the error path when the user actually taps it.
+          });
+      }
+    } catch {
+      // Ignore — mic is non-essential for the fullscreen flow itself.
     }
   };
 
@@ -185,6 +208,19 @@ export default function AppPage() {
           0%, 100% { box-shadow: 0 0 0 1px rgba(5,150,105,0.45), 0 10px 30px -8px rgba(5,150,105,0.55), 0 4px 14px -2px rgba(0,0,0,0.5); }
           50%      { box-shadow: 0 0 0 1px rgba(5,150,105,0.85), 0 14px 42px -6px rgba(5,150,105,0.75), 0 4px 14px -2px rgba(0,0,0,0.5); }
         }
+        .rokda-gate-perms {
+          max-width: 300px;
+          text-align: center;
+          color: rgba(255,255,255,0.72);
+          font-size: 13px;
+          line-height: 1.45;
+          font-family: var(--font-display, system-ui, sans-serif);
+          font-weight: 600;
+        }
+        .rokda-gate-perms strong {
+          color: #ffffff;
+          font-weight: 800;
+        }
         .rokda-gate-note {
           position: absolute;
           bottom: calc(env(safe-area-inset-bottom) + 14px);
@@ -297,6 +333,9 @@ export default function AppPage() {
         >
           Enter Fullscreen Experience →
         </button>
+        <div className="rokda-gate-perms">
+          This demo uses your voice. Tap above to allow <strong>mic</strong> + go <strong>fullscreen</strong>.
+        </div>
         <div className="rokda-gate-note">{DISCLAIMER}</div>
       </div>
 
