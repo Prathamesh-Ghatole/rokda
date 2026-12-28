@@ -29,5 +29,5 @@ assert.equal(back.mark, "barbaad");
 assert.equal(back.synced, true);
 
 assert.equal(weekSpendInr([tx("x"), tx("refund", { kind: "refund" }), tx("lastWeek", { createdAt: new Date(2026, 11, 27).toISOString() })], now), 100);
-assert.equal(sampleLedger(now).filter(isSpend).reduce((s, t) => s + t.amountInr, 0), 3852);
+assert.equal(sampleLedger(now).filter((t) => isSpend(t) && t.id.startsWith("s")).reduce((s, t) => s + t.amountInr, 0), 3852);
 console.log("ledger checks passed");

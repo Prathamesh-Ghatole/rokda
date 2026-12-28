@@ -37,6 +37,7 @@ const nextConfig: NextConfig = {
     const start = process.env.ROKDA_START;
     return [
       { source: "/app", destination: "/home", permanent: false }, // the old mock-up
+      { source: "/nivesh", destination: "/insights", permanent: false },
       ...(start ? [{ source: "/", destination: start, permanent: false }] : []),
     ];
   },

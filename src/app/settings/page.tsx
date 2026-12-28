@@ -12,7 +12,7 @@ import { shareInvite } from "@/lib/invite";
 import { inr } from "@/lib/ledger-view";
 import { getPersona, PERSONAS } from "@/lib/personas";
 import { VOICE_CALLER_KEYS } from "@/lib/expense";
-import { useRokda } from "@/lib/store";
+import { isDemoEmail, useRokda } from "@/lib/store";
 
 const APPS = ["GPay", "PhonePe", "Paytm", "Swiggy", "Zomato", "Zepto", "Blinkit", "Amazon", "Flipkart", "Myntra"];
 
@@ -36,30 +36,6 @@ const Switch = ({ label, name, on, onChange }: { label: string; name?: string; o
     <span className="knob" aria-hidden="true" />
   </button>
 );
-
-/** Whole rupees. Keeps what is typed, and saves only amounts that make sense. */
-function Rupees({ label, value, min, onSave }: { label: string; value: number; min: number; onSave: (n: number) => void }) {
-  const [draft, setDraft] = useState(value ? String(value) : "");
-  return (
-    <label>
-      <span className="q">{label}</span>
-      <input
-        type="text"
-        inputMode="numeric"
-        maxLength={8}
-        placeholder="₹"
-        value={draft}
-        onChange={(e) => {
-          const digits = e.target.value.replace(/\D/g, "");
-          setDraft(digits);
-          if (Number(digits) >= min) onSave(Number(digits));
-        }}
-        onBlur={() => setDraft(value ? String(value) : "")}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      />
-    </label>
-  );
-}
 
 export default function SettingsPage() {
   const r = useRokda();
@@ -91,7 +67,7 @@ export default function SettingsPage() {
     if (state.voiceRoastsEnabled) speak(next.sampleRoasts[n % next.sampleRoasts.length], next.langCode);
   };
 
-  const demo = /^(john\.doe[+@]|demo_)/.test(state.userEmail);
+  const demo = isDemoEmail(state.userEmail);
   const invite = async () => {
     const result = await shareInvite(state.userHandle);
     if (result) say(result === "copied" ? t.copied : result, "happy");
@@ -188,14 +164,14 @@ export default function SettingsPage() {
             {t.mailTry}
           </Link>
         </Fold>
-        <Fold label={t.budget} value={inr(state.weeklyBudgetInr)}>
-          <Rupees label={t.budget} value={state.weeklyBudgetInr} min={100} onSave={r.setWeeklyBudgetInr} />
-          <label>
-            <span className="q">{t.goal}</span>
-            <input type="text" maxLength={40} value={state.goalName} onChange={(e) => r.setGoalName(e.target.value)} />
-          </label>
-          <Rupees label={t.goalAmt} value={state.goalAmountInr} min={1} onSave={r.setGoalAmountInr} />
-        </Fold>
+        <Link className="set" href="/plan?edit=budget">
+          <span>{t.pBudgetRow}</span>
+          <span className="q num">{inr(state.monthlyBudgetInr)}</span>
+        </Link>
+        <Link className="set" href="/plan?edit=goal">
+          <span>{t.savingFor}</span>
+          <span className="q cut">{state.goalName}</span>
+        </Link>
         <Fold label={t.nudge} value={state.nudgesPaused ? t.off : t.on}>
           <Switch label={!state.nudgesPaused ? t.on : t.off} name={t.nudge} on={!state.nudgesPaused} onChange={(on) => r.setNudgesPaused(!on)} />
           {!state.nudgesPaused && (

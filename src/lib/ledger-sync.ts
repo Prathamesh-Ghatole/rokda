@@ -89,6 +89,31 @@ export function mergeLedger(local: LedgerTx[], server: LedgerTx[], serverIsCompl
   };
 }
 
+type SampleRow = (
+  id: string, daysAgo: number, h: number, m: number, label: string, storeName: string | undefined, amountInr: number,
+  paymentMethod: PaymentMethod, primaryTag: PrimaryTag, secondaryTags: string[], mark?: Mark
+) => LedgerTx;
+
+/** Days 3 to 62: two months of an ordinary life, so budgets, trends and habits have something to show. */
+function earlier(row: SampleRow): LedgerTx[] {
+  const out: LedgerTx[] = [];
+  for (let d = 3; d < 63; d++) {
+    const add = (h: number, label: string, store: string | undefined, inr: number, pay: PaymentMethod, tag: PrimaryTag, mark?: Mark) =>
+      out.push(row(`d${d}-${h}`, d, h, (d * 7) % 60, label, store, inr, pay, tag, [], mark));
+    // Latest in the day first, like the ledger itself.
+    if (d % 7 === 5) add(23, d % 2 ? "Late-night biryani" : "Rolls and fries", "Swiggy", 310 + ((d * 13) % 90), "card", "Food & drinks", "barbaad");
+    if (d % 7 === 1) add(22, "Drinks with friends", "Toit", 640 + ((d * 17) % 200), "upi", "Smoking & alcohol");
+    if (d % 6 === 4) add(18, "White Monster", "Ramesh Kirana Store", 125, "upi", "Food & drinks", "barbaad");
+    if (d % 14 === 9) add(17, d % 4 ? "Sneakers" : "Headphones", d % 4 ? "Myntra" : "Amazon", 1150 + ((d * 29) % 300), "card", "Shopping");
+    if (d % 7 === 0) add(11, "Vegetables", "Sabziwala", 180 + ((d * 11) % 80), "cash", "Groceries", "vasool");
+    if (d % 30 === 20) add(12, "Mobile recharge", "Jio", 349, "upi", "Bills", "vasool");
+    if (d % 30 === 10) add(12, "Gym", "Cult", 999, "upi", "Health", "vasool");
+    if (d % 3 !== 2) add(9, "Metro to office", "Namma Metro", 45, "upi", "Travel", "vasool");
+    if (d % 2) add(8, "Chai and bun", "Raju Tapri", 40, "cash", "Food & drinks");
+  }
+  return out;
+}
+
 /** The demo ledger, dated relative to today so it always looks lived-in. */
 export function sampleLedger(now: Date = new Date()): LedgerTx[] {
   let latest = now.getTime();
@@ -109,7 +134,7 @@ export function sampleLedger(now: Date = new Date()): LedgerTx[] {
     row("s1", 0, 18, 42, "White Monster", "Ramesh Kirana Store", 125, "upi", "Food & drinks", ["energy drink"], "barbaad"),
     {
       ...row("s2", 0, 14, 10, "3946579679@gpay", undefined, 349, "upi", "Other", []),
-      upiId: "3946579679@gpay", status: "needs_review", question: "Ye kya tha?",
+      upiId: "3946579679@gpay", status: "needs_review", question: "What was this?",
     },
     row("s3", 0, 9, 50, "Masala dosa and filter coffee", "Udupi Upahar", 140, "upi", "Food & drinks", ["breakfast"]),
     row("s4", 0, 9, 15, "Auto to office", undefined, 80, "cash", "Travel", ["auto"], "vasool"),
@@ -118,5 +143,6 @@ export function sampleLedger(now: Date = new Date()): LedgerTx[] {
     row("s7", 1, 10, 30, "Vegetables", "Sabziwala", 210, "cash", "Groceries", ["weekly"], "vasool"),
     row("s8", 2, 20, 15, "T-shirt", "Myntra", 799, "card", "Shopping", ["clothes", "sale"], "barbaad"),
     row("s9", 2, 11, 0, "Electricity bill", "BESCOM", 1120, "upi", "Bills", ["monthly"], "vasool"),
+    ...earlier(row),
   ];
 }

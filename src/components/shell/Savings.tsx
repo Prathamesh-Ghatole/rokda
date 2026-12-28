@@ -1,0 +1,152 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { inr } from "@/lib/ledger-view";
+import { buyCheck, daysSooner, monthPot, savedIn, weekPot } from "@/lib/plan";
+import { useRokda } from "@/lib/store";
+import { Cross } from "./art";
+import { BigLine } from "./Line";
+import { Chains, Gullak } from "./Money";
+import { useShell } from "./Shell";
+import { CloseButton, Sheet, sheetGone } from "./Sheets";
+
+const digits = (v: string) => v.replace(/\D/g, "").slice(0, 7);
+
+/** What saving this much does for the goal. Empty when there is no goal or no pace to go by. */
+export function useCloser() {
+  const { state } = useRokda();
+  const { t } = useShell();
+  return (amount: number) => {
+    const days = daysSooner(amount, state.goalAmountInr, state.jar);
+    return state.goalName && days ? t.closer(state.goalName, days) : "";
+  };
+}
+
+/** The savings jar opened up: put money in, or take a wrong entry out. */
+export function JarSheet({ onClose }: { onClose: () => void }) {
+  const { state, save, unsave } = useRokda();
+  const { t, say } = useShell();
+  const router = useRouter();
+  const [draft, setDraft] = useState("");
+  const [all, setAll] = useState(false);
+  const saved = savedIn(state.jar), target = state.goalAmountInr;
+  const date = (at: string) => new Date(at).toLocaleDateString(`${t.loc}-u-nu-latn`, { day: "numeric", month: "short" });
+  return (
+    <Sheet label={state.goalName || t.savings} onClose={onClose}>
+      {(close) => (
+        <div className="ed">
+          <div className="hd2">
+            <h2 className="cut">{state.goalName || t.savings}</h2>
+            <CloseButton onClick={close} />
+          </div>
+          <div className="jar">
+            <Gullak share={target ? saved / target : 0.5} beat={state.jar.length} />
+            <p>
+              <span className="num">{inr(saved)}</span>
+              {target > 0 && <span className="q">{t.of(inr(target))}</span>}
+            </p>
+          </div>
+          <form
+            className="hd2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!Number(draft)) return;
+              const undo = save({ inr: Number(draft), why: "own" });
+              setDraft("");
+              say(t.kept(inr(Number(draft))), "happy", undo);
+            }}
+          >
+            <input type="text" inputMode="numeric" value={draft} onChange={(e) => setDraft(digits(e.target.value))} aria-label={t.addMoney} placeholder={`₹ ${t.addMoney}`} />
+            <button className="btn" disabled={!Number(draft)}>
+              {t.add}
+            </button>
+          </form>
+          {state.jar.length > 0 && (
+            <ul className="puts">
+              {state.jar.slice(0, all ? undefined : 4).map((e) => (
+                <li key={e.at}>
+                  <span className="tx">
+                    {t.why[e.why]}
+                    <span className="q">{date(e.at)}</span>
+                  </span>
+                  <span className="in num">{inr(e.inr)}</span>
+                  <button type="button" className="sq" onClick={() => unsave(e.at)} aria-label={`${t.takeOut}: ${t.why[e.why]}, ${inr(e.inr)}`}>
+                    <Cross />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="two-up">
+            {!all && state.jar.length > 4 && (
+              <button type="button" className="btn soft" onClick={() => setAll(true)}>
+                {t.clear}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn soft"
+              onClick={async () => {
+                close();
+                await sheetGone();
+                router.push("/plan?edit=goal");
+              }}
+            >
+              {t.newGoal}
+            </button>
+          </div>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/** "Should I buy it?": type a price and see what it does to the week, before paying. */
+export function BuySheet({ onClose }: { onClose: () => void }) {
+  const { state, save } = useRokda();
+  const { t, say } = useShell();
+  const closer = useCloser();
+  const [draft, setDraft] = useState("");
+  const amount = Number(draft);
+  const week = weekPot(state.transactions, state.weeklyBudgetInr), month = monthPot(state.transactions, state.monthlyBudgetInr);
+  const check = buyCheck(amount, week, month);
+  const after = (p: typeof week) => ({ ...p, spent: p.spent + amount, left: p.left - amount, gone: Math.min(1, (p.spent + amount) / p.budget) });
+  const verdict = !amount ? t.buyAsk : check.answer === "yes" ? t.buyYes : check.answer === "tight" ? t.buyTight : t.buyNo;
+  return (
+    <Sheet label={t.buy} onClose={onClose}>
+      {(close) => (
+        <div className="ed buy">
+          <div className="hd2">
+            <h2>{t.buy}</h2>
+            <CloseButton onClick={close} />
+          </div>
+          <Chains week={after(week)} month={after(month)} loc={t.loc} label={amount ? `${verdict} ${t.perDay(inr(check.perDay))}` : t.left(inr(week.left))}>
+            <label className={`big num ${amount && check.answer === "no" ? "waste" : ""}`}>
+              <span aria-hidden="true">₹</span>
+              <input data-first="" type="text" inputMode="numeric" value={draft} onChange={(e) => setDraft(digits(e.target.value))} placeholder="0" aria-label={t.amount} style={{ width: `${Math.max(1, draft.length) * 0.56 + 0.1}em` }} />
+              <BigLine cut={amount && check.answer === "no" ? "barbaad" : "vasool"} />
+            </label>
+          </Chains>
+          <div className="verdict" aria-live="polite">
+            <p>{verdict}</p>
+            {amount > 0 && check.answer !== "no" && <p className="q">{t.rest7(inr(check.perDay))}</p>}
+            {amount > 0 && check.answer === "no" && <p className="q">{closer(amount)}</p>}
+          </div>
+          <button
+            type="button"
+            className="btn"
+            disabled={!amount}
+            onClick={() => {
+              const undo = save({ inr: amount, why: "skip" });
+              close();
+              say([t.kept(inr(amount)), closer(amount)].filter(Boolean).join(" "), "happy", undo);
+            }}
+          >
+            {amount ? t.skipIt(inr(amount)) : t.skipNone}
+          </button>
+        </div>
+      )}
+    </Sheet>
+  );
+}

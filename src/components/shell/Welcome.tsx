@@ -14,7 +14,7 @@ const ageToGroup = (age: number): AgeGroup => (age <= 22 ? "18-22" : age <= 28 ?
 const fit = () => Math.max(0.6, Math.min(1.7, innerWidth / 222, (innerHeight - 490) / 217));
 
 /**
- * The first screen. Signing in is the only step: budget, goal, city and the rest start with defaults and live in Settings.
+ * The first screen. Signing in is the only step here; a new account then sets its budget and goal on /plan.
  * With `invitedBy` it is the page behind a friend's invite link.
  */
 export function Welcome({ invitedBy }: { invitedBy?: string }) {
@@ -43,7 +43,7 @@ export function Welcome({ invitedBy }: { invitedBy?: string }) {
         if (left) return;
         if (!data?.authenticated && !state.signedIn) return setAsked(true);
         const age = data?.user?.ageYearsFromGoogle && data.user.ageYears >= 18 ? (data.user.ageYears as number) : undefined;
-        completeOnboarding(ageToGroup(age ?? 21), persona, "", 1500, age);
+        completeOnboarding(ageToGroup(age ?? 21), persona, age);
         const id = data?.user?.id ?? state.userId;
         import("@/lib/fcm").then(({ requestAndRegisterFcm }) => requestAndRegisterFcm(id)).catch(() => {});
       });

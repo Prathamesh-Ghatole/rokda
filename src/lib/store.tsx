@@ -14,6 +14,7 @@ import {
 } from "@/lib/ghar-wali-lines";
 import { isTodayTimestamp } from "@/lib/streak";
 import type { Expense, ExpenseDraft } from "@/lib/expense";
+import { addDays, savedIn, weeklyOf, type GoalKind, type JarEntry } from "@/lib/plan";
 import { fromServer, isSample, isSpend, mergeLedger, sampleLedger, toServer, weekSpendInr, type LedgerTx } from "@/lib/ledger-sync";
 
 export interface HabitEntry {
@@ -108,13 +109,16 @@ export interface RokdaState {
   callsDeclined: number;
   callsIgnored: number;
   watchedApps: string[];
-  savedInr: number;
+  /** What was saved, one entry at a time. The total is always their sum. */
+  jar: JarEntry[];
+  /** False until a new account has set its budget. */
+  planned: boolean;
   monthlyBudgetInr: number;
   weeklyBudgetInr: number;
   skippedCount: number;
   streakDays: number;
   goalName: string;
-  goalTargetInr: number;
+  goalKind: GoalKind;
   goalAmountInr: number;
   habits: HabitEntry[];
   friends: SavedFriend[];
@@ -122,6 +126,32 @@ export interface RokdaState {
   splits: VasooliSplit[];
   recentRoasts: string[];
 }
+
+/** A month of saving for the demo. Nothing falls in a week that still has money left over to put in. */
+const sampleJar = (now = new Date()): JarEntry[] =>
+  ([[4, 500, "own"], [7, 890, "week"], [14, 1240, "week"], [16, 420, "skip"], [18, 640, "skip"], [21, 950, "week"], [24, 810, "skip"], [26, 1000, "own"]] as const).map(([ago, inr, why]) => ({
+    at: addDays(now, -ago).toISOString(),
+    inr,
+    why,
+  }));
+
+/** Demo accounts live on this device only. The first form is the client's, the second the server's. */
+export const isDemoEmail = (email: string) => /^(john\.doe[+@]|demo_)/.test(email);
+
+/** The part of the state that follows an account to other devices. */
+export interface Plan {
+  monthlyBudgetInr: number;
+  goalKind: GoalKind;
+  goalName: string;
+  goalAmountInr: number;
+  jar: JarEntry[];
+}
+const samePlan = (a: string, b: string) => {
+  if (!a) return false;
+  const x = JSON.parse(a) as Plan, y = JSON.parse(b) as Plan;
+  return x.monthlyBudgetInr === y.monthlyBudgetInr && x.goalKind === y.goalKind && x.goalName === y.goalName && x.goalAmountInr === y.goalAmountInr && x.jar.map((e) => e.at).join() === y.jar.map((e) => e.at).join();
+};
+const planOf = (s: RokdaState): Plan => ({ monthlyBudgetInr: s.monthlyBudgetInr, goalKind: s.goalKind, goalName: s.goalName, goalAmountInr: s.goalAmountInr, jar: s.jar });
 
 const DEFAULT_STATE: RokdaState = {
   onboarded: false,
@@ -149,14 +179,15 @@ const DEFAULT_STATE: RokdaState = {
   callsDeclined: 0,
   callsIgnored: 0,
   watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto", "Amazon", "Flipkart"],
-  savedInr: 2150,
-  monthlyBudgetInr: 5000,
-  weeklyBudgetInr: 1500,
+  jar: sampleJar(),
+  planned: true,
+  monthlyBudgetInr: 22000,
+  weeklyBudgetInr: weeklyOf(22000),
   skippedCount: 9,
   streakDays: 4,
   goalName: "Goa trip",
-  goalTargetInr: 7500,
-  goalAmountInr: 0,
+  goalKind: "trip",
+  goalAmountInr: 15000,
   habits: [
     {
       id: "h1",
@@ -233,14 +264,15 @@ const PREFS_FIELDS = [
 const FIN_FIELDS = [
   "transactions",
   "habits",
-  "savedInr",
+  "jar",
+  "planned",
   "monthlyBudgetInr",
   "weeklyBudgetInr",
   "watchedApps",
   "skippedCount",
   "streakDays",
   "goalName",
-  "goalTargetInr",
+  "goalKind",
   "goalAmountInr",
   "splits",
   "callsFired",
@@ -291,6 +323,13 @@ function readSplitStorage(): Partial<RokdaState> | null {
     // Demo rows from before Dec 28 have text such as "35m ago" for a date. Swap them for the dated ones.
     const dated = saved.transactions?.filter((tx) => !Number.isNaN(Date.parse(tx.createdAt)));
     if (dated && dated.length !== saved.transactions!.length) saved.transactions = [...dated, ...sampleLedger()];
+    // Saved before budgets and the jar existed: a demo gets the new sample figures, a real account sets its own.
+    if (saved.signedIn && !saved.jar) {
+      if (isDemoEmail(saved.userEmail ?? "")) {
+        for (const k of ["weeklyBudgetInr", "monthlyBudgetInr", "goalAmountInr", "goalName"] as const) delete saved[k];
+        saved.transactions = [...(saved.transactions ?? []).filter((tx) => !isSample(tx)), ...sampleLedger()];
+      } else Object.assign(saved, { jar: [], planned: false });
+    }
     return saved;
   } catch {
     return null;
@@ -343,22 +382,14 @@ interface RokdaContextValue {
   acceptIncomingCall: () => void;
   declineIncomingCall: () => void;
   finishIncomingCall: () => void;
-  completeOnboarding: (
-    ageGroup: AgeGroup,
-    personaId: PersonaId,
-    profession?: string,
-    weeklyBudget?: number,
-    ageYears?: number,
-    goalName?: string,
-    goalAmountInr?: number
-  ) => void;
-  resetOnboarding: () => void;
+  completeOnboarding: (ageGroup: AgeGroup, personaId: PersonaId, ageYears?: number) => void;
   setPersonaId: (id: PersonaId) => void;
   setAgeGroup: (age: AgeGroup) => void;
   setProfession: (profession: string) => void;
-  setWeeklyBudgetInr: (budget: number) => void;
-  setGoalName: (name: string) => void;
-  setGoalAmountInr: (amount: number) => void;
+  setPlan: (plan: Partial<Omit<Plan, "jar">>) => void;
+  /** Puts money in the jar. Gives back a function that takes it out again. */
+  save: (entry: Omit<JarEntry, "at">) => () => void;
+  unsave: (at: string) => void;
   toggleWatchedApp: (app: string) => void;
   setNudgesPaused: (paused: boolean) => void;
   setVoiceRoastsEnabled: (enabled: boolean) => void;
@@ -405,6 +436,8 @@ const startDemoSession = (email: string) =>
 export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<RokdaState>(DEFAULT_STATE);
   const [hydrated, setHydrated] = useState(false);
+  // The plan as the server last had it. Null until the server has been asked, so an old copy never overwrites a newer one.
+  const sentPlan = useRef<string | null>(null);
   const [popup, setPopup] = useState<LivePopupState | null>(null);
   const [incomingCall, setIncomingCall] = useState<IncomingCallState | null>(null);
 
@@ -472,7 +505,6 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
                 callsFired: 0,
                 callsAccepted: 0,
                 callsDeclined: 0,
-                savedInr: 0,
                 todaySpendInr: 0,
                 lastSpendAt: 0,
                 dailyBannerDismissedDay: "",
@@ -480,10 +512,14 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
                 // clean slate. They'll set their own in Settings or during
                 // onboarding.
                 goalName: "",
-                goalTargetInr: 0,
+                goalKind: "other" as const,
                 goalAmountInr: 0,
+                jar: [],
+                planned: false,
               }
             : {};
+          const plan = isJohnDoeDemo ? null : (data.user?.plan as Plan | undefined);
+          sentPlan.current = plan ? JSON.stringify(plan) : "";
           return {
             ...prev,
             ...(data.authenticated && data.user
@@ -502,6 +538,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
                 }
               : {}),
             ...freshUserDefaults,
+            ...(plan && { ...plan, weeklyBudgetInr: weeklyOf(plan.monthlyBudgetInr), planned: true }),
             // Server-side data only overrides when it exists AND not a fresh wipe
             friends: Array.isArray(data.friends) && data.friends.length > 0
               ? data.friends
@@ -526,44 +563,44 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     writeSplitStorage(state);
   }, [state, hydrated]);
 
+  const plan = JSON.stringify(planOf(state));
+  useEffect(() => {
+    if (sentPlan.current === null || !state.signedIn || !state.planned || isDemoEmail(state.userEmail) || samePlan(sentPlan.current, plan)) return;
+    const id = window.setTimeout(() => {
+      fetch("/api/plan", { method: "PUT", headers: { "Content-Type": "application/json" }, body: plan, keepalive: true })
+        .then((res) => res.ok && (sentPlan.current = plan))
+        .catch(() => {}); // goes up with the next change
+    }, 500);
+    return () => window.clearTimeout(id);
+  }, [plan, state.signedIn, state.planned, state.userEmail]);
+
   const persona = getPersona(state.personaId);
   const t = getUiCopy(state.appLang);
 
-  const completeOnboarding = (
-    ageGroup: AgeGroup,
-    personaId: PersonaId,
-    profession = "",
-    weeklyBudget = 1500,
-    ageYears?: number,
-    goalName?: string,
-    goalAmountInr?: number
-  ) => {
-    setState((prev) => ({
-      ...prev,
-      onboarded: true,
-      ageGroup,
-      ageYears: ageYears ?? prev.ageYears,
-      personaId,
-      profession: profession.trim(),
-      weeklyBudgetInr: weeklyBudget,
-      goalName: typeof goalName === "string" && goalName.trim().length > 0 ? goalName.trim() : prev.goalName,
-      goalAmountInr: typeof goalAmountInr === "number" && goalAmountInr > 0 ? Math.round(goalAmountInr) : prev.goalAmountInr,
-    }));
-  };
-
-  const resetOnboarding = () => {
-    setState((prev) => ({ ...prev, onboarded: false }));
-  };
+  const completeOnboarding = (ageGroup: AgeGroup, personaId: PersonaId, ageYears?: number) =>
+    setState((prev) => ({ ...prev, onboarded: true, ageGroup, ageYears: ageYears ?? prev.ageYears, personaId }));
 
   const setPersonaId = (personaId: PersonaId) => setState((prev) => ({ ...prev, personaId }));
   const setAgeGroup = (ageGroup: AgeGroup) => setState((prev) => ({ ...prev, ageGroup }));
   const setProfession = (profession: string) => setState((prev) => ({ ...prev, profession }));
-  const setWeeklyBudgetInr = (weeklyBudgetInr: number) =>
-    setState((prev) => ({ ...prev, weeklyBudgetInr: Math.max(100, Math.round(weeklyBudgetInr) || 1500) }));
-  const setGoalName = (goalName: string) =>
-    setState((prev) => ({ ...prev, goalName: goalName.slice(0, 40) }));
-  const setGoalAmountInr = (goalAmountInr: number) =>
-    setState((prev) => ({ ...prev, goalAmountInr: Math.max(0, Math.round(goalAmountInr) || 0) }));
+  const setPlan = (plan: Partial<Omit<Plan, "jar">>) =>
+    setState((prev) => {
+      const next = { ...prev, ...plan, planned: true };
+      next.weeklyBudgetInr = weeklyOf(next.monthlyBudgetInr);
+      // A new goal after a finished one starts with whatever was left over, not with money already spent on the last.
+      const done = prev.goalAmountInr > 0 && savedIn(prev.jar) >= prev.goalAmountInr;
+      if (done && next.goalName !== prev.goalName) {
+        const extra = savedIn(prev.jar) - prev.goalAmountInr;
+        next.jar = extra > 0 ? [{ at: new Date().toISOString(), inr: extra, why: "own" }] : [];
+      }
+      return next;
+    });
+  const unsave = (at: string) => setState((prev) => ({ ...prev, jar: prev.jar.filter((e) => e.at !== at) }));
+  const save = (entry: Omit<JarEntry, "at">) => {
+    const at = new Date().toISOString();
+    setState((prev) => ({ ...prev, jar: [{ ...entry, at }, ...prev.jar].slice(0, 300) }));
+    return () => unsave(at);
+  };
   const setNudgesPaused = (nudgesPaused: boolean) => setState((prev) => ({ ...prev, nudgesPaused }));
   const setVoiceRoastsEnabled = (voiceRoastsEnabled: boolean) => setState((prev) => ({ ...prev, voiceRoastsEnabled }));
   const dismissDailyBanner = () =>
@@ -1102,7 +1139,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       amountInr: popup.amountInr,
       repeatCountToday,
       weeklySpentInr,
-      weeklyBudgetInr: state.weeklyBudgetInr || 1500,
+      weeklyBudgetInr: state.weeklyBudgetInr,
     });
 
     // "Try it" nudges are pretend: they always bring the call, and never touch the ledger.
@@ -1182,6 +1219,8 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const seedDemoData = () => {
     setState((prev) => ({
       ...DEFAULT_STATE,
+      jar: sampleJar(),
+      transactions: sampleLedger(),
       onboarded: true,
       signedIn: prev.signedIn,
       userName: prev.userName,
@@ -1267,13 +1306,12 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         declineIncomingCall,
         finishIncomingCall,
         completeOnboarding,
-        resetOnboarding,
         setPersonaId,
         setAgeGroup,
         setProfession,
-        setWeeklyBudgetInr,
-        setGoalName,
-        setGoalAmountInr,
+        setPlan,
+        save,
+        unsave,
         toggleWatchedApp,
         setNudgesPaused,
         setVoiceRoastsEnabled,

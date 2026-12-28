@@ -1,0 +1,145 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Shape } from "@/components/shell/Line";
+import { TagIcon } from "@/components/shell/art";
+import { Bars } from "@/components/shell/Money";
+import { BuySheet } from "@/components/shell/Savings";
+import { TopBar, useShell } from "@/components/shell/Shell";
+import { tagIndex } from "@/lib/copy";
+import { inr } from "@/lib/ledger-view";
+import { addDays, bars, byTag, habits, period, spendsBetween, type Habit } from "@/lib/plan";
+import { useRokda } from "@/lib/store";
+
+export default function InsightsPage() {
+  const { state } = useRokda();
+  const { t } = useShell();
+  const [kind, setKind] = useState<"week" | "month">("week");
+  const [day, setDay] = useState<number>();
+  const [buying, setBuying] = useState(false);
+  const txs = state.transactions;
+  const p = period(kind);
+  const total = (from: Date, to: Date) => Math.round(spendsBetween(txs, from, to).reduce((n, tx) => n + tx.amountInr, 0));
+  const days = bars(txs, p.from, p.to);
+  const spent = total(p.from, p.to), before = total(...p.before);
+  const diff = spent - before;
+  const tags = byTag(txs, p);
+  const found = habits(txs);
+  const at = day === undefined ? undefined : days[day];
+  const weekly = kind === "week";
+
+  const share = (h: { inr: number }) => (state.goalName && state.goalAmountInr ? t.ofGoal(Math.max(1, Math.round((h.inr / state.goalAmountInr) * 100)), state.goalName) : "");
+  const say = (h: Habit): { what: string; money?: string; so?: string; href: string } =>
+    h.kind === "repeat" ? { what: t.hRepeat(h.name, h.times), money: inr(h.inr), so: share(h) || t.hYear(inr(h.yearly)), href: "/bkl" }
+    : h.kind === "late" ? { what: t.hLate(h.times), money: inr(h.inr), href: "/bkl" }
+    : h.kind === "waste" ? { what: t.hWaste, money: inr(h.inr), so: share(h), href: "/bkl?mark=barbaad" }
+    : { what: t.hWeekend(h.ratio), href: "/bkl" };
+
+  return (
+    <div className="ins">
+      <TopBar title={t.nav[3]} label={t.nav[3]} />
+      <div className="sum">
+        <div className="pair" role="group" aria-label={t.nav[3]}>
+          {(["week", "month"] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={kind === k} onClick={() => (setKind(k), setDay(undefined))}>
+              {t[k]}
+            </button>
+          ))}
+        </div>
+        <div className="head" aria-live="polite">
+          <span className="big num">{inr(at ? at.all : spent)}</span>
+          <p>
+            {at ? (
+              at.at.toLocaleDateString(`${t.loc}-u-nu-latn`, { weekday: "long", day: "numeric", month: "long" })
+            ) : before ? (
+              t.cmp(inr(Math.abs(diff)), diff <= 0, weekly)
+            ) : (
+              t.spent
+            )}
+          </p>
+        </div>
+        <Bars days={days} was={weekly ? bars(txs, addDays(p.from, -7), p.from) : undefined} line={(weekly ? state.weeklyBudgetInr / 7 : state.monthlyBudgetInr / days.length)} loc={t.loc} picked={day} onPick={(i) => setDay(i === day ? undefined : i)} />
+        <p className="key q">
+          <span>
+            <i className="k-sum" />
+            {weekly ? t.thisWk : t.spent}
+          </span>
+          <span>
+            <i className="k-waste" />
+            {t.barbaad}
+          </span>
+          {weekly && (
+            <span>
+              <i className="k-was" />
+              {t.lastWk}
+            </span>
+          )}
+          <span>
+            <i className="k-line" />
+            {t.dayBudget}
+          </span>
+        </p>
+      </div>
+
+      {tags.length > 0 && (
+        <section>
+          <h2>{t.where}</h2>
+          <ul className="cats">
+            {tags.map((r) => (
+              <li key={r.tag}>
+                <Link href={`/bkl?tag=${encodeURIComponent(r.tag)}`}>
+                  <TagIcon tag={r.tag} />
+                  <span className="tx">
+                    <span className="hd3">
+                      <span className="cut">{t.tags[tagIndex(r.tag)]}</span>
+                      <b className="num">{inr(r.inr)}</b>
+                    </span>
+                    <i style={{ width: `${(r.inr / tags[0].inr) * 100}%` }} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section>
+        <h2>{t.notice}</h2>
+        {found.length ? (
+          <ul className="habits">
+            {found.map((h) => {
+              const { what, money, so, href } = say(h);
+              return (
+                <li key={what}>
+                  <Link href={href}>
+                    <span className="tx">
+                      <span>{what}</span>
+                      {so && <span className="q">{so}</span>}
+                    </span>
+                    {money && (
+                      <span className={`num ${h.kind === "waste" ? "waste" : ""}`}>
+                        {money}
+                        {h.kind === "waste" && <Shape cut="barbaad" />}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="q sum">{t.notYet}</p>
+        )}
+      </section>
+
+      <div className="do">
+        <button type="button" className="btn soft" onClick={() => setBuying(true)} aria-haspopup="dialog">
+          {t.buy}
+        </button>
+        <p className="q">{t.ns0}</p>
+      </div>
+      {buying && <BuySheet onClose={() => setBuying(false)} />}
+    </div>
+  );
+}

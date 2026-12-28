@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore } from "./firebase-admin";
 import type { DbFriend, DbSplit, DbUser } from "./db";
+import type { GoalKind, JarEntry } from "./plan";
 import type { Expense, Store, StoreIdentity, VoiceCallerKey } from "./expense";
 
 export interface GmailTokenRecord {
@@ -50,6 +51,11 @@ export async function saveUserProfile(
   } catch (err) {
     console.warn("firestore saveUserProfile failed:", err);
   }
+}
+
+/** Throws when it cannot save, so the app knows to send it again. */
+export async function savePlan(userId: string, plan: { monthlyBudgetInr: number; goalKind: GoalKind; goalName: string; goalAmountInr: number; jar: JarEntry[] }): Promise<void> {
+  await userDoc(userId).set({ plan }, { merge: true });
 }
 
 export async function findUserByHandle(handle: string): Promise<DbUser | null> {

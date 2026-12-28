@@ -76,17 +76,14 @@ export const onViewport = (cb: () => void) => {
   window.addEventListener("resize", cb);
   return () => window.removeEventListener("resize", cb);
 };
-/** How big Bhai can be below the page's words. Home says the most, so he gets less room there. */
-const bhaiScale = (words: number) =>
-  matchMedia(WIDE).matches
-    ? Math.max(0.8, Math.min(1.35, (innerHeight - 400) / 330))
-    : Math.max(0.7, Math.min(1.8, innerWidth / 222, (innerHeight - words) / 215));
+/** How big Bhai can be in his own panel on a wide screen. */
+const bhaiScale = () => Math.max(0.8, Math.min(1.35, (innerHeight - 400) / 330));
 
 const TABS: { href: string; icon: IconName }[] = [
   { href: "/home", icon: "home" },
   { href: "/bkl", icon: "bkl" },
   { href: "/vasooli", icon: "vasooli" },
-  { href: "/nivesh", icon: "nivesh" },
+  { href: "/insights", icon: "insights" },
 ];
 const SPOKE_KEY = "rokda-spoke";
 
@@ -96,7 +93,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const t = getCopy(state.appLang);
   const wide = useSyncExternalStore(onViewport, () => matchMedia(WIDE).matches, () => false);
-  const scale = useSyncExternalStore(onViewport, () => bhaiScale(path === "/home" ? 505 : 415), () => 1);
+  const scale = useSyncExternalStore(onViewport, bhaiScale, () => 1);
   const tab = TABS.findIndex((x) => path === x.href || path.startsWith(`${x.href}/`));
 
   const [saying, setSaying] = useState<Saying | null>(null);
@@ -241,8 +238,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [live]);
 
-  const big = wide || path === "/home" || path === "/nivesh";
-  const inPage = !wide && (path === "/home" || path === "/nivesh"); // the page shows Bhai's line itself
+  const big = wide;
   const today = homeLine(state.transactions, t);
   chainState.current = { voice: live, big, scale };
   useEffect(() => chain.current?.wake(), [live, big, scale]);
@@ -270,7 +266,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     : live === "working" ? "think"
     : live === "error" ? "peer"
     : saying ? saying.mood
-    : path === "/nivesh" || !big ? "cool"
+    : !big ? "cool"
     : today && today.cut !== "vasool" ? "peer" : "happy";
 
   const api = useMemo<ShellApi>(
@@ -297,9 +293,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         data-busy={live !== "idle" || (saying && !big) ? "" : undefined}
         style={{ "--s": big ? scale : undefined } as React.CSSProperties}
       >
-        <main className={path === "/home" || path === "/nivesh" ? "mid" : ""}>
-          {children}
-        </main>
+        <main>{children}</main>
 
         {docked && (
           <footer className="dock">
@@ -308,7 +302,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="veil">
               <div className="say">
-                {!inPage && (saying ? <Said saying={saying} /> : wide && live === "idle" && <span>{taken?.prompt ?? (path === "/nivesh" ? t.ns : (today?.line ?? t.start))}</span>)}
+                {saying ? <Said saying={saying} /> : wide && live === "idle" && <span>{taken?.prompt ?? today?.line ?? t.start}</span>}
               </div>
               {!path.startsWith("/vasooli") && (
                 <button type="button" className="likho" onClick={type}>

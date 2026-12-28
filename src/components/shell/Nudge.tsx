@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import type { MascotMood } from "@/components/MascotAvatar";
 import { inr } from "@/lib/ledger-view";
-import { useRokda } from "@/lib/store";
+import { isDemoEmail, useRokda } from "@/lib/store";
 import { Icon } from "./art";
 import { BigLine } from "./Line";
 import { useShell, type Mood } from "./Shell";
+import { useCloser } from "./Savings";
 import { CloseButton, Sheet } from "./Sheets";
 import { useSpeech } from "./speech";
 import { Stand } from "./Stand";
@@ -20,9 +21,12 @@ export function Nudge() {
 }
 
 function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>["popup"]> }) {
-  const { state, persona, dismissPopup, recordBackOut, handlePopupPayAnyway, addHabit, setVoiceRoastsEnabled } = useRokda();
+  const { state, persona, dismissPopup, recordBackOut, save, handlePopupPayAnyway, addHabit, setVoiceRoastsEnabled } = useRokda();
   const { t, say } = useShell();
   const { speak, stop } = useSpeech();
+  const closer = useCloser();
+  // A try-out is pretend money, so it reaches only the demo account's savings.
+  const counts = popup.amountInr > 0 && (popup.type !== "meme" || isDemoEmail(state.userEmail));
   const [other, setOther] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
   const asking = popup.type === "post_spend";
@@ -104,9 +108,9 @@ function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>[
                   data-first=""
                   onClick={() => {
                     recordBackOut();
+                    const undo = counts ? save({ inr: popup.amountInr, why: "skip" }) : undefined;
                     close();
-                    say(t.bravo, "happy");
-                    window.scrollTo({ top: 0, behavior: "smooth" }); // where he says it
+                    say(undo ? [t.kept(inr(popup.amountInr)), closer(popup.amountInr)].filter(Boolean).join(" ") : t.bravo, "happy", undo);
                   }}
                 >
                   {t.nBack}
