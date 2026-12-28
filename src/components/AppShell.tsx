@@ -11,6 +11,8 @@ async function initNativeShell() {
   try {
     const { Capacitor } = await import("@capacitor/core");
     if (!Capacitor.isNativePlatform()) return;
+    const { initNativeGoogle } = await import("@/lib/nativeGoogle");
+    await initNativeGoogle();
     const { StatusBar, Style } = await import("@capacitor/status-bar");
     await StatusBar.setOverlaysWebView({ overlay: false });
     await StatusBar.setBackgroundColor({ color: "#ffffff" });

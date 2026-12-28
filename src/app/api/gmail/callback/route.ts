@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { backToApp } from "@/lib/googleAuth";
 import { readSession } from "@/lib/session";
 import { saveGmailTokens } from "@/lib/firestoreStore";
 
@@ -13,13 +14,17 @@ export async function GET(req: Request) {
 
   let stateUserId = "";
   let stateNonce = "";
+  let native = false;
   try {
     const parsed = JSON.parse(Buffer.from(stateRaw, "base64url").toString("utf8"));
     stateUserId = typeof parsed.userId === "string" ? parsed.userId : "";
+    native = parsed.native === true;
     stateNonce = typeof parsed.nonce === "string" ? parsed.nonce : "";
   } catch {
     // invalid state
   }
+
+  if (native) return backToApp(code ? { kind: "gmail", code } : { kind: "gmail", error: "cancelled" });
 
   const cookieStore = await cookies();
   const cookieNonce = cookieStore.get(GMAIL_STATE_COOKIE)?.value || "";

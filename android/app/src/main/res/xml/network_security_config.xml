@@ -7,8 +7,7 @@
   ignore <debug-overrides> entirely.
 -->
 <network-security-config>
-    <!-- capacitor:cleartext orig=false -->
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
