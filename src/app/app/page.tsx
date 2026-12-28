@@ -85,8 +85,14 @@ export default function AppPage() {
       }
     };
     askGum({ audio: true });
-    // Rear-facing ("environment") camera for the Scan Bill viewfinder.
-    askGum({ video: { facingMode: { ideal: "environment" } } });
+    // Camera pre-grant is phone-only: on mobile the rear camera is the real
+    // Scan Bill viewfinder. On PC, Scan Bill uses a static demo image and
+    // never touches the webcam — so don't surprise desktop users with a
+    // camera permission prompt they'll never need.
+    const onPhone = typeof window !== "undefined" && window.innerWidth <= 560;
+    if (onPhone) {
+      askGum({ video: { facingMode: { ideal: "environment" } } });
+    }
   };
 
   const exitFullscreen = () => {
