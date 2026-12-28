@@ -6,19 +6,17 @@ interface UserHit {
   id: string;
   handle: string;
   name: string;
-  email: string;
   avatarUrl?: string | null;
 }
 
-function pickUserFields(doc: FirebaseFirestore.DocumentSnapshot): UserHit | null {
+function pickPublicUserFields(doc: FirebaseFirestore.DocumentSnapshot): UserHit | null {
   const d = doc.data();
   if (!d) return null;
   const id = typeof d.id === "string" && d.id ? d.id : doc.id;
   const handle = typeof d.handle === "string" ? d.handle : "";
   const name = typeof d.name === "string" ? d.name : "";
-  const email = typeof d.email === "string" ? d.email : "";
   const avatarUrl = typeof d.avatarUrl === "string" ? d.avatarUrl : null;
-  return { id, handle, name, email, avatarUrl };
+  return { id, handle, name, avatarUrl };
 }
 
 export async function GET(req: Request) {
@@ -30,18 +28,15 @@ export async function GET(req: Request) {
       return NextResponse.json({ users: [], query: qRaw });
     }
 
-    // Normalize: limit length, strip whitespace, lowercase. Handle allowed chars only.
     const q = qRaw.slice(0, 40);
-    const qLower = q.toLowerCase();
-    const qHandle = qLower.replace(/[^a-z0-9_]/g, "");
+    const qHandle = q.toLowerCase().replace(/[^a-z0-9_]/g, "");
 
     const fs = getAdminFirestore();
     const col = fs.collection("users");
-
-    const END = "";
+    const END = "\uf8ff";
     const results = new Map<string, UserHit>();
 
-    // 1. Handle prefix (primary). Firestore range: [q, q+END).
+    // 1. Handle prefix (primary)
     if (qHandle.length >= 2) {
       try {
         const handleSnap = await col
@@ -50,7 +45,7 @@ export async function GET(req: Request) {
           .limit(10)
           .get();
         handleSnap.forEach((doc) => {
-          const hit = pickUserFields(doc);
+          const hit = pickPublicUserFields(doc);
           if (hit && hit.id !== userId) results.set(hit.id, hit);
         });
       } catch (err) {
@@ -58,24 +53,7 @@ export async function GET(req: Request) {
       }
     }
 
-    // 2. Email prefix (secondary).
-    if (results.size < 10 && qLower.length >= 2) {
-      try {
-        const emailSnap = await col
-          .where("email", ">=", qLower)
-          .where("email", "<=", qLower + END)
-          .limit(10)
-          .get();
-        emailSnap.forEach((doc) => {
-          const hit = pickUserFields(doc);
-          if (hit && hit.id !== userId && !results.has(hit.id)) results.set(hit.id, hit);
-        });
-      } catch (err) {
-        console.warn("users/search email query failed:", err);
-      }
-    }
-
-    // 3. Name prefix (tertiary). Names are not lowercased in Firestore, so we try original casing.
+    // 2. Name prefix (secondary — never expose or enumerate email addresses)
     if (results.size < 10) {
       try {
         const nameSnap = await col
@@ -84,7 +62,7 @@ export async function GET(req: Request) {
           .limit(10)
           .get();
         nameSnap.forEach((doc) => {
-          const hit = pickUserFields(doc);
+          const hit = pickPublicUserFields(doc);
           if (hit && hit.id !== userId && !results.has(hit.id)) results.set(hit.id, hit);
         });
       } catch (err) {

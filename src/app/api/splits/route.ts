@@ -1,14 +1,14 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { readDb, writeDb } from "@/lib/db";
 import { AuthError, requireUser } from "@/lib/requireUser";
+import { listSplits, saveSplit, toggleSplitFriendPaid } from "@/lib/firestoreStore";
+import type { DbSplit } from "@/lib/db";
 
 export async function GET() {
   try {
     const userId = await requireUser();
-    const db = readDb();
-    return NextResponse.json({
-      splits: db.splits.filter((s) => s.ownerUserId === userId),
-    });
+    const splits = await listSplits(userId);
+    return NextResponse.json({ splits });
   } catch (e) {
     if (e instanceof AuthError) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
     console.error("splits GET error:", e);
@@ -20,19 +20,15 @@ export async function POST(req: Request) {
   try {
     const userId = await requireUser();
     const body = await req.json();
-    const db = readDb();
 
     if (body.action === "toggle_paid") {
-      const split = db.splits.find((s) => s.id === body.splitId);
-      if (split) {
-        if (split.ownerUserId !== userId) {
-          return NextResponse.json({ error: "forbidden" }, { status: 403 });
-        }
-        const friend = split.friends.find((f) => f.name === body.friendName);
-        if (friend) friend.paid = !friend.paid;
-        writeDb(db);
+      const splitId = String(body.splitId || "");
+      const friendName = String(body.friendName || "");
+      if (splitId && friendName) {
+        await toggleSplitFriendPaid(userId, splitId, friendName);
       }
-      return NextResponse.json({ splits: db.splits.filter((s) => s.ownerUserId === userId) });
+      const splits = await listSplits(userId);
+      return NextResponse.json({ splits });
     }
 
     const title = String(body.title || "Group Bill").slice(0, 48);
@@ -42,26 +38,23 @@ export async function POST(req: Request) {
       : [{ name: "You", paid: true }];
 
     const perHead = Math.round(totalInr / Math.max(1, friendsInput.length));
-    const entry = {
-      id: `s_${Date.now()}`,
+    const entry: DbSplit = {
+      id: `s_${crypto.randomBytes(6).toString("hex")}`,
       ownerUserId: userId,
       title,
       totalInr,
       createdAt: new Date().toISOString(),
       friends: friendsInput.map((f, i) => ({
-        name: f.name,
-        handle: f.handle,
+        name: String(f.name || "Friend").slice(0, 40),
+        handle: f.handle ? String(f.handle).slice(0, 30) : undefined,
         shareInr: perHead,
         paid: f.paid ?? i === 0,
       })),
     };
 
-    db.splits.unshift(entry);
-    writeDb(db);
-    return NextResponse.json({
-      split: entry,
-      splits: db.splits.filter((s) => s.ownerUserId === userId),
-    });
+    await saveSplit(userId, entry);
+    const splits = await listSplits(userId);
+    return NextResponse.json({ split: entry, splits });
   } catch (e) {
     if (e instanceof AuthError) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
     console.error("splits POST error:", e);
