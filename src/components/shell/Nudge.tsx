@@ -106,6 +106,7 @@ function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>[
                     recordBackOut();
                     close();
                     say(t.bravo, "happy");
+                    window.scrollTo({ top: 0, behavior: "smooth" }); // where he says it
                   }}
                 >
                   {persona.backOutLabel}

@@ -12,11 +12,13 @@ import { useCountUp } from "@/lib/countup";
 import { PRIMARY_TAGS, type Mark, type PrimaryTag } from "@/lib/expense";
 import { isSpend } from "@/lib/ledger-sync";
 import { CUTS, dayKey, inr, lineParts, monthKey, parts, type Cut } from "@/lib/ledger-view";
+import { useSpeech } from "@/components/shell/speech";
 import { useRokda, type RecentTransaction } from "@/lib/store";
 
 export default function BklPage() {
   const { state, updateTransaction } = useRokda();
   const { t, say, kick, landed, gmail } = useShell();
+  const { speak } = useSpeech();
   const thisMonth = monthKey(new Date());
   const [month, setMonth] = useState(thisMonth);
   const [mark, setMark] = useState<Cut>();
@@ -29,10 +31,19 @@ export default function BklPage() {
 
   // Home and Nivesh link here with a mark already chosen.
   useEffect(() => {
-    const asked = new URLSearchParams(location.search).get("mark") as Cut;
-    if (CUTS.includes(asked)) setMark(asked);
+    const asked = new URLSearchParams(location.search);
+    if (CUTS.includes(asked.get("mark") as Cut)) setMark(asked.get("mark") as Cut);
+    if (PRIMARY_TAGS.includes(asked.get("tag") as PrimaryTag)) setTag(asked.get("tag") as PrimaryTag);
     return () => window.clearTimeout(settle.current);
   }, []);
+
+  // The address follows the filter, so reload and shared links keep it.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) return void (first.current = false);
+    const q = new URLSearchParams({ ...(mark && { mark }), ...(tag && { tag }) }).toString();
+    history.replaceState(history.state, "", q ? `?${q}` : location.pathname);
+  }, [mark, tag]);
 
   useEffect(() => {
     if (!landed.length) return;
@@ -60,7 +71,9 @@ export default function BklPage() {
     navigator.vibrate?.(next === "barbaad" ? [14, 40, 24] : 12);
     kick(next === "barbaad" ? -0.9 : 0.25, next === "vasool" ? -13 : next ? 16 : 3);
     const lines = next === "vasool" ? t.okV : t.okB;
-    say(next ? lines[said.current++ % lines.length] : t.cleared, next === "vasool" ? "happy" : next ? "peer" : "cool", () => {
+    const line = next ? lines[said.current++ % lines.length] : t.cleared;
+    if (next === "barbaad" && state.voiceRoastsEnabled) speak(line, t.loc === "en-IN" ? "hi-IN" : t.loc);
+    say(line, next === "vasool" ? "happy" : next ? "peer" : "cool", () => {
       updateTransaction(tx.id, { mark: tx.mark });
       say(t.undone);
     });
@@ -193,7 +206,7 @@ function Summary({ txs, mark, onMark }: { txs: RecentTransaction[]; mark?: Cut; 
         </svg>
         {line.map((s) => (
           <button key={s.cut} type="button" style={{ left: s.x, width: s.w }} aria-pressed={mark === s.cut} aria-label={`${s.cut === "none" ? t.dunno : t[s.cut]}, ${inr(p[s.cut])}`} onClick={() => onMark(s.cut)}>
-            {s.cut !== "none" && t[s.cut]}
+            {s.cut === "none" ? t.dunno : t[s.cut]}
           </button>
         ))}
       </div>
@@ -307,10 +320,13 @@ function WhyBroke() {
   const [verdict, setVerdict] = useState("");
   const [busy, setBusy] = useState(false);
   const recent = useRef<string[]>([]);
+  const wasted = state.transactions.filter((tx) => isSpend(tx) && tx.mark !== "vasool" && monthKey(tx.createdAt) === monthKey(new Date()));
+  const leaks = wasted.sort((a, b) => Number(b.mark === "barbaad") - Number(a.mark === "barbaad") || b.amountInr - a.amountInr).slice(0, 3);
   const ask = async () => {
     setBusy(true);
     try {
-      const spends = state.transactions.filter(isSpend).slice(0, 60);
+      // Money well spent is not where it "went".
+      const spends = state.transactions.filter((tx) => isSpend(tx) && tx.mark !== "vasool").slice(0, 60);
       const res = await fetch("/api/why-broke", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -340,7 +356,17 @@ function WhyBroke() {
         <span className="who"><Face /></span>
         {busy ? t.work : t.broke}
       </button>
-      {verdict && !busy && <p role="status">{verdict}</p>}
+      {verdict && !busy && (
+        <div role="status">
+          {leaks.map((l) => (
+            <p key={l.id} className="leak">
+              <span className="cut">{l.label}</span>
+              <Amount value={l.amountInr} cut={l.mark ?? "none"} />
+            </p>
+          ))}
+          <p>{verdict}</p>
+        </div>
+      )}
     </div>
   );
 }

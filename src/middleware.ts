@@ -4,9 +4,9 @@ export const config = {
   matcher: ["/api/:path*"],
 };
 
-// Per-IP sanity cap: 120 req/min. Abuse protection only — Sarvam budget cap
+// Per-IP sanity cap: 600 req/min, since people on one Wi-Fi or mobile network share an address. Abuse protection only — Sarvam budget cap
 // lives in each Sarvam-calling route via checkBudget/chargeBudget.
-const IP_LIMIT = 120;
+const IP_LIMIT = 600;
 const IP_WINDOW_MS = 60_000;
 const JSON_DEFAULT_CAP = 32 * 1024; // 32KB
 const UPLOAD_PREFIXES = ["/api/voice", "/api/voice-clone", "/api/scan-bill"];

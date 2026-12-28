@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getCopy, LANGS, METHODS, tagIndex } from "@/lib/copy";
 import { PRIMARY_TAGS, type Mark, type PaymentMethod, type PrimaryTag } from "@/lib/expense";
-import { guessTag } from "@/lib/ledger-view";
+import { guessTag, monthKey } from "@/lib/ledger-view";
 import { useRokda, type RecentTransaction } from "@/lib/store";
 import { Chevron, Cross, Icon, TagIcon } from "./art";
 import { BigLine, Shape } from "./Line";
@@ -14,6 +14,21 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
   useEffect(() => {
     if (!ref.current!.open) ref.current!.showModal();
     ref.current!.querySelector<HTMLElement>("[data-first]")?.focus();
+    // Back closes the sheet, not the page under it. The timer skips React's development double-mount.
+    const id = Math.random();
+    const mine = () => history.state?.sheet === id;
+    let added = false;
+    const timer = window.setTimeout(() => {
+      history.pushState({ ...history.state, sheet: id }, "");
+      added = true;
+    });
+    const onPop = () => added && !mine() && (added = false, ref.current?.close());
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("popstate", onPop);
+      if (added && mine()) history.back();
+    };
   }, []);
   const close = () => ref.current?.close(); // also gives focus back to whatever opened the sheet
   return (
@@ -53,6 +68,7 @@ export function LanguageSheet({ onClose }: { onClose: () => void }) {
                 onClick={() => {
                   setAppLang(l.code);
                   kick(0.3, 5);
+                  close();
                 }}
               >
                 {l.name}
@@ -131,7 +147,7 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
       return itemRef.current?.focus();
     }
     if (!(value > 0 && value <= 1e7)) {
-      setError(t.needAmt);
+      setError(Number(raw) > 1e7 ? t.tooBig : t.needAmt);
       return amountRef.current?.focus();
     }
     const moved = when && !(tx && when === localTime(new Date(tx.createdAt)));
@@ -160,7 +176,8 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
     }
     const id = `tx_${crypto.randomUUID()}`;
     restoreTransaction({ id, upiId: "", source: "manual", kind: "expense", ...fields });
-    say(t.added, "happy", () => {
+    const past = monthKey(fields.createdAt) !== monthKey(new Date());
+    say(past ? t.inMonth(new Date(fields.createdAt).toLocaleDateString(t.loc, { month: "long" })) : t.added, "happy", () => {
       deleteTransaction(id);
       say(t.undone);
     });
@@ -205,7 +222,7 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
               aria-label={t.amount}
               inputMode="decimal"
               placeholder="0"
-              maxLength={10}
+              maxLength={12}
               autoComplete="off"
             />
             {spend && <BigLine cut={mark ?? "none"} />}

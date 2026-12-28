@@ -24,7 +24,7 @@ export const FONTS = `${latin.variable} ${devanagari.variable} ${kannada.variabl
 export type Mood = "cool" | "happy" | "peer" | "listen" | "think";
 type Saying = { text: string; mood: Mood; undo?: () => void };
 /** Extra room above the chest: what was heard, or what went wrong and how to fix it. */
-type Strip = { text: string; retry?: "again" | "resend"; heard?: boolean; quote?: string; blocked?: boolean };
+type Strip = { text: string; retry?: "again" | "resend"; heard?: boolean; quote?: string; blocked?: boolean; keep?: boolean };
 
 interface ShellApi {
   t: Copy;
@@ -41,6 +41,8 @@ interface ShellApi {
   landed: string[];
   gmail: Gmail;
   takeOver: (t: TakeOver | null) => void;
+  /** Starts the mic for one answer, then gives it back. */
+  listen: (t: TakeOver) => void;
 }
 
 /** A screen that uses the mic and the write button for itself. */
@@ -74,10 +76,11 @@ export const onViewport = (cb: () => void) => {
   window.addEventListener("resize", cb);
   return () => window.removeEventListener("resize", cb);
 };
-const bhaiScale = () =>
+/** How big Bhai can be below the page's words. Home says the most, so he gets less room there. */
+const bhaiScale = (words: number) =>
   matchMedia(WIDE).matches
     ? Math.max(0.8, Math.min(1.35, (innerHeight - 400) / 330))
-    : Math.max(0.7, Math.min(1.8, innerWidth / 222, (innerHeight - 385) / 215));
+    : Math.max(0.7, Math.min(1.8, innerWidth / 222, (innerHeight - words) / 215));
 
 const TABS: { href: string; icon: IconName }[] = [
   { href: "/home", icon: "home" },
@@ -93,7 +96,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const t = getCopy(state.appLang);
   const wide = useSyncExternalStore(onViewport, () => matchMedia(WIDE).matches, () => false);
-  const scale = useSyncExternalStore(onViewport, bhaiScale, () => 1);
+  const scale = useSyncExternalStore(onViewport, () => bhaiScale(path === "/home" ? 505 : 415), () => 1);
   const tab = TABS.findIndex((x) => path === x.href || path.startsWith(`${x.href}/`));
 
   const [saying, setSaying] = useState<Saying | null>(null);
@@ -108,6 +111,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const pendant = useRef<HTMLSpanElement>(null);
   const gmail = useGmail();
   const [taken, takeOver] = useState<TakeOver | null>(null);
+  const once = useRef(false);
+  const [asked, setAsked] = useState(false);
   const chain = useRef<Chain | null>(null);
   const chainState = useRef<ChainState>({ voice: "idle", big: false, scale: 1 });
 
@@ -137,12 +142,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
       root.current?.style.setProperty("--lv", level.toFixed(2));
     },
     (r) => {
+      const unsent = r.kind === "offline" || r.kind === "failed";
+      if (once.current && !unsent) giveBack();
       if (r.kind === "silent") return say(t.nohear, "peer");
       if (r.kind === "blocked") setStrip({ text: t.blocked, retry: "again", blocked: true });
       else if (r.kind === "signin") setStrip({ text: t.signin });
-      else if (r.kind === "offline") setStrip({ text: t.offline, retry: "resend" });
-      else if (r.kind === "failed") setStrip({ text: t.failed, retry: "resend" });
-      else if (r.kind === "nothing") setStrip({ text: t.noexp, retry: "again", quote: r.heard });
+      else if (r.kind === "offline") setStrip({ text: t.offline, retry: "resend", keep: !taken });
+      else if (r.kind === "failed") setStrip({ text: t.failed, retry: "resend", keep: !taken });
+      else if (r.kind === "nothing") setStrip({ text: t.noexp, retry: "again", quote: /\S\s+\S/.test(r.heard) ? r.heard : undefined }); // one lone word is usually noise
       else if (r.kind === "handled") return kick(0.3, -7);
       if (r.kind !== "saved") return kick(0.6, 14);
 
@@ -173,15 +180,39 @@ export function Shell({ children }: { children: React.ReactNode }) {
     voice.start();
   };
 
+  const giveBack = () => {
+    if (!once.current) return;
+    once.current = false;
+    takeOver(null);
+  };
+  const listen = useCallback((question: TakeOver) => {
+    once.current = true;
+    takeOver(question);
+    setAsked(true);
+  }, []);
+  const tapRef = useRef(micTap);
+  tapRef.current = micTap;
+  // The recorder reads who it is for when it starts, so it starts one render after the question is set.
+  useEffect(() => {
+    if (!asked) return;
+    setAsked(false);
+    tapRef.current();
+  }, [asked]);
+  useEffect(() => void (document.documentElement.lang = t.html), [t]);
+
   const cancelVoice = useRef(voice.cancel);
-  cancelVoice.current = voice.cancel;
+  cancelVoice.current = () => (voice.cancel(), giveBack());
   // Changing screens ends whatever Bhai was saying, unless saving a voice entry is what changed it.
   useEffect(() => {
     kick(0.4, 3);
     if (followed.current) return void (followed.current = false);
     window.clearTimeout(hushTimer.current);
     setSaying(null);
-    setStrip(null);
+    setStrip((s) => (s?.keep ? s : null)); // an unsent recording waits on every tab
+    if (once.current) {
+      once.current = false;
+      takeOver(null);
+    }
   }, [path, kick]);
 
   // Email expenses wait here until the ledger is open, then land like spoken ones do.
@@ -243,8 +274,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     : today && today.cut !== "vasool" ? "peer" : "happy";
 
   const api = useMemo<ShellApi>(
-    () => ({ t, wide, saying, say, kick, lean, landed, gmail, takeOver, edit: (tx) => setSheet({ tx }), openLanguages: () => setSheet("languages") }),
-    [t, wide, saying, say, kick, lean, landed, gmail],
+    () => ({ t, wide, saying, say, kick, lean, landed, gmail, takeOver, listen, edit: (tx) => setSheet({ tx }), openLanguages: () => setSheet("languages") }),
+    [t, wide, saying, say, kick, lean, landed, gmail, listen],
   );
   const type = () => {
     setStrip(null);
@@ -317,13 +348,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     </Link>
                   ))}
                 </nav>
-                <button type="button" className="mic" onClick={micTap} aria-label={live === "listening" ? t.stop : (taken?.prompt ?? t.mic)}>
+                <button type="button" className="mic" onClick={micTap} aria-label={live === "listening" ? `${t.recStop}. ${t.stop}` : (taken?.prompt ?? t.mic)}>
                   <span ref={pendant} className="pend">
                     <Pendant />
                   </span>
-                  {!spoke && (
+                  {(!spoke || live === "listening") && (
                     <span className="bolo" aria-hidden="true">
-                      {t.bolo}
+                      {live === "listening" ? t.recStop : t.bolo}
                     </span>
                   )}
                 </button>
@@ -387,7 +418,7 @@ export function TopBar({ title, label, back, children }: { title: string; label?
           </Link>
       )}
       {!back && (
-        <button type="button" className="sq" onClick={openLanguages} aria-label={t.lang} aria-haspopup="dialog">
+        <button type="button" className="sq" onClick={openLanguages} aria-label={`अಅ ${t.lang}`} aria-haspopup="dialog">
           <span aria-hidden="true">अಅ</span>
         </button>
       )}

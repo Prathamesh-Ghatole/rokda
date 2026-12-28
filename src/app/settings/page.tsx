@@ -197,7 +197,7 @@ export default function SettingsPage() {
           <Rupees label={t.goalAmt} value={state.goalAmountInr} min={1} onSave={r.setGoalAmountInr} />
         </Fold>
         <Fold label={t.nudge} value={state.nudgesPaused ? t.off : t.on}>
-          <Switch label={t.on} name={t.nudge} on={!state.nudgesPaused} onChange={(on) => r.setNudgesPaused(!on)} />
+          <Switch label={!state.nudgesPaused ? t.on : t.off} name={t.nudge} on={!state.nudgesPaused} onChange={(on) => r.setNudgesPaused(!on)} />
           {!state.nudgesPaused && (
             <>
               <div>
@@ -217,7 +217,7 @@ export default function SettingsPage() {
           )}
         </Fold>
         <Fold label={t.ghar} value={state.gharWaliEnabled ? state.customCallerName || t.callers[state.caller] : t.off}>
-          <Switch label={t.on} name={t.ghar} on={state.gharWaliEnabled} onChange={r.setGharWaliEnabled} />
+          <Switch label={state.gharWaliEnabled ? t.on : t.off} name={t.ghar} on={state.gharWaliEnabled} onChange={r.setGharWaliEnabled} />
           {state.gharWaliEnabled && (
             <>
               <div role="group" aria-label={t.caller}>

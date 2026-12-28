@@ -6,14 +6,13 @@ import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
   title: "Rokda",
-  description: "The Rokda App",
+  description: "Bolo, Rokda likhega. Track your spending by voice, in Indian languages.",
 };
 
 export const viewport: Viewport = {
   themeColor: "#0f1714",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: "cover",
 };
 

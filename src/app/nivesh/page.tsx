@@ -14,7 +14,7 @@ export default function NiveshPage() {
   return (
     <>
       <TopBar title={t.nav[3]} />
-      <Meet number={wasted ? { amount: wasted, cut: "barbaad", label: t.seeWasted, href: "/bkl?mark=barbaad" } : null} line={wasted ? t.ns : t.ns0} wideLine={wasted ? t.barbaad : ""} />
+      <Meet number={wasted ? { amount: wasted, cut: "barbaad", label: t.barbaad, href: "/bkl?mark=barbaad" } : null} line={wasted ? t.ns : t.ns0} />
     </>
   );
 }

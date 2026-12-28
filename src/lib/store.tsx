@@ -1091,11 +1091,9 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       weeklyBudgetInr: state.weeklyBudgetInr || 1500,
     });
 
-    if (
-      isGharWaliAwazActive() &&
-      routed.matchedEscalation &&
-      !withinCooldown
-    ) {
+    // "Try it" nudges are pretend: they always bring the call, and never touch the ledger.
+    const pretend = popup.type === "meme";
+    if (isGharWaliAwazActive() && (pretend || (routed.matchedEscalation && !withinCooldown))) {
       const savedPopup = popup;
       dismissPopup();
       launchIncomingCall({
@@ -1103,7 +1101,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         mood: routed.mood,
         lineId: routed.line.lineId,
         fallbackText: "",
-        isTest: false,
+        isTest: pretend,
         appName: savedPopup.appName,
         amountInr: savedPopup.amountInr,
         reason: routed.reason,
@@ -1113,7 +1111,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
     // User tapped "Phir bhi dunga" — the spend actually goes through.
     // Log it so Home / weekly-budget / streak all reflect the new reality.
-    if (popup.amountInr > 0) {
+    if (popup.amountInr > 0 && !pretend) {
       logTransaction({
         upiId: popup.upiId || `${(popup.appName || "upi").toLowerCase()}@upi`,
         merchant: popup.appName || "Payment",
@@ -1122,7 +1120,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         source: "popup_pay_anyway",
       });
     }
-    recordPayAnyway();
+    if (!pretend) recordPayAnyway();
     dismissPopup();
   };
 
