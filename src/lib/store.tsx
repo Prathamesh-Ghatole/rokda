@@ -373,6 +373,13 @@ interface RokdaContextValue {
   recordBackOut: () => void;
   recordPayAnyway: () => void;
   addHabit: (entry: Omit<HabitEntry, "id" | "lastSeen">) => void;
+  logTransaction: (txn: {
+    upiId?: string;
+    merchant: string;
+    label?: string;
+    amountInr: number;
+    source?: string;
+  }) => void;
   addSplit: (split: Omit<VasooliSplit, "id" | "createdAt">) => void;
   toggleFriendPaid: (splitId: string, friendName: string) => void;
   addFriend: (name: string, phone?: string) => Promise<void>;
@@ -443,10 +450,19 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
                 streakDays: 0,
                 skippedCount: 0,
                 callsIgnored: 0,
+                callsFired: 0,
+                callsAccepted: 0,
+                callsDeclined: 0,
                 savedInr: 0,
                 todaySpendInr: 0,
                 lastSpendAt: 0,
                 dailyBannerDismissedDay: "",
+                // Wipe demo-only goal/budget seeds so a real new user sees a
+                // clean slate. They'll set their own in Settings or during
+                // onboarding.
+                goalName: "",
+                goalTargetInr: 0,
+                goalAmountInr: 0,
               }
             : {};
           return {
@@ -549,10 +565,45 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, streakDays: 0 }));
   };
 
+  // Low-level transaction writer. Prepends to state.transactions so the Home
+  // "Spent this week" card and streak flame stay in sync with any new spend
+  // — voice logs, popup chips, simulated-app payments, etc.
+  const logTransaction = (txn: {
+    upiId?: string;
+    merchant: string;
+    label?: string;
+    amountInr: number;
+    source?: string;
+  }) => {
+    if (!Number.isFinite(txn.amountInr) || txn.amountInr <= 0) return;
+    const entry: RecentTransaction = {
+      id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      upiId: txn.upiId || "misc@upi",
+      merchant: String(txn.merchant || "Payment").slice(0, 60),
+      label: String(txn.label || txn.merchant || "Payment").slice(0, 60),
+      amountInr: Math.round(txn.amountInr),
+      source: txn.source || "sim",
+      createdAt: "Just now",
+    };
+    setState((prev) => ({
+      ...prev,
+      transactions: [entry, ...prev.transactions].slice(0, 60),
+    }));
+  };
+
   const addHabit = (entry: Omit<HabitEntry, "id" | "lastSeen">) => {
     const fallback = `misc · ₹${entry.amountInr}`;
     const safeLabel = sanitizeHabitLabel(entry.label, fallback);
     const safeEntry: Omit<HabitEntry, "id" | "lastSeen"> = { ...entry, label: safeLabel };
+    // Every habit add is also a spend — mirror it into transactions so the
+    // Home "Spent this week" card updates alongside the BKL habit count.
+    logTransaction({
+      upiId: safeEntry.upiId,
+      merchant: safeEntry.label,
+      label: safeEntry.label,
+      amountInr: safeEntry.amountInr,
+      source: safeEntry.source,
+    });
     setState((prev) => {
       const existing = prev.habits.find(
         (h) => h.upiId.toLowerCase() === safeEntry.upiId.toLowerCase() && h.amountInr === safeEntry.amountInr
@@ -969,6 +1020,17 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    // User tapped "Phir bhi dunga" — the spend actually goes through.
+    // Log it so Home / weekly-budget / streak all reflect the new reality.
+    if (popup.amountInr > 0) {
+      logTransaction({
+        upiId: popup.upiId || `${(popup.appName || "upi").toLowerCase()}@upi`,
+        merchant: popup.appName || "Payment",
+        label: popup.appName ? `${popup.appName} spend` : "Pay anyway",
+        amountInr: popup.amountInr,
+        source: "popup_pay_anyway",
+      });
+    }
     recordPayAnyway();
     dismissPopup();
   };
@@ -1102,6 +1164,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         recordBackOut,
         recordPayAnyway,
         addHabit,
+        logTransaction,
         addSplit,
         toggleFriendPaid,
         addFriend,

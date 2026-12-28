@@ -241,7 +241,7 @@ function formatNow(): { time: string; date: string } {
 export function PhoneSimulator({ className }: PhoneSimulatorProps) {
   const [screen, setScreen] = useState<Screen>({ kind: "home" });
   const [overlay, setOverlay] = useState<Overlay>({ kind: "none" });
-  const { state: rokdaStore } = useRokda();
+  const { state: rokdaStore, logTransaction } = useRokda();
   // Rokda is "installed" iff the user has signed in AND completed onboarding
   // inside the real OnboardingGate rendered on the "rokda-app" screen.
   const rokdaInstalled = rokdaStore.signedIn && rokdaStore.onboarded;
@@ -451,6 +451,15 @@ export function PhoneSimulator({ className }: PhoneSimulatorProps) {
             },
           ],
         }));
+        // Also push into the global Rokda store so the Home "Spent this week"
+        // card, streak flame, and BKL totals reflect this simulated spend.
+        logTransaction({
+          upiId: `${appId}@upi`,
+          merchant: app.label,
+          label: `${app.label} order`,
+          amountInr: amount,
+          source: `sim_${paymentId}`,
+        });
         setCart((c) => c.filter((x) => x.appId !== appId));
         setOverlay({ kind: "success-toast", amount });
       }, 1400);
@@ -459,7 +468,7 @@ export function PhoneSimulator({ className }: PhoneSimulatorProps) {
         setScreen({ kind: "home" });
       }, 3400);
     },
-    [goHome, schedule],
+    [goHome, logTransaction, schedule],
   );
 
   const resetAll = useCallback(() => {
