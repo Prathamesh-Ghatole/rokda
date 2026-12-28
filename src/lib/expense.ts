@@ -67,6 +67,7 @@ export interface Store {
   name: string;
   identities: StoreIdentity[];
   primaryTag?: PrimaryTag | string;
+  confirmed?: boolean; // the user has told us what this store is
   updatedAt?: string;
 }
 

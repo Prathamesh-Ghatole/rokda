@@ -25,6 +25,9 @@ const UI = {
   vasooli: "<path d=\"M12.5 4.5a9.7 9.7 0 0 0 0 19.4zM16.5 4.5a9.7 9.7 0 0 1 0 19.4z\"/>",
   nivesh: "<path d=\"M14 24V13M14 16C6 16 5 11 5 7c6 0 9 3 9 9ZM14 13c0-5 3-8 9-8 0 5-3 8-9 8Z\"/>",
   back: "<path d=\"M17 5 8 14l9 9\"/>",
+  mail: "<rect x=\"3.5\" y=\"6\" width=\"21\" height=\"16\" rx=\"3\"/><path d=\"m4.5 8.5 9.5 7 9.5-7\"/>",
+  camera: "<path d=\"M4 9.5a2 2 0 0 1 2-2h3.5L11.5 5h5l2 2.5H22a2 2 0 0 1 2 2V21a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z\"/><circle cx=\"14\" cy=\"15\" r=\"4\"/>",
+  people: "<circle cx=\"10\" cy=\"9.5\" r=\"4.5\"/><path d=\"M2.5 24c0-9.5 15-9.5 15 0z\"/><path d=\"M18 5.5a4.2 4.2 0 0 1 0 8M20.5 17c3 .8 5 3 5 7h-3.5\"/>",
   sound: "<path d=\"M4 11v6h4.5l6.5 5V6l-6.5 5zM19 10.5a5 5 0 0 1 0 7M21.5 7a10 10 0 0 1 0 14\"/>",
   silent: "<path d=\"M4 11v6h4.5l6.5 5V6l-6.5 5zM19 11l6 6M25 11l-6 6\"/>",
   mic: "<rect x=\"10\" y=\"3.5\" width=\"8\" height=\"13\" rx=\"4\"/><path d=\"M5.5 13.5a8.5 8.5 0 0 0 17 0M14 22v3.5\"/>",
@@ -62,3 +65,7 @@ export const GoogleG = () => (
     <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.3 6.59l4.01 3.09c.94-2.82 3.58-4.93 6.69-4.93Z" />
   </svg>
 );
+
+/** Bhai with his chain as one standalone picture, for images drawn outside the page. */
+export const bhaiPicture = () =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -6 320 306" width="960" height="918"><style>.m{opacity:0}.m-grin{opacity:1}.talk,.stop,.off{display:none}</style>${BHAI}<path d="M-60 217H260V300H-60Z" fill="#9c1458"/><path d="M50 190Q72 226 100 236 128 226 150 190" fill="none" stroke="#ffd768" stroke-width="5" stroke-linecap="round" stroke-dasharray=".1 7.4"/><g transform="translate(76 232) scale(.68)">${PENDANT}</g></svg>`;

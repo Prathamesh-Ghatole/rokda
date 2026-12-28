@@ -1,20 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Chevron, GoogleG } from "@/components/shell/art";
 import { Said, TopBar, useShell } from "@/components/shell/Shell";
 import { useSpeech } from "@/components/shell/speech";
 import { Stand } from "@/components/shell/Stand";
 import { VoiceTrainer } from "@/components/shell/VoiceTrainer";
 import { getCopy, LANGS } from "@/lib/copy";
+import { shareInvite } from "@/lib/invite";
 import { inr } from "@/lib/ledger-view";
 import { getPersona, PERSONAS } from "@/lib/personas";
 import { useRokda } from "@/lib/store";
 
 const APPS = ["GPay", "PhonePe", "Paytm", "Swiggy", "Zomato", "Zepto", "Blinkit", "Amazon", "Flipkart", "Myntra"];
 
-function Fold({ label, value, children }: { label: string; value?: string; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+function Fold({ label, value, start = false, children }: { label: string; value?: string; start?: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(start);
   return (
     <div>
       <button type="button" className="set" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -61,11 +63,14 @@ function Rupees({ label, value, min, onSave }: { label: string; value: number; m
 export default function SettingsPage() {
   const r = useRokda();
   const { state } = r;
-  const { t, saying, say, openLanguages } = useShell();
+  const { t, saying, say, openLanguages, gmail } = useShell();
   const { speak, stop } = useSpeech();
   const [roast, setRoast] = useState(0);
   const [sure, setSure] = useState(false);
   const [oauthFailed, setOauthFailed] = useState(false);
+  // Google sends people back here after Connect Gmail.
+  const [fromGmail] = useState(() => (typeof location === "undefined" ? "" : location.search.includes("gmail_error=") ? "bad" : location.search.includes("gmail=") ? "ok" : ""));
+  const mailBad = gmail.status === "failed" || (fromGmail === "bad" && gmail.status === "off");
   const chips = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -88,19 +93,13 @@ export default function SettingsPage() {
   const demo = /^(john\.doe[+@]|demo_)/.test(state.userEmail);
   const slot = /papa|dad|baba|pitaji/i.test(state.customCallerName) ? "papa" : "mummy";
   const invite = async () => {
-    const url = `${location.origin}/join?ref=${encodeURIComponent(state.userHandle)}`;
-    try {
-      if (navigator.share) return await navigator.share({ url });
-      await navigator.clipboard.writeText(url);
-      say(t.copied, "happy");
-    } catch (e) {
-      if ((e as Error).name !== "AbortError") say(url);
-    }
+    const result = await shareInvite(state.userHandle);
+    if (result) say(result === "copied" ? t.copied : result, "happy");
   };
 
   return (
     <div className="prefs">
-      <TopBar title={t.settings} back />
+      <TopBar title={t.settings} back="/home" />
       <section className="you">
         <span className="me">
           {state.userAvatarUrl ? (
@@ -158,6 +157,37 @@ export default function SettingsPage() {
           <span>{t.lang}</span>
           <span className="q">{LANGS.find((l) => getCopy(l.code) === t)?.name}</span>
         </button>
+        <Fold label={t.mail} value={mailBad ? "!" : gmail.status === "off" ? t.off : t.on} start={Boolean(fromGmail)}>
+          <p>{t.mailWhat}</p>
+          {mailBad && (
+            <p className="err" role="alert">
+              {t.mailBad}
+            </p>
+          )}
+          {gmail.status === "off" || mailBad ? (
+            <a className="btn google" href="/api/gmail/connect">
+              {t.mailJoin}
+            </a>
+          ) : (
+            <>
+              {gmail.at > 0 && <p className="q">{t.mailAt(new Date(gmail.at).toLocaleTimeString(`${t.loc}-u-nu-latn`, { hour: "numeric", minute: "2-digit" }))}</p>}
+              <button
+                type="button"
+                className="btn"
+                disabled={gmail.status === "busy"}
+                onClick={async () => {
+                  const n = await gmail.check();
+                  if (n !== null) say(t.mailNew(n), n ? "happy" : "cool");
+                }}
+              >
+                {gmail.status === "busy" ? t.work : t.mailNow}
+              </button>
+            </>
+          )}
+          <Link className="btn soft google" href="/email">
+            {t.mailTry}
+          </Link>
+        </Fold>
         <Fold label={t.budget} value={inr(state.weeklyBudgetInr)}>
           <Rupees label={t.budget} value={state.weeklyBudgetInr} min={100} onSave={r.setWeeklyBudgetInr} />
           <label>

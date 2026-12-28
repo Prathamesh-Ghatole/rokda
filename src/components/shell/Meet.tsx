@@ -7,7 +7,7 @@ import { BigLine } from "./Line";
 import { Said, useShell } from "./Shell";
 
 /** One number and one line from Bhai, who stands below. Home and Nivesh both use it. */
-export function Meet({ number, line, wideLine = "" }: { number?: { amount: number; cut: Cut; label: string; href: string } | null; line: string; wideLine?: string }) {
+export function Meet({ number, line, wideLine = "" }: { number?: { amount: number; cut: Cut; label: string; href: string } | null; line: React.ReactNode; wideLine?: React.ReactNode }) {
   const { saying, wide } = useShell();
   return (
     <div className="meet">

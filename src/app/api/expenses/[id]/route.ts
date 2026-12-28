@@ -54,6 +54,11 @@ export async function PATCH(
     if (typeof body.occurredAt === "string" && !Number.isNaN(Date.parse(body.occurredAt))) patch.occurredAt = body.occurredAt;
     if (body.question !== undefined) patch.question = sanitizePromptInput(body.question, 160);
 
+    // Once user edits a needs_review expense, default status to confirmed unless explicitly kept
+    if (!patch.status && existing.status === "needs_review") {
+      patch.status = "confirmed";
+    }
+
     // User's correction always wins and updates saved store memory for future tagging
     const finalStoreName = patch.storeName ?? existing.storeName;
     const finalUpiId = patch.upiId ?? existing.upiId;
@@ -63,13 +68,9 @@ export async function PATCH(
         name: finalStoreName || finalUpiId || "Merchant",
         identity: finalUpiId ? { type: "upi", value: finalUpiId } : undefined,
         primaryTag: finalTag,
+        confirmed: (patch.status ?? existing.status) === "confirmed",
       });
       patch.storeId = store.id;
-    }
-
-    // Once user edits a needs_review expense, default status to confirmed unless explicitly kept
-    if (!patch.status && existing.status === "needs_review") {
-      patch.status = "confirmed";
     }
 
     const updated = await updateExpense(userId, id, patch);

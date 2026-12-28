@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore } from "./firebase-admin";
 import type { DbFriend, DbSplit, DbUser } from "./db";
 import type { Expense, Store, StoreIdentity, VoiceCallerKey } from "./expense";
@@ -159,6 +160,7 @@ export async function upsertStore(
     name: string;
     identity?: StoreIdentity;
     primaryTag?: string;
+    confirmed?: boolean;
   }
 ): Promise<Store> {
   const cleanName = input.name.trim().slice(0, 60);
@@ -193,6 +195,7 @@ export async function upsertStore(
       name: cleanName || matched.name,
       identities: nextIdentities,
       primaryTag: input.primaryTag ?? matched.primaryTag,
+      ...(input.confirmed ? { confirmed: true } : {}),
       updatedAt: now,
     };
   } else {
@@ -203,6 +206,7 @@ export async function upsertStore(
         ? [{ type: input.identity.type, value: input.identity.value.trim().toLowerCase() }]
         : [],
       primaryTag: input.primaryTag,
+      confirmed: input.confirmed || undefined,
       updatedAt: now,
     };
   }
@@ -276,8 +280,20 @@ export async function deleteExpense(userId: string, id: string): Promise<boolean
   const ref = userDoc(userId).collection("expenses").doc(id);
   const snap = await ref.get();
   if (!snap.exists) return false;
+  // Gmail is read again every few minutes, so remember which emails the user threw away.
+  const messageId = (snap.data() as Expense).sourceMessageId;
+  if (messageId?.startsWith("gmail_")) {
+    await deletedMessages(userId).set({ ids: FieldValue.arrayUnion(messageId) }, { merge: true });
+  }
   await ref.delete();
   return true;
+}
+
+const deletedMessages = (userId: string) => userDoc(userId).collection("private").doc("deletedMessages");
+
+export async function listDeletedMessages(userId: string): Promise<Set<string>> {
+  const snap = await deletedMessages(userId).get();
+  return new Set((snap.data()?.ids as string[] | undefined) ?? []);
 }
 
 // ---------- Splits ----------

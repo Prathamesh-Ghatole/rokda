@@ -11,6 +11,7 @@ import { getCopy, type Copy } from "@/lib/copy";
 import { homeLine } from "@/lib/ledger-view";
 import { useRokda, type RecentTransaction } from "@/lib/store";
 import { Bhai, Icon, Pendant, type IconName } from "./art";
+import { useGmail, type Gmail } from "./gmail";
 import { createChain, type Chain, type ChainState } from "./chain";
 import { Nudge } from "./Nudge";
 import { ExpenseSheet, LanguageSheet } from "./Sheets";
@@ -38,6 +39,15 @@ interface ShellApi {
   openLanguages: () => void;
   /** Expenses that just came in by voice, so the ledger can show them landing. */
   landed: string[];
+  gmail: Gmail;
+  takeOver: (t: TakeOver | null) => void;
+}
+
+/** A screen that uses the mic and the write button for itself. */
+interface TakeOver {
+  prompt: string;
+  write: () => void;
+  hear: (text: string) => Promise<void>;
 }
 
 const Ctx = createContext<ShellApi | null>(null);
@@ -46,6 +56,18 @@ export const useShell = () => {
   if (!api) throw new Error("useShell must be used inside Shell");
   return api;
 };
+
+/** Points the mic and the write button at this screen while it is open. */
+export function useTakeOver(mine: TakeOver) {
+  const { takeOver } = useShell();
+  const latest = useRef(mine);
+  latest.current = mine;
+  const { prompt } = mine;
+  useEffect(() => {
+    takeOver({ prompt, write: () => latest.current.write(), hear: (text) => latest.current.hear(text) });
+    return () => takeOver(null);
+  }, [prompt, takeOver]);
+}
 
 const WIDE = "(min-width: 900px)";
 export const onViewport = (cb: () => void) => {
@@ -72,7 +94,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const t = getCopy(state.appLang);
   const wide = useSyncExternalStore(onViewport, () => matchMedia(WIDE).matches, () => false);
   const scale = useSyncExternalStore(onViewport, bhaiScale, () => 1);
-  const tab = TABS.findIndex((x) => x.href === path);
+  const tab = TABS.findIndex((x) => path === x.href || path.startsWith(`${x.href}/`));
 
   const [saying, setSaying] = useState<Saying | null>(null);
   const [strip, setStrip] = useState<Strip | null>(null);
@@ -84,6 +106,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const pendant = useRef<HTMLSpanElement>(null);
+  const gmail = useGmail();
+  const [taken, takeOver] = useState<TakeOver | null>(null);
   const chain = useRef<Chain | null>(null);
   const chainState = useRef<ChainState>({ voice: "idle", big: false, scale: 1 });
 
@@ -119,6 +143,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       else if (r.kind === "offline") setStrip({ text: t.offline, retry: "resend" });
       else if (r.kind === "failed") setStrip({ text: t.failed, retry: "resend" });
       else if (r.kind === "nothing") setStrip({ text: t.noexp, retry: "again", quote: r.heard });
+      else if (r.kind === "handled") return kick(0.3, -7);
       if (r.kind !== "saved") return kick(0.6, 14);
 
       localStorage.setItem(SPOKE_KEY, "1");
@@ -136,6 +161,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         say(t.undone);
       });
     },
+    taken?.hear,
   );
   const live = voice.status === "listening" ? "listening" : voice.status === "thinking" ? "working" : strip && !strip.heard ? "error" : "idle";
   const micTap = () => {
@@ -157,6 +183,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
     setSaying(null);
     setStrip(null);
   }, [path, kick]);
+
+  // Email expenses wait here until the ledger is open, then land like spoken ones do.
+  const { caught, clearCaught } = gmail;
+  useEffect(() => {
+    if (path !== "/bkl" || !caught.length) return;
+    clearCaught();
+    setLanded(caught);
+    say(t.caught(caught.length), "happy");
+  }, [path, caught, clearCaught, say, t]);
 
   useEffect(() => {
     if (!landed.length) return;
@@ -208,12 +243,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
     : today && today.cut !== "vasool" ? "peer" : "happy";
 
   const api = useMemo<ShellApi>(
-    () => ({ t, wide, saying, say, kick, lean, landed, edit: (tx) => setSheet({ tx }), openLanguages: () => setSheet("languages") }),
-    [t, wide, saying, say, kick, lean, landed],
+    () => ({ t, wide, saying, say, kick, lean, landed, gmail, takeOver, edit: (tx) => setSheet({ tx }), openLanguages: () => setSheet("languages") }),
+    [t, wide, saying, say, kick, lean, landed, gmail],
   );
   const type = () => {
     setStrip(null);
-    setSheet({});
+    if (taken) taken.write();
+    else setSheet({});
   };
 
   return (
@@ -231,15 +267,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         style={{ "--s": big ? scale : undefined } as React.CSSProperties}
       >
         <main className={path === "/home" || path === "/nivesh" ? "mid" : ""}>
-          {/* Screens that still use the old layout get the new header here. */}
-          {path === "/vasooli" ? (
-            <>
-              <TopBar title={t.nav[tab]} />
-              <div className="page-body">{children}</div>
-            </>
-          ) : (
-            children
-          )}
+          {children}
         </main>
 
         {docked && (
@@ -249,19 +277,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="veil">
               <div className="say">
-                {!inPage && (saying ? <Said saying={saying} /> : wide && live === "idle" && <span>{path === "/nivesh" ? t.ns : (today?.line ?? t.start)}</span>)}
+                {!inPage && (saying ? <Said saying={saying} /> : wide && live === "idle" && <span>{taken?.prompt ?? (path === "/nivesh" ? t.ns : (today?.line ?? t.start))}</span>)}
               </div>
-              <button type="button" className="likho" onClick={type}>
-                <Icon name="pen" />
-                {t.write}
-              </button>
+              {path !== "/vasooli" && (
+                <button type="button" className="likho" onClick={type}>
+                  <Icon name="pen" />
+                  {taken ? t.vAdd : t.write}
+                </button>
+              )}
             </div>
             <div className="shirt">
               <div className="strip" data-open={strip || live === "listening" || live === "working" ? "" : undefined}>
                 <div>
                   <div className={strip?.heard ? "heard quiet" : "heard"}>
                     {live === "error" && strip?.quote && <p className="quote">{strip.quote}</p>}
-                    <p>{live === "listening" ? t.speak : live === "working" ? t.work : strip?.text}</p>
+                    <p>{live === "listening" ? (taken?.prompt ?? t.speak) : live === "working" ? t.work : strip?.text}</p>
                     {live === "error" && (
                       <div className="acts">
                         {strip?.retry && (
@@ -287,7 +317,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     </Link>
                   ))}
                 </nav>
-                <button type="button" className="mic" onClick={micTap} aria-label={live === "listening" ? t.stop : t.mic}>
+                <button type="button" className="mic" onClick={micTap} aria-label={live === "listening" ? t.stop : (taken?.prompt ?? t.mic)}>
                   <span ref={pendant} className="pend">
                     <Pendant />
                   </span>
@@ -329,23 +359,22 @@ export function Said({ saying }: { saying: Saying }) {
   );
 }
 
-export function TopBar({ title, label, back, children }: { title: string; label?: React.ReactNode; back?: boolean; children?: React.ReactNode }) {
+export function TopBar({ title, label, back, children }: { title: string; label?: React.ReactNode; back?: string; children?: React.ReactNode }) {
   const { t, openLanguages } = useShell();
   const { state } = useRokda();
   const path = usePathname();
   return (
     <header className="top">
       {back && (
-        <Link href="/home" className="sq back" aria-label={t.back}>
+        <Link href={back} className="sq back" aria-label={t.back}>
           <Icon name="back" />
         </Link>
       )}
-      <h1 className={back ? "lab" : "sr"}>{title}</h1>
+      <h1 className={back ? "lab cut" : "sr"}>{title}</h1>
       {!back && <div className="lab">{label}</div>}
       {children}
+      {(path === "/home" || path === "/vasooli") && <InviteBell />}
       {path === "/home" && (
-        <>
-          <InviteBell />
           <Link href="/settings" className="sq" aria-label={t.settings}>
             <span className="me">
               {state.userAvatarUrl ? (
@@ -356,7 +385,6 @@ export function TopBar({ title, label, back, children }: { title: string; label?
               )}
             </span>
           </Link>
-        </>
       )}
       {!back && (
         <button type="button" className="sq" onClick={openLanguages} aria-label={t.lang} aria-haspopup="dialog">

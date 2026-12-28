@@ -675,7 +675,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     }));
     if (!before || isSample(before)) return;
     const all = toServer({ ...before, ...patch, id });
-    void Promise.resolve(uploads.current.get(id)).then(() =>
+    const done: Promise<void> = Promise.resolve(uploads.current.get(id)).then(() =>
       fetch(`/api/expenses/${encodeURIComponent(id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -690,7 +690,11 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
             transactions: prev.transactions.map((tx) => (tx.id === id ? { ...tx, synced: false } : tx)),
           }));
         })
-    );
+    ).finally(() => {
+      if (uploads.current.get(id) === done) uploads.current.delete(id);
+    });
+    // A refresh waits for this too, or it would bring back the row as it was before the edit.
+    uploads.current.set(id, done);
   };
 
   const deleteTransaction = (id: string) => {

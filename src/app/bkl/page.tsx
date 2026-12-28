@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Ask } from "@/components/shell/Ask";
 import { Cross, Face, Icon, TagIcon } from "@/components/shell/art";
 import { Amount, BigStroke, Shape, stillMotion, useWidth } from "@/components/shell/Line";
 import { MarkPair } from "@/components/shell/Sheets";
@@ -8,13 +10,13 @@ import { TopBar, useShell } from "@/components/shell/Shell";
 import { tagIndex } from "@/lib/copy";
 import { useCountUp } from "@/lib/countup";
 import { PRIMARY_TAGS, type Mark, type PrimaryTag } from "@/lib/expense";
-import { isSample, isSpend } from "@/lib/ledger-sync";
-import { CUTS, dayKey, guessTag, inr, lineParts, monthKey, parts, type Cut } from "@/lib/ledger-view";
+import { isSpend } from "@/lib/ledger-sync";
+import { CUTS, dayKey, inr, lineParts, monthKey, parts, type Cut } from "@/lib/ledger-view";
 import { useRokda, type RecentTransaction } from "@/lib/store";
 
 export default function BklPage() {
   const { state, updateTransaction } = useRokda();
-  const { t, say, kick, landed } = useShell();
+  const { t, say, kick, landed, gmail } = useShell();
   const thisMonth = monthKey(new Date());
   const [month, setMonth] = useState(thisMonth);
   const [mark, setMark] = useState<Cut>();
@@ -107,7 +109,15 @@ export default function BklPage() {
       </TopBar>
 
       {txs.length === 0 ? (
-        <p className="none">{t.start}</p>
+        <>
+          <p className="none">{t.start}</p>
+          {gmail.offer && (
+            <Link href="/email" className="mailrow">
+              <Icon name="mail" />
+              <span>{t.mailRow}</span>
+            </Link>
+          )}
+        </>
       ) : (
         <>
           <Summary txs={tagged} mark={mark} onMark={(k) => (setMark(mark === k ? undefined : k), setOpenId(""), kick(0.15, 2))} />
@@ -120,6 +130,12 @@ export default function BklPage() {
                 </button>
               ))}
             </div>
+          )}
+          {gmail.offer && !filter && (
+            <Link href="/email" className="mailrow">
+              <Icon name="mail" />
+              <span>{t.mailRow}</span>
+            </Link>
           )}
           {!shown.length && <p className="none">{filter ? t.empty : t.start}</p>}
           {days.map((d) => {
@@ -264,7 +280,7 @@ function Row({ tx, fresh, asking, onPick, onToggle }: { tx: RecentTransaction; f
           <TagIcon tag={tx.primaryTag} />
           <div className="tx">
             <p className="cut">{tx.label}</p>
-            {(!spend || tx.storeName) && <p className="q cut">{spend ? tx.storeName : tx.kind === "refund" ? t.refund : t.income}</p>}
+            {(!spend || (tx.storeName && tx.storeName !== tx.label)) && <p className="q cut">{spend ? tx.storeName : tx.kind === "refund" ? t.refund : t.income}</p>}
           </div>
           {spend ? (
             <button type="button" className="mk" onClick={() => onToggle(tx.id)} aria-label={`${inr(tx.amountInr)}, ${tx.mark ? t[tx.mark] : t.dunno}. ${t.change}`}>
@@ -280,81 +296,6 @@ function Row({ tx, fresh, asking, onPick, onToggle }: { tx: RecentTransaction; f
           <MarkPair mark={tx.mark} onPick={(m) => onPick(tx, m)} />
         </div>
       )}
-    </li>
-  );
-}
-
-const QUICK: PrimaryTag[] = ["Food & drinks", "Groceries", "Shopping"];
-
-/** Bhai's one question about an entry he could not finish himself. */
-function Ask({ tx }: { tx: RecentTransaction }) {
-  const { updateTransaction } = useRokda();
-  const { t, say, kick } = useShell();
-  const [typing, setTyping] = useState(false);
-  const [value, setValue] = useState("");
-  const [bad, setBad] = useState(false);
-  const needsAmount = !tx.amountInr;
-  const spend = isSpend(tx);
-
-  const answer = (patch: Partial<RecentTransaction>) => {
-    updateTransaction(tx.id, { ...patch, status: "confirmed", question: undefined });
-    kick(0.4, -9);
-    say(tx.upiId && !isSample(tx) ? t.rem.split(/(?<=[.।])\s/)[0] : t.added, "happy", () => {
-      updateTransaction(tx.id, { label: tx.label, amountInr: tx.amountInr, primaryTag: tx.primaryTag, status: tx.status, question: tx.question });
-      say(t.undone);
-    });
-  };
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const v = value.trim();
-    if (!needsAmount) return void (v && answer({ label: v, primaryTag: guessTag(v) }));
-    const n = Math.round(Number(v.replace(/[₹,\s]/g, "")) * 100) / 100;
-    if (n > 0 && n <= 1e7) answer({ amountInr: n });
-    else setBad(true);
-  };
-  const question = needsAmount ? t.howmuch : t.q;
-
-  return (
-    <li className="ask" data-id={tx.id}>
-      <div className="ask-head">
-        <span className="who"><Face /></span>
-        <div className="tx">
-          <p>{question}</p>
-          <p className="q cut">{needsAmount ? tx.label : tx.storeName || tx.upiId || tx.label}</p>
-        </div>
-        {!needsAmount && (spend ? <Amount value={tx.amountInr} cut="none" /> : <span className="num in">+{inr(tx.amountInr)}</span>)}
-      </div>
-      {needsAmount || typing ? (
-        <form onSubmit={submit} noValidate>
-          <input
-            type="text"
-            value={value}
-            onChange={(e) => (setValue(e.target.value), setBad(false))}
-            aria-label={question}
-            aria-invalid={bad}
-            placeholder={needsAmount ? "₹" : t.ph}
-            inputMode={needsAmount ? "decimal" : "text"}
-            maxLength={needsAmount ? 10 : 60}
-            autoComplete="off"
-            autoFocus={typing}
-          />
-          <button className="btn">{t.ok}</button>
-        </form>
-      ) : (
-        <div className="g4">
-          {QUICK.map((k) => (
-            <button key={k} type="button" className="tg" onClick={() => answer({ primaryTag: k })}>
-              <TagIcon tag={k} />
-              {t.tags[tagIndex(k)].split(" & ")[0]}
-            </button>
-          ))}
-          <button type="button" className="tg" onClick={() => setTyping(true)}>
-            <Icon name="pen" />
-            {t.other}
-          </button>
-        </div>
-      )}
-      {bad && <p className="err" role="alert">{t.needAmt}</p>}
     </li>
   );
 }

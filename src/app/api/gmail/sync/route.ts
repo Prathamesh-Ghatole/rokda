@@ -3,42 +3,6 @@ import { AuthError, requireUser } from "@/lib/requireUser";
 import { getGmailTokens, saveGmailTokens } from "@/lib/firestoreStore";
 import { runMessagePipeline, type IngestMessageInput } from "@/lib/messagePipeline";
 
-function buildSampleBankEmails(): IngestMessageInput[] {
-  const now = Date.now();
-  return [
-    {
-      id: "sample_hdfc_tapri",
-      sender: "alerts@hdfcbank.net",
-      text: "HDFC Bank: Rs.18.00 has been debited from account XX4821 to VPA raju.tapri@okaxis Raju Tapri on 28-12-26. Your UPI transaction reference number is 636219481201.",
-      receivedAt: new Date(now - 35 * 60 * 1000).toISOString(),
-    },
-    {
-      id: "sample_swiggy_biryani",
-      sender: "alerts@hdfcbank.net",
-      text: "HDFC Bank: Rs.420.00 debited from a/c XX4821 via UPI to swiggy.upi@axisbank Swiggy Behrouz on 28-12-26.",
-      receivedAt: new Date(now - 4 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: "sample_zepto_snacks",
-      sender: "alerts@icicibank.com",
-      text: "ICICI Bank Acct XX9012 debited for Rs 238.00 on 28-Dec-26; ZEPTO credited. UPI: zepto.pay@icici.",
-      receivedAt: new Date(now - 18 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: "sample_otp_ignored",
-      sender: "alerts@hdfcbank.net",
-      text: "Your OTP is 492811 for Rs.1,500.00 transaction at Amazon. Never share your OTP with anyone.",
-      receivedAt: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: "sample_refund_separate",
-      sender: "alerts@axisbank.com",
-      text: "Axis Bank: Rs.149.00 has been refunded and credited to your a/c XX3310 from Zomato.",
-      receivedAt: new Date(now - 9 * 60 * 60 * 1000).toISOString(),
-    },
-  ];
-}
-
 async function refreshAccessToken(refreshToken: string): Promise<{ accessToken: string; expiresIn: number } | null> {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
@@ -74,34 +38,25 @@ async function fetchGmailBankMessages(accessToken: string): Promise<IngestMessag
     ? listData.messages.map((m: { id: string }) => m.id).filter(Boolean)
     : [];
 
-  const out: IngestMessageInput[] = [];
-  for (const id of ids) {
-    const msgRes = await fetch(
-      `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`,
-      { headers: { Authorization: `Bearer ${accessToken}` } }
-    );
-    if (!msgRes.ok) continue;
-    const msg = await msgRes.json();
-    const headers: { name: string; value: string }[] = msg.payload?.headers || [];
-    const from = headers.find((h) => h.name.toLowerCase() === "from")?.value || "";
-    const subject = headers.find((h) => h.name.toLowerCase() === "subject")?.value || "";
-    const dateHdr = headers.find((h) => h.name.toLowerCase() === "date")?.value;
-    const snippet = String(msg.snippet || "");
-    const internalMs = Number(msg.internalDate || 0);
-    const receivedAt = internalMs
-      ? new Date(internalMs).toISOString()
-      : dateHdr && !Number.isNaN(Date.parse(dateHdr))
-        ? new Date(dateHdr).toISOString()
-        : new Date().toISOString();
-
-    out.push({
-      id: `gmail_${id}`,
-      sender: from,
-      text: `${subject} ${snippet}`.trim(),
-      receivedAt,
-    });
-  }
-  return out;
+  const messages = await Promise.all(
+    ids.map(async (id): Promise<IngestMessageInput | null> => {
+      const msgRes = await fetch(
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (!msgRes.ok) return null;
+      const msg = await msgRes.json();
+      const headers: { name: string; value: string }[] = msg.payload?.headers || [];
+      const header = (name: string) => headers.find((h) => h.name.toLowerCase() === name)?.value || "";
+      return {
+        id: `gmail_${id}`,
+        sender: header("from"),
+        text: `${header("subject")} ${String(msg.snippet || "")}`.trim(),
+        receivedAt: new Date(Number(msg.internalDate) || Date.now()).toISOString(),
+      };
+    })
+  );
+  return messages.filter((m) => m !== null);
 }
 
 export async function POST() {
@@ -109,25 +64,17 @@ export async function POST() {
     const userId = await requireUser();
     const tokens = await getGmailTokens(userId);
 
-    // If user is not Gmail-connected (e.g. judges/demo accounts outside Google Testing allowlist),
-    // run realistic sample bank emails through the exact same message pipeline.
     if (!tokens || (!tokens.refreshToken && !tokens.accessToken)) {
-      const sample = buildSampleBankEmails();
-      const result = await runMessagePipeline({ userId, source: "email", messages: sample });
-      return NextResponse.json({
-        mode: "sample",
-        savedCount: result.saved.length,
-        mergedCount: result.merged,
-        ignoredCount: result.ignored.length,
-        expenses: result.saved,
-        ignored: result.ignored,
-      });
+      return NextResponse.json({ error: "gmail_not_connected" }, { status: 409 });
     }
 
     let accessToken = tokens.accessToken || "";
+    let messagesAllowed = Boolean(accessToken);
     const isExpired = !tokens.expiryDateMs || Date.now() > tokens.expiryDateMs - 60_000;
-    if (isExpired && tokens.refreshToken) {
-      const refreshed = await refreshAccessToken(tokens.refreshToken);
+    if (isExpired) {
+      // Google ends test logins after 7 days, so this is expected: the user has to connect again.
+      const refreshed = tokens.refreshToken ? await refreshAccessToken(tokens.refreshToken) : null;
+      messagesAllowed = Boolean(refreshed);
       if (refreshed) {
         accessToken = refreshed.accessToken;
         await saveGmailTokens(userId, {
@@ -140,17 +87,8 @@ export async function POST() {
       }
     }
 
-    if (!accessToken) {
-      const sample = buildSampleBankEmails();
-      const result = await runMessagePipeline({ userId, source: "email", messages: sample });
-      return NextResponse.json({
-        mode: "sample_fallback",
-        savedCount: result.saved.length,
-        mergedCount: result.merged,
-        ignoredCount: result.ignored.length,
-        expenses: result.saved,
-        ignored: result.ignored,
-      });
+    if (!messagesAllowed) {
+      return NextResponse.json({ error: "gmail_reconnect" }, { status: 409 });
     }
 
     const messages = await fetchGmailBankMessages(accessToken);

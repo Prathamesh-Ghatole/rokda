@@ -7,7 +7,7 @@ import type {
   PrimaryTag,
   Store,
 } from "./expense";
-import { listExpenses, listStores, saveExpenses, upsertStore } from "./firestoreStore";
+import { listDeletedMessages, listExpenses, listStores, saveExpenses, upsertStore } from "./firestoreStore";
 import { chargeBudget, checkBudget } from "./sarvamBudget";
 
 // Lookahead keeps email addresses (care@hdfcbank.com) out while preserving real UPI handles (raju.tapri@okaxis).
@@ -288,6 +288,7 @@ export function tagMerchant(params: {
   storeName?: string;
   primaryTag: PrimaryTag | string;
   secondaryTags: string[];
+  known?: boolean;
 } {
   const normUpi = params.upiId?.trim().toLowerCase();
   const normName = params.storeName?.trim().toLowerCase();
@@ -305,6 +306,7 @@ export function tagMerchant(params: {
       storeName: matchedStore.name,
       primaryTag: params.explicitPrimaryTag || matchedStore.primaryTag || "Other",
       secondaryTags: [],
+      known: matchedStore.confirmed,
     };
   }
 
@@ -401,9 +403,10 @@ export async function runMessagePipeline(params: {
   merged: number;
   ignored: { id?: string; reason: string }[];
 }> {
-  const [existingExpenses, stores] = await Promise.all([
+  const [existingExpenses, stores, deleted] = await Promise.all([
     listExpenses(params.userId, { limit: 100 }),
     listStores(params.userId),
+    listDeletedMessages(params.userId),
   ]);
 
   const saved: Expense[] = [];
@@ -414,6 +417,10 @@ export async function runMessagePipeline(params: {
 
   for (const msg of params.messages.slice(0, 40)) {
     const rawText = String(msg.text || "").trim();
+    if (msg.id && deleted.has(msg.id)) {
+      ignored.push({ id: msg.id, reason: "deleted" });
+      continue;
+    }
     if (!rawText) {
       ignored.push({ id: msg.id, reason: "empty" });
       continue;
@@ -450,6 +457,7 @@ export async function runMessagePipeline(params: {
     // Only spending is worth a question: ask when we don't know the shop or can't tell what it sells.
     const needsReview =
       parsed.kind === "expense" &&
+      !tagged.known &&
       (parsed.confidence === "low" || !parsed.merchant || tagged.primaryTag === "Other");
 
     const candidate: Expense = {
