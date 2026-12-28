@@ -23,6 +23,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures {
+        buildConfig = true
+    }
+    flavorDimensions += "distribution"
+    productFlavors {
+        // Default APK: never declares SMS permissions or compiles SMS reading code.
+        standard {
+            dimension "distribution"
+            buildConfigField "boolean", "SMS_ENABLED", "false"
+        }
+        // Sideload/testing APK with on-device bank SMS filtering + masking.
+        sms {
+            dimension "distribution"
+            buildConfigField "boolean", "SMS_ENABLED", "true"
+        }
+    }
     signingConfigs {
         // Release keystore is read from env vars. Debug builds don't hit
         // this path (AGP uses the default debug.keystore). A release build
