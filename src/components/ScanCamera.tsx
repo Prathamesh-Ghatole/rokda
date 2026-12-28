@@ -20,7 +20,19 @@ interface ScanCameraProps {
   onResult: (data: ScanResult) => void;
 }
 
-const BILL_IMAGE_URL = "/demo/bill-on-table.jpg";
+// Canned result returned client-side when the user "scans" without a live
+// camera. Burns zero Document AI / LLM budget — the same desktop demo was
+// previously sending the exact same image to Sarvam on every single tap.
+const DEMO_BILL_RESULT: ScanResult = {
+  title: "Behrouz Biryani · Koramangala",
+  totalInr: 1240,
+  items: [
+    { name: "Hyderabadi Mutton Biryani (1×)", priceInr: 520 },
+    { name: "Dum Chicken Biryani (1×)", priceInr: 440 },
+    { name: "Phirni", priceInr: 180 },
+    { name: "Packaging + Taxes", priceInr: 100 },
+  ],
+};
 
 export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
   const [phase, setPhase] = useState<"idle" | "flash" | "processing" | "error">("idle");
@@ -112,15 +124,20 @@ export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
     setPhase("flash");
     setErrorMsg("");
 
+    // No live camera (desktop / permission denied) — short-circuit with a
+    // canned demo result so we don't burn Sarvam Document AI + reasoning
+    // budget on the exact same static demo image every single tap.
+    if (!liveMode) {
+      setPhase("processing");
+      // Tiny fake-processing pause so the UX still feels like a scan.
+      await new Promise((r) => window.setTimeout(r, 700));
+      onResult(DEMO_BILL_RESULT);
+      onClose();
+      return;
+    }
+
     try {
-      let blob: Blob;
-      if (liveMode) {
-        blob = await captureFrameBlob();
-      } else {
-        const imgRes = await fetch(BILL_IMAGE_URL);
-        if (!imgRes.ok) throw new Error("bill_image_missing");
-        blob = await imgRes.blob();
-      }
+      const blob = await captureFrameBlob();
 
       setPhase("processing");
       const ac = new AbortController();
