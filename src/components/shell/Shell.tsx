@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Anek_Devanagari, Anek_Kannada, Anek_Latin } from "next/font/google";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
 import { InviteBell } from "@/components/InviteBell";
 import { useVoiceLog } from "@/components/VoiceCapture";
 import { getCopy, type Copy } from "@/lib/copy";
@@ -11,12 +12,13 @@ import { homeLine } from "@/lib/ledger-view";
 import { useRokda, type RecentTransaction } from "@/lib/store";
 import { Bhai, Icon, Pendant, type IconName } from "./art";
 import { createChain, type Chain, type ChainState } from "./chain";
+import { Nudge } from "./Nudge";
 import { ExpenseSheet, LanguageSheet } from "./Sheets";
 
 const latin = Anek_Latin({ axes: ["wdth"], subsets: ["latin"], variable: "--anek-latin", preload: false });
 const devanagari = Anek_Devanagari({ axes: ["wdth"], subsets: ["devanagari"], variable: "--anek-deva", preload: false });
 const kannada = Anek_Kannada({ axes: ["wdth"], subsets: ["kannada"], variable: "--anek-knda", preload: false });
-const FONTS = `${latin.variable} ${devanagari.variable} ${kannada.variable}`;
+export const FONTS = `${latin.variable} ${devanagari.variable} ${kannada.variable}`;
 
 export type Mood = "cool" | "happy" | "peer" | "listen" | "think";
 type Saying = { text: string; mood: Mood; undo?: () => void };
@@ -46,7 +48,7 @@ export const useShell = () => {
 };
 
 const WIDE = "(min-width: 900px)";
-const onViewport = (cb: () => void) => {
+export const onViewport = (cb: () => void) => {
   window.addEventListener("resize", cb);
   return () => window.removeEventListener("resize", cb);
 };
@@ -89,6 +91,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const lean = useCallback((v: number) => chain.current?.lean(v), []);
 
   const hushTimer = useRef(0);
+  const followed = useRef(false);
   const say = useCallback((text: string, mood: Mood = "cool", undo?: () => void) => {
     window.clearTimeout(hushTimer.current);
     setSaying({ text, mood, undo });
@@ -121,7 +124,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
       localStorage.setItem(SPOKE_KEY, "1");
       setSpoke(true);
       setLanded(r.saved.map((tx) => tx.id));
-      if (path !== "/bkl") router.push("/bkl");
+      if (path !== "/bkl") {
+        followed.current = true;
+        router.push("/bkl");
+      }
       window.scrollTo(0, 0);
       setStrip({ text: r.heard, heard: true });
       say(r.saved.length === 1 ? t.done1 : t.done(r.saved.length), "happy", () => {
@@ -141,12 +147,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
     voice.start();
   };
 
-  // Leaving a screen drops whatever Bhai was asking about there. New voice entries move here themselves.
   const cancelVoice = useRef(voice.cancel);
   cancelVoice.current = voice.cancel;
+  // Changing screens ends whatever Bhai was saying, unless saving a voice entry is what changed it.
   useEffect(() => {
     kick(0.4, 3);
-    return () => setStrip((s) => (s?.heard ? s : null));
+    if (followed.current) return void (followed.current = false);
+    window.clearTimeout(hushTimer.current);
+    setSaying(null);
+    setStrip(null);
   }, [path, kick]);
 
   useEffect(() => {
@@ -223,9 +232,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
       >
         <main className={path === "/home" || path === "/nivesh" ? "mid" : ""}>
           {/* Screens that still use the old layout get the new header here. */}
-          {path === "/vasooli" || !docked ? (
+          {path === "/vasooli" ? (
             <>
-              <TopBar title={docked ? t.nav[tab] : t.settings} back={!docked} />
+              <TopBar title={t.nav[tab]} />
               <div className="page-body">{children}</div>
             </>
           ) : (
@@ -298,6 +307,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
         {sheet === "languages" && <LanguageSheet onClose={() => setSheet(null)} />}
         {sheet && sheet !== "languages" && <ExpenseSheet tx={sheet.tx} onClose={() => setSheet(null)} />}
+        <Nudge />
+        <IncomingCallOverlay />
       </div>
     </Ctx.Provider>
   );
@@ -347,9 +358,11 @@ export function TopBar({ title, label, back, children }: { title: string; label?
           </Link>
         </>
       )}
-      <button type="button" className="sq" onClick={openLanguages} aria-label={t.lang} aria-haspopup="dialog">
-        <span aria-hidden="true">अಅ</span>
-      </button>
+      {!back && (
+        <button type="button" className="sq" onClick={openLanguages} aria-label={t.lang} aria-haspopup="dialog">
+          <span aria-hidden="true">अಅ</span>
+        </button>
+      )}
     </header>
   );
 }

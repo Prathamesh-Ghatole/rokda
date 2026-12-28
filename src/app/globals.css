@@ -279,15 +279,6 @@ h1, h2, h3, .card-title {
   padding: 14px;
 }
 
-/* Reserved ONLY for the Rokda Bhai floating interruption popup */
-.bhai-popup {
-  background: var(--bg-popup);
-  color: var(--bg-popup-ink);
-  border: 1.5px solid var(--accent-emerald);
-  border-radius: 12px;
-  padding: 14px;
-}
-
 /* Tactile Scan Bill CTA — crisp white surface + emerald hairline reticle (no competing dark-green box) */
 .scan-square {
   background: #ffffff;

@@ -9,7 +9,7 @@ import { Chevron, Cross, Icon, TagIcon } from "./art";
 import { BigLine, Shape } from "./Line";
 import { useShell } from "./Shell";
 
-function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: (close: () => void) => React.ReactNode }) {
+export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: (close: () => void) => React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!ref.current!.open) ref.current!.showModal();
@@ -23,7 +23,7 @@ function Sheet({ label, onClose, children }: { label: string; onClose: () => voi
   );
 }
 
-const CloseButton = ({ onClick }: { onClick: () => void }) => {
+export const CloseButton = ({ onClick }: { onClick: () => void }) => {
   const { t } = useShell();
   return (
     <button type="button" className="sq x" onClick={onClick} aria-label={t.close}>
@@ -134,7 +134,9 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
       setError(t.needAmt);
       return amountRef.current?.focus();
     }
+    const moved = when && !(tx && when === localTime(new Date(tx.createdAt)));
     const fields = {
+      createdAt: moved ? new Date(when).toISOString() : (tx?.createdAt ?? new Date().toISOString()),
       label,
       amountInr: value,
       storeName: store.trim() || undefined,
@@ -157,7 +159,7 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
       });
     }
     const id = `tx_${crypto.randomUUID()}`;
-    restoreTransaction({ id, upiId: "", source: "manual", kind: "expense", createdAt: new Date(when || Date.now()).toISOString(), ...fields });
+    restoreTransaction({ id, upiId: "", source: "manual", kind: "expense", ...fields });
     say(t.added, "happy", () => {
       deleteTransaction(id);
       say(t.undone);
@@ -223,7 +225,7 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
             {more && (
               <div className="deep">
                 <input type="text" value={store} onChange={(e) => setStore(e.target.value)} aria-label={t.store} placeholder={t.store} maxLength={60} autoComplete="off" />
-                {!tx && <input type="datetime-local" value={when} max={localTime(new Date())} onChange={(e) => setWhen(e.target.value)} aria-label={t.when} />}
+                <input type="datetime-local" value={when} max={localTime(new Date())} onChange={(e) => setWhen(e.target.value)} aria-label={t.when} />
                 <div className="wrap">
                   {METHODS.map((k, i) => (
                     <button key={k} type="button" className="chip" aria-pressed={method === k} onClick={() => setMethod(method === k ? undefined : k)}>

@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { Phone, PhoneOff, MicOff, Mic } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useRokda } from "@/lib/store";
 import { startPhoneRingtone, stopPhoneRingtone } from "@/lib/ringtone";
+import { Icon } from "./shell/art";
+import { useShell } from "./shell/Shell";
 
 const RING_VIBRATION_PATTERN = [800, 400, 800, 400, 800, 400, 800, 400, 800, 400];
 
@@ -14,6 +15,7 @@ function formatCallTime(sec: number): string {
 }
 
 export function IncomingCallOverlay() {
+  const { t } = useShell();
   const { incomingCall, acceptIncomingCall, declineIncomingCall, finishIncomingCall } = useRokda();
   const [phase, setPhase] = useState<"ringing" | "in_call">("ringing");
   const [muted, setMuted] = useState(false);
@@ -154,9 +156,7 @@ export function IncomingCallOverlay() {
 
   if (!incomingCall?.open) return null;
 
-  const isPapa = incomingCall.caller === "papa";
-  const callerLabel = (incomingCall.callerDisplayName || (isPapa ? "PAPA" : "MUMMY")).toUpperCase();
-  const callerInitial = callerLabel.charAt(0) || "M";
+  const caller = incomingCall.callerDisplayName || (incomingCall.caller === "papa" ? "Papa" : "Mummy");
 
   const handleAccept = () => {
     stopPhoneRingtone();
@@ -185,233 +185,52 @@ export function IncomingCallOverlay() {
     finishIncomingCall();
   };
 
+  const ringing = phase === "ringing";
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Simulated call from Rokda Bhai, not a real call"
-      className="incoming-call-screen"
-      style={{
-        paddingTop: "calc(env(safe-area-inset-top) + 12px)",
-        paddingBottom: "calc(env(safe-area-inset-bottom) + 12px)",
-        paddingLeft: "env(safe-area-inset-left)",
-        paddingRight: "env(safe-area-inset-right)",
+    <dialog
+      ref={(d) => {
+        if (!d || d.open) return;
+        d.showModal();
+        d.querySelector<HTMLElement>(".pick")?.focus();
+      }}
+      className="call"
+      aria-label={`${caller}. ${t.notReal}`}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (ringing) handleDecline();
+        else handleEndEarly();
       }}
     >
-      <div style={{ textAlign: "center", paddingTop: 28 }}>
-        <div
-          style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: 12,
-            letterSpacing: "0.12em",
-            color: "rgba(255,255,255,0.68)",
-            textTransform: "uppercase",
-          }}
-        >
-          {phase === "ringing" ? "Incoming call" : formatCallTime(elapsedSec)}
-        </div>
-        <h2
-          style={{
-            fontFamily: "var(--font-display)",
-            fontSize: 38,
-            fontWeight: 800,
-            color: "#ffffff",
-            marginTop: 8,
-            letterSpacing: "-0.02em",
-          }}
-        >
-          {callerLabel}
-        </h2>
-        <div style={{ fontSize: 13.5, color: "rgba(255,255,255,0.65)", marginTop: 4, fontWeight: 600 }}>
-          Mobile · HOME
-        </div>
+      <p className="num" role={ringing ? "status" : "timer"}>
+        {ringing ? t.callIn : formatCallTime(elapsedSec)}
+      </p>
+      <h2 className="hero">{caller}</h2>
+      <div className="ring" data-ringing={ringing || undefined} data-quiet={muted || undefined} aria-hidden="true">
+        {[...caller][0]?.toUpperCase()}
       </div>
-
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 22, padding: "0 24px" }}>
-        <div
-          className={phase === "ringing" ? "call-avatar-ring" : ""}
-          style={{
-            width: 118,
-            height: 118,
-            borderRadius: "50%",
-            background: muted ? "#374151" : isPapa ? "#1f2937" : "#3f2424",
-            border: "2.5px solid rgba(255,255,255,0.28)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontFamily: "var(--font-display)",
-            fontSize: 48,
-            fontWeight: 800,
-            color: "#ffffff",
-            filter: muted ? "grayscale(1)" : undefined,
-          }}
-        >
-          {callerInitial}
-        </div>
-
-        {phase === "ringing" ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, color: "rgba(255,255,255,0.75)", fontSize: 13.5, fontWeight: 700 }}>
-            <span>{callerLabel} calling</span>
-            <span className="ring-dots" aria-hidden="true">
-              <span>.</span>
-              <span>.</span>
-              <span>.</span>
-            </span>
-          </div>
+      <p className="said">{!ringing && incomingCall.text.slice(0, typedCount)}</p>
+      <div className="keys">
+        {ringing ? (
+          <>
+            <button type="button" className="hang" onClick={handleDecline} aria-label={t.decline}>
+              <Icon name="phone" />
+            </button>
+            <button type="button" className="pick" onClick={handleAccept} aria-label={t.accept}>
+              <Icon name="phone" />
+            </button>
+          </>
         ) : (
-          <div
-            style={{
-              width: "100%",
-              maxWidth: 340,
-              minHeight: 74,
-              background: "rgba(255,255,255,0.08)",
-              border: "1px solid rgba(255,255,255,0.18)",
-              borderRadius: 10,
-              padding: "12px 14px",
-              textAlign: "center",
-            }}
-          >
-            <div className="devanagari-eyebrow" style={{ color: "#ffffff", fontSize: 15, lineHeight: 1.5, fontWeight: 700 }}>
-              “{incomingCall.text.slice(0, typedCount)}”
-            </div>
-            {incomingCall.loadingLiveAudio && (
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,0.55)", marginTop: 6 }}>
-                Connecting voice...
-              </div>
-            )}
-          </div>
+          <>
+            <button type="button" onClick={handleToggleMute} aria-label={muted ? t.unmute : t.mute}>
+              <Icon name={muted ? "silent" : "sound"} />
+            </button>
+            <button type="button" className="hang" onClick={handleEndEarly} aria-label={t.decline}>
+              <Icon name="phone" />
+            </button>
+          </>
         )}
       </div>
-
-      <div style={{ width: "100%", maxWidth: 320, display: "flex", flexDirection: "column", alignItems: "center", gap: 26, paddingBottom: 24 }}>
-        {phase === "ringing" ? (
-          <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 18px" }}>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-              <button
-                type="button"
-                onClick={handleDecline}
-                aria-label="Decline call"
-                style={{
-                  width: 62,
-                  height: 62,
-                  borderRadius: "50%",
-                  border: "none",
-                  background: "#dc2626",
-                  color: "#ffffff",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                }}
-              >
-                <PhoneOff size={24} />
-              </button>
-              <span style={{ fontSize: 12, color: "rgba(255,255,255,0.75)", fontWeight: 700 }}>Decline</span>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-              <button
-                type="button"
-                onClick={handleAccept}
-                aria-label="Accept call"
-                className="call-accept-btn"
-                style={{
-                  width: 74,
-                  height: 74,
-                  borderRadius: "50%",
-                  border: "none",
-                  background: "#059669",
-                  color: "#ffffff",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                }}
-              >
-                <Phone size={28} />
-              </button>
-              <span style={{ fontSize: 12, color: "#ffffff", fontWeight: 800 }}>Accept</span>
-            </div>
-          </div>
-        ) : (
-          <div style={{ width: "100%", display: "flex", justifyContent: "space-around", alignItems: "center" }}>
-            <button
-              type="button"
-              onClick={handleToggleMute}
-              aria-label={muted ? "Unmute call" : "Mute call"}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 6,
-                background: "none",
-                border: "none",
-                color: "#ffffff",
-                cursor: "pointer",
-              }}
-            >
-              <span
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: "50%",
-                  background: muted ? "#ffffff" : "rgba(255,255,255,0.14)",
-                  color: muted ? "#0f1714" : "#ffffff",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {muted ? <MicOff size={22} /> : <Mic size={22} />}
-              </span>
-              <span style={{ fontSize: 12, fontWeight: 700 }}>{muted ? "Muted" : "Mute"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleEndEarly}
-              aria-label="End call"
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 6,
-                background: "none",
-                border: "none",
-                color: "#ffffff",
-                cursor: "pointer",
-              }}
-            >
-              <span
-                style={{
-                  width: 62,
-                  height: 62,
-                  borderRadius: "50%",
-                  background: "#dc2626",
-                  color: "#ffffff",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <PhoneOff size={24} />
-              </span>
-              <span style={{ fontSize: 12, fontWeight: 700 }}>End</span>
-            </button>
-          </div>
-        )}
-
-        <div
-          style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: 11,
-            color: "rgba(255,255,255,0.42)",
-            letterSpacing: "0.04em",
-          }}
-        >
-          ·Rokda Bhai bulaa raha hai
-        </div>
-      </div>
-    </div>
+      <p className="q">{t.notReal}</p>
+    </dialog>
   );
 }

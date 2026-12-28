@@ -11,7 +11,7 @@ import { useVoiceCapture, VoiceCaptureProvider } from "@/components/VoiceCapture
 import BklPage from "./BklTab";
 import VasooliPage from "@/app/vasooli/page";
 import NiveshPage from "./NiveshTab";
-import SettingsPage from "@/app/settings/page";
+import SettingsPage from "./SettingsTab";
 
 type InnerRoute = "home" | "bkl" | "vasooli" | "nivesh" | "settings";
 
