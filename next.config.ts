@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
     "192.168.1.*",
     "192.168.0.*",
     "10.0.0.*",
+    "*.getbb.app",
   ],
   async headers() {
     return [
