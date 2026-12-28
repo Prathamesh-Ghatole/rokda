@@ -24,7 +24,7 @@ export default function HomePage() {
   if (!state.planned) return null;
 
   const txs = state.transactions;
-  const week = weekPot(txs, state.weeklyBudgetInr), month = monthPot(txs, state.monthlyBudgetInr);
+  const week = weekPot(txs, state.weeklyBudgetInr, state.jar), month = monthPot(txs, state.monthlyBudgetInr, state.jar);
   const today = homeLine(txs, t);
   const caught = gmail.caught.length;
   const over = week.left < 0;
@@ -34,6 +34,8 @@ export default function HomePage() {
   const by = goalDate(saved, target, state.jar);
   const now = new Date(), tomorrow = addDays(now, 1);
   const days = bars(txs, addDays(tomorrow, -7), tomorrow);
+  const monthName = now.toLocaleDateString(t.loc, { month: "long" });
+  const monthly = month.left < 0 ? t.monthOver(inr(-month.left), monthName) : t.monthLeft(inr(month.left), monthName);
   const tempt = async () => {
     setBusy(true);
     await triggerLivePopup("meme");
@@ -44,13 +46,22 @@ export default function HomePage() {
     <div className="hm">
       <TopBar title={t.nav[0]} />
       <Link href="/plan?edit=budget" className="tap">
-        <Chains week={week} month={month} loc={t.loc} label={`${over ? t.over(inr(-week.left)) : t.left(inr(week.left))}. ${month.left < 0 ? t.monthOver(inr(-month.left)) : t.monthLeft(inr(month.left))}`}>
+        <Chains week={week} month={month} loc={t.loc} label={`${over ? t.over(inr(-week.left)) : t.left(inr(week.left))}. ${monthly}`}>
           <span className={`big num ${over ? "waste" : ""}`}>{inr(Math.abs(week.left))}</span>
           <span>{over ? t.weekOverL : t.weekLeftL}</span>
-          {!over && <span className="q">{t.perDay(inr(week.perDay))}</span>}
+          {!over && (
+            <span className="q">
+              {week.spent / week.budget <= week.passed ? t.onTrack : t.fast}
+            </span>
+          )}
         </Chains>
-        <p className={`q ${month.left < 0 ? "waste" : ""}`}>{month.left < 0 ? t.monthOver(inr(-month.left)) : t.monthLeft(inr(month.left))}</p>
+        <p className={`q ${month.left < 0 ? "waste" : ""}`}>{over ? monthly : `${t.perDay(inr(week.perDay))}, ${monthly}`}</p>
       </Link>
+      <div className="do">
+        <button type="button" className="btn soft" onClick={() => setSheet("buy")} aria-haspopup="dialog">
+          {t.buy}
+        </button>
+      </div>
 
       {/* On a wide screen Bhai says this from his own panel. */}
       {(!wide || caught > 0) && (
@@ -106,16 +117,11 @@ export default function HomePage() {
         </Link>
       )}
 
-      <div className="do">
-        <button type="button" className="btn soft" onClick={() => setSheet("buy")} aria-haspopup="dialog">
-          {t.buy}
+      {!state.nudgesPaused && (
+        <button type="button" className="quiet-btn" onClick={tempt} disabled={busy}>
+          {busy ? t.work : t.tempt}
         </button>
-        {!state.nudgesPaused && (
-          <button type="button" className="quiet-btn" onClick={tempt} disabled={busy}>
-            {busy ? t.work : t.tempt}
-          </button>
-        )}
-      </div>
+      )}
       {sheet === "jar" && <JarSheet onClose={() => setSheet(null)} />}
       {sheet === "buy" && <BuySheet onClose={() => setSheet(null)} />}
     </div>

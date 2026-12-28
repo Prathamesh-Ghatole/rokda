@@ -7,7 +7,7 @@ import { isDemoEmail, useRokda } from "@/lib/store";
 import { Icon } from "./art";
 import { BigLine } from "./Line";
 import { useShell, type Mood } from "./Shell";
-import { useCloser } from "./Savings";
+import { useSkip } from "./Savings";
 import { CloseButton, Sheet } from "./Sheets";
 import { useSpeech } from "./speech";
 import { Stand } from "./Stand";
@@ -21,12 +21,13 @@ export function Nudge() {
 }
 
 function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>["popup"]> }) {
-  const { state, persona, dismissPopup, recordBackOut, save, handlePopupPayAnyway, addHabit, setVoiceRoastsEnabled } = useRokda();
+  const { state, persona, dismissPopup, recordBackOut, handlePopupPayAnyway, addHabit, setVoiceRoastsEnabled } = useRokda();
   const { t, say } = useShell();
   const { speak, stop } = useSpeech();
-  const closer = useCloser();
+  const skipping = useSkip();
   // A try-out is pretend money, so it reaches only the demo account's savings.
-  const counts = popup.amountInr > 0 && (popup.type !== "meme" || isDemoEmail(state.userEmail));
+  const counts = popup.type !== "meme" || isDemoEmail(state.userEmail);
+  const { ifSkip, skip } = skipping(counts ? popup.amountInr : 0);
   const [other, setOther] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
   const asking = popup.type === "post_spend";
@@ -74,6 +75,7 @@ function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>[
               </div>
             )}
             <p>{popup.roastLine}</p>
+            {!asking && ifSkip && <p className="q">{ifSkip}</p>}
           </div>
           <Stand mood={asking ? "peer" : (MOODS[popup.mood] ?? "peer")} scale={0.9} beat={popup.roastLine}>
             {asking ? (
@@ -108,9 +110,8 @@ function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>[
                   data-first=""
                   onClick={() => {
                     recordBackOut();
-                    const undo = counts ? save({ inr: popup.amountInr, why: "skip" }) : undefined;
+                    skip();
                     close();
-                    say(undo ? [t.kept(inr(popup.amountInr)), closer(popup.amountInr)].filter(Boolean).join(" ") : t.bravo, "happy", undo);
                   }}
                 >
                   {t.nBack}

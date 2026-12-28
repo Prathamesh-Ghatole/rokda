@@ -129,7 +129,7 @@ export interface RokdaState {
 
 /** A month of saving for the demo. Nothing falls in a week that still has money left over to put in. */
 const sampleJar = (now = new Date()): JarEntry[] =>
-  ([[4, 500, "own"], [7, 890, "week"], [14, 1240, "week"], [16, 420, "skip"], [18, 640, "skip"], [21, 950, "week"], [24, 810, "skip"], [26, 1000, "own"]] as const).map(([ago, inr, why]) => ({
+  ([[4, 500, "own"], [7, 890, "week"], [14, 1240, "week"], [16, 420, "skip"], [18, 1000, "own"], [21, 950, "week"], [24, 450, "skip"], [26, 1000, "own"]] as const).map(([ago, inr, why]) => ({
     at: addDays(now, -ago).toISOString(),
     inr,
     why,
@@ -181,8 +181,8 @@ const DEFAULT_STATE: RokdaState = {
   watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto", "Amazon", "Flipkart"],
   jar: sampleJar(),
   planned: true,
-  monthlyBudgetInr: 22000,
-  weeklyBudgetInr: weeklyOf(22000),
+  monthlyBudgetInr: 25000,
+  weeklyBudgetInr: weeklyOf(25000),
   skippedCount: 9,
   streakDays: 4,
   goalName: "Goa trip",

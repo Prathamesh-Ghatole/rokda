@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Icon, type IconName } from "@/components/shell/art";
+import { Face, Icon, type IconName } from "@/components/shell/art";
 import { Gullak } from "@/components/shell/Money";
 import { useShell } from "@/components/shell/Shell";
 import { inr } from "@/lib/ledger-view";
@@ -77,6 +77,9 @@ export default function PlanPage() {
     setStep(2);
   };
 
+  // The shortest time that asks for at most a third of the week's budget.
+  const aWeek = (m: number) => Math.ceil(amount / (m * 4.35) / 10) * 10;
+  const months = [3, 6, 12, 24, 36].find((m) => aWeek(m) <= weeklyOf(budget) / 3) ?? 60;
   const ask = [t.pBudget, t.goal, t.goalAmt][step];
   return (
     <div className="plan">
@@ -94,6 +97,9 @@ export default function PlanPage() {
           </div>
         )}
       </header>
+      <div className="asker">
+        <Face />
+      </div>
       <h1 className="hero">{ask}</h1>
 
       {step === 0 && (
@@ -127,7 +133,7 @@ export default function PlanPage() {
           <Gullak share={0.12} beat={amount} />
           <input className="name" type="text" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} aria-label={t.goalName} placeholder={t.goalName} />
           <Money label={ask} value={amount} onChange={setAmount} picks={AMOUNTS[kind]} />
-          <p className="q">{amount >= 100 ? t.in3(inr(Math.ceil(amount / 13 / 10) * 10)) : ""}</p>
+          <p className="q">{amount >= 100 ? t.inMonths(inr(aWeek(months)), months) : ""}</p>
           <button type="button" className="btn" disabled={amount < 100} onClick={() => finish(true)}>
             {edit ? t.ok : t.begin}
           </button>

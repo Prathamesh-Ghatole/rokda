@@ -33,20 +33,23 @@ const sum = (txs: LedgerTx[]) => txs.reduce((n, tx) => n + tx.amountInr, 0);
 export interface Pot {
   budget: number;
   spent: number;
+  saved: number; // moved from this budget to the jar, so it cannot be spent as well
   left: number; // below zero once overspent
-  gone: number; // share of the budget spent, 0 to 1
+  gone: number; // share of the budget spent or saved, 0 to 1
   passed: number; // share of the time passed, counting today
   perDay: number; // what is left for each remaining day, today included
 }
-function pot(txs: LedgerTx[], budget: number, from: Date, to: Date, now: Date): Pot {
+function pot(txs: LedgerTx[], budget: number, jar: JarEntry[], from: Date, to: Date, now: Date): Pot {
   const spent = sum(spendsBetween(txs, from, to));
   const days = daysBetween(from, to);
   const day = daysBetween(from, addDays(now, 0)) + 1;
-  const left = budget - spent;
-  return { budget, spent: round(spent), left: round(left), gone: budget ? Math.min(1, spent / budget) : 0, passed: day / days, perDay: Math.max(0, Math.floor(left / (days - day + 1))) };
+  const saved = savedIn(jar.filter((e) => Date.parse(e.at) >= from.getTime() && Date.parse(e.at) < to.getTime()));
+  const left = budget - spent - saved;
+  return { budget, spent: round(spent), saved, left: round(left), gone: budget ? Math.min(1, (spent + saved) / budget) : 0, passed: day / days, perDay: Math.max(0, Math.floor(left / (days - day + 1))) };
 }
-export const weekPot = (txs: LedgerTx[], budget: number, now = new Date()) => pot(txs, budget, weekStart(now), addDays(weekStart(now), 7), now);
-export const monthPot = (txs: LedgerTx[], budget: number, now = new Date()) => pot(txs, budget, monthStart(now), new Date(now.getFullYear(), now.getMonth() + 1, 1), now);
+// Skipped purchases come out of this week. Last week's leftovers come out of the month only; money added by hand came from elsewhere.
+export const weekPot = (txs: LedgerTx[], budget: number, jar: JarEntry[], now = new Date()) => pot(txs, budget, jar.filter((e) => e.why === "skip"), weekStart(now), addDays(weekStart(now), 7), now);
+export const monthPot = (txs: LedgerTx[], budget: number, jar: JarEntry[], now = new Date()) => pot(txs, budget, jar.filter((e) => e.why !== "own"), monthStart(now), new Date(now.getFullYear(), now.getMonth() + 1, 1), now);
 
 export interface Bar {
   at: Date;
@@ -78,12 +81,14 @@ export function leftover(txs: LedgerTx[], jar: JarEntry[], weekly: number, now =
   return inr >= 10 ? { week, inr } : null;
 }
 
-/** Rupees saved per day, over the last four weeks at most. 0 until there is something to go by. */
+/** Rupees saved per day, over the last four weeks at most. 0 until there is something to go by. Today's savings do not speed it up: one good day is not a trend. */
 export function savingPace(jar: JarEntry[], now = new Date()): number {
-  const recent = jar.filter((e) => now.getTime() - Date.parse(e.at) < 28 * DAY);
+  const month = jar.filter((e) => now.getTime() - Date.parse(e.at) < 28 * DAY);
+  const before = month.filter((e) => Date.parse(e.at) < addDays(now, 0).getTime());
+  const recent = before.length ? before : month;
   if (!recent.length) return 0;
   const first = Math.min(...jar.map((e) => Date.parse(e.at)));
-  const days = Math.min(28, Math.max(7, (now.getTime() - first) / DAY)); // one good day is not a trend
+  const days = Math.min(28, Math.max(7, (now.getTime() - first) / DAY));
   return recent.reduce((n, e) => n + e.inr, 0) / days;
 }
 /** The day the goal is reached at this pace. Null when it cannot be told, or is over five years away. */
@@ -94,10 +99,8 @@ export function goalDate(saved: number, target: number, jar: JarEntry[], now = n
 }
 /** How many days earlier the goal is reached if this much more is saved today. 0 when it cannot be told. */
 export function daysSooner(inr: number, target: number, jar: JarEntry[], now = new Date()): number {
-  const saved = savedIn(jar);
-  const before = goalDate(saved, target, jar, now);
-  const after = goalDate(saved + inr, target, [{ at: now.toISOString(), inr, why: "skip" }, ...jar], now);
-  return before ? Math.max(0, daysBetween(addDays(now, 0), before) - (after ? daysBetween(addDays(now, 0), after) : 0)) : 0;
+  const pace = savingPace(jar, now), left = target - savedIn(jar);
+  return pace && left > 0 ? Math.ceil(left / pace) - Math.ceil(Math.max(0, left - inr) / pace) : 0;
 }
 
 export interface Period {

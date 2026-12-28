@@ -13,13 +13,18 @@ import { CloseButton, Sheet, sheetGone } from "./Sheets";
 
 const digits = (v: string) => v.replace(/\D/g, "").slice(0, 7);
 
-/** What saving this much does for the goal. Empty when there is no goal or no pace to go by. */
-export function useCloser() {
-  const { state } = useRokda();
-  const { t } = useShell();
+/** What not buying something saves. Money that was not there to spend cannot be saved either, so that puts nothing in the jar. */
+export function useSkip() {
+  const { state, save } = useRokda();
+  const { t, say } = useShell();
   return (amount: number) => {
     const days = daysSooner(amount, state.goalAmountInr, state.jar);
-    return state.goalName && days ? t.closer(state.goalName, days) : "";
+    const real = amount > 0 && amount <= weekPot(state.transactions, state.weeklyBudgetInr, state.jar).left;
+    return {
+      real,
+      ifSkip: real && state.goalName && days ? t.ifSkip(state.goalName, days) : "",
+      skip: () => (real ? say([t.kept(inr(amount)), state.goalName && days ? t.closer(state.goalName, days) : ""].filter(Boolean).join(" "), "happy", save({ inr: amount, why: "skip" })) : say(t.bravo, "happy")),
+    };
   };
 }
 
@@ -104,14 +109,15 @@ export function JarSheet({ onClose }: { onClose: () => void }) {
 
 /** "Should I buy it?": type a price and see what it does to the week, before paying. */
 export function BuySheet({ onClose }: { onClose: () => void }) {
-  const { state, save } = useRokda();
-  const { t, say } = useShell();
-  const closer = useCloser();
+  const { state } = useRokda();
+  const { t } = useShell();
+  const skipping = useSkip();
   const [draft, setDraft] = useState("");
   const amount = Number(draft);
-  const week = weekPot(state.transactions, state.weeklyBudgetInr), month = monthPot(state.transactions, state.monthlyBudgetInr);
+  const week = weekPot(state.transactions, state.weeklyBudgetInr, state.jar), month = monthPot(state.transactions, state.monthlyBudgetInr, state.jar);
+  const { real, ifSkip, skip } = skipping(amount);
   const check = buyCheck(amount, week, month);
-  const after = (p: typeof week) => ({ ...p, spent: p.spent + amount, left: p.left - amount, gone: Math.min(1, (p.spent + amount) / p.budget) });
+  const after = (p: typeof week) => ({ ...p, spent: p.spent + amount, left: p.left - amount, gone: Math.min(1, (p.spent + p.saved + amount) / p.budget) });
   const verdict = !amount ? t.buyAsk : check.answer === "yes" ? t.buyYes : check.answer === "tight" ? t.buyTight : t.buyNo;
   return (
     <Sheet label={t.buy} onClose={onClose}>
@@ -131,19 +137,19 @@ export function BuySheet({ onClose }: { onClose: () => void }) {
           <div className="verdict" aria-live="polite">
             <p>{verdict}</p>
             {amount > 0 && check.answer !== "no" && <p className="q">{t.rest7(inr(check.perDay))}</p>}
-            {amount > 0 && check.answer === "no" && <p className="q">{closer(amount)}</p>}
+            {amount > 0 && check.answer === "no" && <p className="q">{t.tooMuch(inr(amount - Math.max(0, Math.min(week.left, month.left))))}</p>}
+            {ifSkip && <p className="q">{ifSkip}</p>}
           </div>
           <button
             type="button"
             className="btn"
             disabled={!amount}
             onClick={() => {
-              const undo = save({ inr: amount, why: "skip" });
+              skip();
               close();
-              say([t.kept(inr(amount)), closer(amount)].filter(Boolean).join(" "), "happy", undo);
             }}
           >
-            {amount ? t.skipIt(inr(amount)) : t.skipNone}
+            {real ? t.skipIt(inr(amount)) : t.skipNone}
           </button>
         </div>
       )}

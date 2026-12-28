@@ -26,29 +26,29 @@ function Beads({ kind, pot, mark }: { kind: "week" | "month"; pot: Pot; mark: st
   const { at, beads } = RINGS[kind];
   const big = kind === "week";
   // A bead goes only when all of its share is spent, and the first one as soon as anything is.
-  const gone = pot.left <= 0 ? beads.length : Math.min(beads.length - 1, Math.max(pot.spent ? 1 : 0, Math.floor(pot.gone * beads.length)));
+  const gone = pot.left <= 0 ? beads.length : Math.min(beads.length - 1, Math.max(pot.gone ? 1 : 0, Math.floor(pot.gone * beads.length)));
   const [x, y] = at(Math.min(1, pot.passed - (big ? 0.5 / 7 : 0)));
   return (
     <g className={kind} data-over={pot.left < 0 ? "" : undefined}>
       {beads.map(([bx, by], i) => (
         <circle key={i} cx={px(bx)} cy={px(by)} r={big ? 5.5 : 2.6} className={i < gone ? "gone" : "gold"} />
       ))}
-      <circle cx={px(x)} cy={px(y)} r={big ? 12 : 10} className="now" />
-      <text x={px(x)} y={px(y)} dy=".36em" fontSize={big ? 14 : 12}>
+      <rect x={px(x - (big ? 19 : 11))} y={px(y - 11)} width={big ? 38 : 22} height="22" rx="11" className="now" />
+      <text x={px(x)} y={px(y)} dy=".36em" fontSize={!big ? 12 : /[\u0c80-\u0cff]/.test(mark) ? 10 : 13}>
         {mark}
       </text>
     </g>
   );
 }
 
-/** Two gold chains: the thick one is the week, the fine one the month. A spent bead is gone, and the dark bead is today. */
+/** Two gold chains: the thick one is the week, the fine one the month. A bead goes when its share is spent or put in the pot. The dark tag is today: gold reaching past it means money in hand. */
 export function Chains({ week, month, loc, label, children }: { week: Pot; month: Pot; loc: string; label: string; children: React.ReactNode }) {
   const now = new Date();
   return (
     <div className="chains">
       <svg viewBox="0 0 342 182" role="img" aria-label={label}>
         <Beads kind="month" pot={month} mark={String(now.getDate())} />
-        <Beads kind="week" pot={week} mark={now.toLocaleDateString(loc, { weekday: "narrow" })} />
+        <Beads kind="week" pot={week} mark={now.toLocaleDateString(loc, { weekday: "short" })} />
       </svg>
       <div className="bowl">{children}</div>
     </div>
@@ -92,7 +92,16 @@ export function Bars({ days, was, line, loc, picked, onPick }: { days: Bar[]; wa
   const thin = days.length > 7;
   const Cell = onPick ? "button" : "span";
   return (
-    <div className="bars" data-thin={thin || undefined}>
+    <div
+      className="bars"
+      data-thin={thin || undefined}
+      onPointerMove={(e) => {
+        // Thirty bars are too thin to hit one by one, so sliding along them picks the nearest day.
+        const box = e.currentTarget.getBoundingClientRect();
+        const i = Math.max(0, Math.min(days.length - 1, Math.floor(((e.clientX - box.left) / box.width) * days.length)));
+        if (onPick && i !== picked && !days[i].future) onPick(i);
+      }}
+    >
       {line ? <i className="limit" style={{ bottom: `calc(24px + (100% - 24px) * ${line / top})` }} /> : null}
       {days.map((d, i) => (
         <Cell
@@ -101,10 +110,10 @@ export function Bars({ days, was, line, loc, picked, onPick }: { days: Bar[]; wa
           data-today={d.today || undefined}
           {...(onPick && {
             type: "button" as const,
+            disabled: d.future,
             "aria-pressed": picked === i,
             "aria-label": `${d.at.toLocaleDateString(`${loc}-u-nu-latn`, { weekday: "long", day: "numeric", month: "long" })}, ${inr(d.all)}`,
             onClick: () => onPick(i),
-            onPointerEnter: (e: React.PointerEvent) => e.pointerType === "mouse" && onPick(i),
           })}
         >
           <span className="col">

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Shape } from "@/components/shell/Line";
-import { TagIcon } from "@/components/shell/art";
+import { Icon, TagIcon } from "@/components/shell/art";
 import { Bars } from "@/components/shell/Money";
 import { BuySheet } from "@/components/shell/Savings";
 import { TopBar, useShell } from "@/components/shell/Shell";
@@ -15,7 +15,7 @@ import { useRokda } from "@/lib/store";
 export default function InsightsPage() {
   const { state } = useRokda();
   const { t } = useShell();
-  const [kind, setKind] = useState<"week" | "month">("week");
+  const [kind, setKind] = useState<"week" | "month">("month");
   const [day, setDay] = useState<number>();
   const [buying, setBuying] = useState(false);
   const txs = state.transactions;
@@ -24,17 +24,18 @@ export default function InsightsPage() {
   const days = bars(txs, p.from, p.to);
   const spent = total(p.from, p.to), before = total(...p.before);
   const diff = spent - before;
-  const tags = byTag(txs, p);
+  // Payments nobody has explained yet are not a category.
+  const unsorted = spendsBetween(txs, p.from, p.to).filter((tx) => tx.status === "needs_review");
+  const tags = byTag(txs.filter((tx) => tx.status !== "needs_review"), p);
   const found = habits(txs);
   const at = day === undefined ? undefined : days[day];
   const weekly = kind === "week";
 
-  const share = (h: { inr: number }) => (state.goalName && state.goalAmountInr ? t.ofGoal(Math.max(1, Math.round((h.inr / state.goalAmountInr) * 100)), state.goalName) : "");
-  const say = (h: Habit): { what: string; money?: string; so?: string; href: string } =>
-    h.kind === "repeat" ? { what: t.hRepeat(h.name, h.times), money: inr(h.inr), so: share(h) || t.hYear(inr(h.yearly)), href: "/bkl" }
-    : h.kind === "late" ? { what: t.hLate(h.times), money: inr(h.inr), href: "/bkl" }
-    : h.kind === "waste" ? { what: t.hWaste, money: inr(h.inr), so: share(h), href: "/bkl?mark=barbaad" }
-    : { what: t.hWeekend(h.ratio), href: "/bkl" };
+  const say = (h: Habit): { what: string; money?: string; so?: string } =>
+    h.kind === "repeat" ? { what: t.hRepeat(h.name, h.times), money: inr(h.inr), so: t.hTip(inr(Math.round(h.inr / h.times / 10) * 10)) }
+    : h.kind === "late" ? { what: t.hLate(h.times), money: inr(h.inr) }
+    : h.kind === "waste" ? { what: t.hWaste, money: inr(h.inr) }
+    : { what: t.hWeekend(h.ratio) };
 
   return (
     <div className="ins">
@@ -59,7 +60,7 @@ export default function InsightsPage() {
             )}
           </p>
         </div>
-        <Bars days={days} was={weekly ? bars(txs, addDays(p.from, -7), p.from) : undefined} line={(weekly ? state.weeklyBudgetInr / 7 : state.monthlyBudgetInr / days.length)} loc={t.loc} picked={day} onPick={(i) => setDay(i === day ? undefined : i)} />
+        <Bars days={days} was={weekly ? bars(txs, addDays(p.from, -7), p.from) : undefined} line={(weekly ? state.weeklyBudgetInr / 7 : state.monthlyBudgetInr / days.length)} loc={t.loc} picked={day} onPick={setDay} />
         <p className="key q">
           <span>
             <i className="k-sum" />
@@ -82,7 +83,7 @@ export default function InsightsPage() {
         </p>
       </div>
 
-      {tags.length > 0 && (
+      {(tags.length > 0 || unsorted.length > 0) && (
         <section>
           <h2>{t.where}</h2>
           <ul className="cats">
@@ -95,11 +96,22 @@ export default function InsightsPage() {
                       <span className="cut">{t.tags[tagIndex(r.tag)]}</span>
                       <b className="num">{inr(r.inr)}</b>
                     </span>
-                    <i style={{ width: `${(r.inr / tags[0].inr) * 100}%` }} />
+                    <i style={{ width: `${(r.inr / spent) * 100}%` }} />
                   </span>
                 </Link>
               </li>
             ))}
+            {unsorted.length > 0 && (
+              <li>
+                <Link href="/bkl">
+                  <Icon name="tag" />
+                  <span className="tx hd3">
+                    <span>{t.toSort(unsorted.length)}</span>
+                    <b className="num">{inr(unsorted.reduce((n, tx) => n + tx.amountInr, 0))}</b>
+                  </span>
+                </Link>
+              </li>
+            )}
           </ul>
         </section>
       )}
@@ -109,10 +121,10 @@ export default function InsightsPage() {
         {found.length ? (
           <ul className="habits">
             {found.map((h) => {
-              const { what, money, so, href } = say(h);
+              const { what, money, so } = say(h);
               return (
                 <li key={what}>
-                  <Link href={href}>
+                  <div>
                     <span className="tx">
                       <span>{what}</span>
                       {so && <span className="q">{so}</span>}
@@ -123,7 +135,7 @@ export default function InsightsPage() {
                         {h.kind === "waste" && <Shape cut="barbaad" />}
                       </span>
                     )}
-                  </Link>
+                  </div>
                 </li>
               );
             })}
