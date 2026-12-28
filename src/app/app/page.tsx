@@ -62,27 +62,31 @@ export default function AppPage() {
     } catch {
       // iOS Safari / policy denied — state is already flipped.
     }
-    // Pre-prompt mic permission so the user says yes once, up front,
-    // instead of being surprised later when they tap Kya bolta hai?.
-    // getUserMedia fails silently on HTTP origins (dev LAN) — that's fine;
-    // on HTTPS (prod) the browser shows its native permission prompt.
-    try {
-      if (navigator?.mediaDevices?.getUserMedia) {
+    // Pre-prompt BOTH mic + rear camera so the user grants them once up front,
+    // instead of being surprised later when they tap Kya bolta hai? (needs mic)
+    // or Scan Bill (needs camera). Each release the stream immediately — we
+    // only needed the permission grant, not an active recording.
+    //   getUserMedia fails silently on HTTP origins (dev LAN); on HTTPS (prod)
+    //   the browser shows its native permission prompts.
+    const askGum = (constraints: MediaStreamConstraints) => {
+      try {
+        if (!navigator?.mediaDevices?.getUserMedia) return;
         navigator.mediaDevices
-          .getUserMedia({ audio: true })
+          .getUserMedia(constraints)
           .then((stream) => {
-            // We only needed the permission grant — release the mic immediately
-            // so no recording indicator stays on.
             stream.getTracks().forEach((t) => t.stop());
           })
           .catch(() => {
-            // Denied, blocked (HTTP), or no device — Kya bolta hai? will
-            // handle the error path when the user actually taps it.
+            // Denied / blocked / no device — downstream features will handle
+            // their own error paths when the user actually invokes them.
           });
+      } catch {
+        // Ignore — permissions pre-prompt is best-effort.
       }
-    } catch {
-      // Ignore — mic is non-essential for the fullscreen flow itself.
-    }
+    };
+    askGum({ audio: true });
+    // Rear-facing ("environment") camera for the Scan Bill viewfinder.
+    askGum({ video: { facingMode: { ideal: "environment" } } });
   };
 
   const exitFullscreen = () => {
@@ -334,7 +338,8 @@ export default function AppPage() {
           Enter Fullscreen Experience →
         </button>
         <div className="rokda-gate-perms">
-          This demo uses your voice. Tap above to allow <strong>mic</strong> + go <strong>fullscreen</strong>.
+          This demo uses your voice and bill-scan camera. Tap above to allow
+          {" "}<strong>mic</strong>, <strong>camera</strong> + go <strong>fullscreen</strong>.
         </div>
         <div className="rokda-gate-note">{DISCLAIMER}</div>
       </div>

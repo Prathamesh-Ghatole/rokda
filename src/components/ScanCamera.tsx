@@ -21,42 +21,21 @@ interface ScanCameraProps {
 }
 
 const BILL_IMAGE_URL = "/demo/bill-on-table.jpg";
-const EASTER_IMAGE_URL = "/demo/easter-monkey.jpg";
-const EASTER_DURATION_MS = 2000;
 
 export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
   const [phase, setPhase] = useState<"idle" | "flash" | "processing" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [imageMissing, setImageMissing] = useState(false);
-  const [easterActive, setEasterActive] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
-  const easterTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!open) {
       setPhase("idle");
       setErrorMsg("");
-      setEasterActive(false);
       abortRef.current?.abort();
-      if (easterTimerRef.current !== null) {
-        window.clearTimeout(easterTimerRef.current);
-        easterTimerRef.current = null;
-      }
-      return;
     }
-    // Camera just opened — flash the monkey easter egg for 2s, then reveal
-    // the real "camera" viewfinder underneath.
-    setEasterActive(true);
-    easterTimerRef.current = window.setTimeout(() => {
-      setEasterActive(false);
-      easterTimerRef.current = null;
-    }, EASTER_DURATION_MS);
     return () => {
       abortRef.current?.abort();
-      if (easterTimerRef.current !== null) {
-        window.clearTimeout(easterTimerRef.current);
-        easterTimerRef.current = null;
-      }
     };
   }, [open]);
 
@@ -372,41 +351,7 @@ export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
         </div>
       </div>
 
-      {/* Easter egg: monkey selfie flashes full-cover for 2s whenever the
-          camera opens. Fades out gracefully and the real viewfinder takes over. */}
-      {easterActive && (
-        <div
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            inset: 0,
-            zIndex: 200,
-            background: "#000",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            overflow: "hidden",
-            animation: "scan-easter-fade 240ms ease-out both",
-          }}
-        >
-          <img
-            src={EASTER_IMAGE_URL}
-            alt=""
-            style={{
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              display: "block",
-            }}
-          />
-        </div>
-      )}
-
       <style>{`
-        @keyframes scan-easter-fade {
-          from { opacity: 0; }
-          to   { opacity: 1; }
-        }
         @keyframes scan-flash {
           0% { opacity: 0.85; }
           100% { opacity: 0; }

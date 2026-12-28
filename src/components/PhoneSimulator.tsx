@@ -58,7 +58,8 @@ type Overlay =
     }
   | { kind: "install-hint" }
   | { kind: "success-toast"; amount: number }
-  | { kind: "system-toast"; text: string };
+  | { kind: "system-toast"; text: string }
+  | { kind: "camera-easter" };
 
 type LoggedTxn = {
   appId: string;
@@ -334,12 +335,18 @@ export function PhoneSimulator({ className }: PhoneSimulatorProps) {
   );
 
   const openSystemApp = useCallback(
-    (_id: string) => {
+    (id: string) => {
       idleHintArmed.current = false;
       if (!rokdaInstalled) {
         setOverlay({ kind: "install-hint" });
         shakeRokda();
         schedule(() => setOverlay({ kind: "none" }), 1800);
+        return;
+      }
+      // Camera app → monkey selfie easter egg for 2s, then clear.
+      if (id === "camera") {
+        setOverlay({ kind: "camera-easter" });
+        schedule(() => setOverlay({ kind: "none" }), 2000);
         return;
       }
       setOverlay({
@@ -768,6 +775,37 @@ export function PhoneSimulator({ className }: PhoneSimulatorProps) {
 
               {overlay.kind === "system-toast" && (
                 <HintToast reducedMotion={reducedMotion} text={overlay.text} />
+              )}
+
+              {overlay.kind === "camera-easter" && (
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    zIndex: 60,
+                    background: "#000",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    overflow: "hidden",
+                    animation: reducedMotion
+                      ? undefined
+                      : "rokdaFadeSlide 240ms ease-out both",
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/demo/easter-monkey.jpg"
+                    alt=""
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                      display: "block",
+                    }}
+                  />
+                </div>
               )}
             </div>
 
