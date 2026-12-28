@@ -109,7 +109,7 @@ const localTime = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60
 
 /** Every field of one expense. Only the name, amount and mark show at first. */
 export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose: () => void }) {
-  const { t, say, kick } = useShell();
+  const { t, say, kick, tell } = useShell();
   const { updateTransaction, deleteTransaction, restoreTransaction } = useRokda();
   const router = useRouter();
   const [item, setItem] = useState(tx?.label ?? "");
@@ -150,6 +150,11 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
   const save = (close: () => void) => {
     const label = item.trim();
     const raw = amount.replace(/[₹,\s]/g, "");
+    // "samosa 60 and auto 120" has its amounts in the words, so Bhai reads it like something said.
+    if (!tx && !raw && /\p{Nd}/u.test(label)) {
+      close();
+      return tell(label);
+    }
     const value = /^\d+(\.\d{1,2})?$/.test(raw) ? Number(raw) : 0;
     if (!label) {
       setError(t.needItem);
@@ -207,7 +212,7 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
             <button type="button" className="sq tint" aria-expanded={openTags} aria-label={`${t.tag}: ${t.tags[tagIndex(tag)]}`} onClick={() => setOpenTags(!openTags)}>
               <TagIcon tag={tag} />
             </button>
-            <input ref={itemRef} type="text" value={item} onChange={(e) => setItem(e.target.value)} aria-label={t.item} placeholder={t.item} maxLength={80} autoComplete="off" data-first={tx ? undefined : ""} />
+            <input ref={itemRef} type="text" value={item} onChange={(e) => setItem(e.target.value)} aria-label={t.item} placeholder={t.item} maxLength={tx ? 80 : 300} autoComplete="off" data-first={tx ? undefined : ""} />
             <CloseButton onClick={close} />
           </div>
           {openTags && (

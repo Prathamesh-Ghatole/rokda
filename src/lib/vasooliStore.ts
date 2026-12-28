@@ -24,9 +24,9 @@ export async function createEvent(userId: string, event: VasooliEvent): Promise<
 /** Replaces the event's contents. Returns false if it does not exist, so a deleted event cannot come back. */
 // ponytail: last write wins, compare updatedAt here if two devices ever edit one event together.
 export async function updateEvent(userId: string, event: VasooliEvent): Promise<boolean> {
-  const { title, people, expenses, updatedAt } = event;
+  const { title, people, expenses, payments = [], updatedAt } = event;
   try {
-    await events(userId).doc(event.id).update({ title, people, expenses, updatedAt });
+    await events(userId).doc(event.id).update({ title, people, expenses, payments, updatedAt });
     return true;
   } catch (e) {
     if ((e as { code?: unknown }).code === 5) return false; // gRPC NOT_FOUND

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { answerQuestion, applyChanges, type VasooliAnswer, understandRamble } from "../src/lib/vasooli-extract.ts";
 import {
   shareOut, withAmount,
-  balances, fromLedger, parseEvent, settle, settleUpText, sharesOf, splitEvenly, totalPaise, VasooliError, YOU,
+  balances, dues, fromLedger, isSettled, parseEvent, settle, settleUpText, sharesOf, splitEvenly, totalPaise, VasooliError, YOU,
   type VasooliEvent, type VasooliExpense,
 } from "../src/lib/vasooli.ts";
 import type { LedgerTx } from "../src/lib/ledger-sync.ts";
@@ -20,6 +20,21 @@ assert.deepEqual(sharesOf(three.expenses[0], three.people).map((s) => `${s.perso
 const custom = make([x({ amountPaise: 300, split: { type: "custom", shares: [{ personId: "ri", paise: 100 }, { personId: "mo", paise: 200 }] } })]);
 assert.deepEqual(balances(custom).map((b) => b.netPaise), [0, 300, -100, -200]);
 assert.deepEqual(settle(balances(custom)), [{ from: "mo", to: "pr", paise: 200 }, { from: "ri", to: "pr", paise: 100 }]);
+
+// Paying back: ticking one payment leaves the others alone, and all of them ticked is settled
+const night = make([x({ amountPaise: 480000, paidBy: "you" }), x({ id: "e2", amountPaise: 90000, paidBy: "pr", split: { type: "some", personIds: ["pr", "ri", "mo"] } })]);
+const owed = dues(night);
+assert.equal(isSettled(night), false);
+const pay = (n: number) => ({ from: owed[n].from, to: owed[n].to, paise: owed[n].paise });
+const partly = parseEvent({ ...night, payments: [pay(1)] });
+assert.deepEqual(dues(partly).map((d) => d.paid), owed.map((_, i) => i === 1));
+assert.equal(balances(partly).find((b) => b.personId === owed[1].from)!.netPaise, 0);
+const clear = parseEvent({ ...night, payments: owed.map((_, i) => pay(i)) });
+assert.ok(isSettled(clear) && balances(clear).every((b) => !b.netPaise) && /settled/.test(settleUpText(clear)));
+// A new expense after paying opens only the difference
+const after = parseEvent({ ...clear, expenses: [...clear.expenses, x({ id: "e3", amountPaise: 40000, paidBy: "you" })] });
+assert.deepEqual(dues(after).filter((d) => !d.paid).map((d) => d.paise), [10000, 10000, 10000]);
+for (const bad of [{ from: "you", to: "zz", paise: 5 }, { from: "you", to: "you", paise: 5 }, { from: "you", to: "pr", paise: 0 }]) assert.throws(() => parseEvent({ ...night, payments: [bad] }), VasooliError);
 
 // "You" is always there and first, and never doubled
 assert.deepEqual(make([], ["Pratham"]).people.map((p) => p.name), ["You", "Pratham"]);

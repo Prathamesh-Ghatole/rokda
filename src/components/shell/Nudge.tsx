@@ -21,32 +21,23 @@ export function Nudge() {
 }
 
 function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>["popup"]> }) {
-  const { state, persona, dismissPopup, recordBackOut, handlePopupPayAnyway, addHabit, setVoiceRoastsEnabled } = useRokda();
+  const { state, persona, deleteTransaction, dismissPopup, recordBackOut, handlePopupPayAnyway, addHabit, setVoiceRoastsEnabled } = useRokda();
   const { t, say } = useShell();
   const { speak, stop } = useSpeech();
   const skipping = useSkip();
   // A try-out is pretend money, so it reaches only the demo account's savings.
   const counts = popup.type !== "meme" || isDemoEmail(state.userEmail);
-  const { ifSkip, skip } = skipping(counts ? popup.amountInr : 0);
+  const { real, ifSkip, skip } = skipping(counts ? popup.amountInr : 0);
   const [other, setOther] = useState<string | null>(null);
-  const [wait, setWait] = useState(0);
   const asking = popup.type === "post_spend";
+  // Someone from home has called about this one, so now it ends: saved or paid.
+  const called = popup.mood === "told_you_so" || popup.mood === "smug_papa_dodger";
   const sound = state.voiceRoastsEnabled;
 
   useEffect(() => {
     if (sound) speak(popup.roastLine, persona.langCode);
     else stop();
   }, [sound, popup.roastLine, persona.langCode, speak, stop]);
-
-  // After dodging the call, paying takes a few seconds of thinking.
-  useEffect(() => {
-    const until = popup.lockoutUntilMs;
-    if (!until) return;
-    const update = () => setWait(Math.max(0, Math.ceil((until - Date.now()) / 1000)));
-    update();
-    const id = window.setInterval(update, 250);
-    return () => window.clearInterval(id);
-  }, [popup.lockoutUntilMs]);
 
   const answer = (label: string) => {
     if (!label.trim()) return;
@@ -74,7 +65,8 @@ function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>[
                 <BigLine cut={asking ? "none" : "barbaad"} />
               </div>
             )}
-            <p>{popup.roastLine}</p>
+            <p>{called ? t.still(inr(popup.amountInr)) : popup.roastLine}</p>
+            {called && <p className="lbl">{popup.roastLine}</p>}
             {!asking && ifSkip && <p className="q">{ifSkip}</p>}
           </div>
           <Stand mood={asking ? "peer" : (MOODS[popup.mood] ?? "peer")} scale={0.9} beat={popup.roastLine}>
@@ -114,19 +106,23 @@ function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>[
                     close();
                   }}
                 >
-                  {t.nBack}
+                  {called && real ? t.nSave(inr(popup.amountInr)) : t.nBack}
                 </button>
                 <button
                   type="button"
                   className="btn deep-btn"
-                  disabled={wait > 0}
                   onClick={() => {
                     navigator.vibrate?.(30);
-                    handlePopupPayAnyway();
+                    const { rang, id } = handlePopupPayAnyway();
+                    if (rang) return;
+                    if (!id) return say(t.okB[0], "peer");
+                    say(t.paidB, "peer", () => {
+                      deleteTransaction(id);
+                      say(t.undone);
+                    });
                   }}
                 >
-                  {t.nPay}
-                  {wait > 0 && <span className="num">{wait}</span>}
+                  {called ? t.nPaid : t.nPay}
                 </button>
               </div>
             )}

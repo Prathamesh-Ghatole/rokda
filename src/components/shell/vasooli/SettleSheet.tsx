@@ -4,14 +4,15 @@ import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { shareFile } from "@/lib/invite";
 import { useRokda } from "@/lib/store";
-import { balances, rupees, settle, settleUpText, type VasooliEvent } from "@/lib/vasooli";
+import { dues, rupees, sameTransfer, settleUpText, sharedName, type VasooliEvent, type VasooliTransfer } from "@/lib/vasooli";
 import { useShell } from "../Shell";
 import { CloseButton, Sheet } from "../Sheets";
 import { drawBill } from "./bill";
-import { useName } from "./People";
+import { whatsapp } from "./events";
+import { Avatar, useName } from "./People";
 
-/** Who pays whom, as the same picture that gets shared. */
-export function SettleSheet({ event, onClose }: { event: VasooliEvent; onClose: () => void }) {
+/** Who pays whom, to tick off as the money moves, and the same as a picture to share. */
+export function SettleSheet({ event, onClose, onPay }: { event: VasooliEvent; onClose: () => void; onPay: (payments: VasooliTransfer[]) => void }) {
   const { t } = useShell();
   const { state } = useRokda();
   const name = useName(event);
@@ -19,12 +20,13 @@ export function SettleSheet({ event, onClose }: { event: VasooliEvent; onClose: 
   const [broke, setBroke] = useState(false);
   const [copied, setCopied] = useState(false);
   const text = settleUpText(event, state.appLang);
+  const rows = dues(event);
 
   // The picture is ready before anyone taps, because browsers only open the share menu straight from a tap.
   useEffect(() => {
     let url = "";
     let gone = false;
-    drawBill(event, { total: t.vTotal, even: t.vEven, by: t.vBy, name }).then(
+    drawBill(event, { total: t.vTotal, even: t.vEven, by: t.vBy, stamp: t.vasool, name: (id) => sharedName(event, id, state.appLang) }).then(
       (blob) => {
         if (gone) return;
         url = URL.createObjectURL(blob);
@@ -51,24 +53,46 @@ export function SettleSheet({ event, onClose }: { event: VasooliEvent; onClose: 
     } catch (e) {
       if ((e as Error).name === "AbortError") return;
     }
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    whatsapp(text);
   };
 
   return (
     <Sheet label={t.vSettle} onClose={onClose}>
       {(close) => (
         <div className="ed">
-          <div className="hd2 end">
+          <div className="hd2">
+            <h2>
+              {rows.every((r) => r.paid) ? t.vEven : t.vSettle}
+              {!rows.every((r) => r.paid) && <span className="q">{t.vTick}</span>}
+            </h2>
             <CloseButton onClick={close} />
           </div>
+          <ul className="pays">
+            {rows.map(({ paid, ...m }) => (
+              <li key={m.from + m.to + m.paise + paid}>
+                <label className="tick">
+                  <input
+                    type="checkbox"
+                    checked={paid}
+                    aria-label={t.vPays(name(m.from), name(m.to), rupees(m.paise))}
+                    onChange={() => {
+                      const done = event.payments ?? [];
+                      navigator.vibrate?.(12);
+                      onPay(paid ? done.filter((p) => !sameTransfer(p, m)) : [...done, m]);
+                    }}
+                  />
+                  <Avatar people={event.people} id={m.from} small />
+                  <span className="tx cut">
+                    {name(m.from)} → {name(m.to)}
+                  </span>
+                  <b className="num">{rupees(m.paise)}</b>
+                </label>
+              </li>
+            ))}
+          </ul>
           <div className="bill">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {bill && <img src={bill.url} alt="" />}
-            <ul className={broke ? "" : "sr"}>
-              {settle(balances(event)).map((m) => (
-                <li key={m.from + m.to}>{t.vPays(name(m.from), name(m.to), rupees(m.paise))}</li>
-              ))}
-            </ul>
+            {bill && !broke && <img src={bill.url} alt="" />}
           </div>
           <button type="button" className="btn" onClick={() => void share()}>
             {t.vWhats}

@@ -98,7 +98,7 @@ export function Ask({ tx }: { tx: RecentTransaction }) {
       ) : (
         <div className="g4">
           {QUICK.map((k) => (
-            <button key={k} type="button" className="tg" onClick={() => answer({ primaryTag: k, ...(tx.label === tx.upiId && { label: t.tags[tagIndex(k)] }) })}>
+            <button key={k} type="button" className="tg" onClick={() => answer({ primaryTag: k, ...((tx.label === tx.upiId || tx.label === t.purchase) && { label: t.tags[tagIndex(k)] }) })}>
               <TagIcon tag={k} />
               {t.tags[tagIndex(k)].split(" & ")[0]}
             </button>

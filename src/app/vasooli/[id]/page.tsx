@@ -13,7 +13,7 @@ import { PeopleSheet } from "@/components/shell/vasooli/PeopleSheet";
 import { Question } from "@/components/shell/vasooli/Question";
 import { SettleSheet } from "@/components/shell/vasooli/SettleSheet";
 import { useRokda } from "@/lib/store";
-import { balances, fromLedger, newId, rupees, sameName, settle, validPaise, YOU, type VasooliEvent, type VasooliExpense } from "@/lib/vasooli";
+import { balances, dues, fromLedger, isSettled, newId, rupees, sameName, validPaise, YOU, type VasooliEvent, type VasooliExpense } from "@/lib/vasooli";
 import { answerQuestion, type VasooliAnswer, type VasooliQuestion } from "@/lib/vasooli-extract";
 
 /** What Rokda understood, before it is saved. */
@@ -147,7 +147,7 @@ export default function EventPage() {
 
   const rows = balances(event);
   const net = rows.find((b) => b.personId === YOU)!.netPaise;
-  const moves = settle(rows);
+  const moves = dues(event);
   const put = (x: VasooliExpense) => ({
     ...now,
     expenses: now.expenses.some((e) => e.id === x.id) ? now.expenses.map((e) => (e.id === x.id ? x : e)) : [...now.expenses, x],
@@ -176,11 +176,11 @@ export default function EventPage() {
     setBusy(false);
   };
   const erase = () => {
-    const { title, people, expenses } = event;
+    const { title, people, expenses, payments } = event;
     Promise.all([removeEvent(id), sheetGone()]).then(() => {
       router.replace("/vasooli");
       // After the screen change, which clears whatever Bhai was saying.
-      window.setTimeout(() => say(t.deleted, "cool", () => void createEvent({ title, people, expenses }).then(() => say(t.undone), excuse)), 400);
+      window.setTimeout(() => say(t.deleted, "cool", () => void createEvent({ title, people, expenses, payments }).then(() => say(t.undone), excuse)), 400);
     }, excuse);
   };
 
@@ -238,11 +238,15 @@ export default function EventPage() {
                   <p className="q">{net > 0 ? t.vGet : net < 0 ? t.vOwe : t.vEven}</p>
                   <p className="big num">{rupees(Math.abs(net))}</p>
                 </div>
-                {moves.length > 0 && (
-                  <button type="button" className="btn" onClick={() => setOpen("settle")}>
+                {moves.length > 0 && (isSettled(event) ? (
+                  <button type="button" className="stamp" onClick={() => setOpen("settle")} aria-label={`${t.vEven}. ${t.vSettle}`} aria-haspopup="dialog">
+                    {t.vasool}
+                  </button>
+                ) : (
+                  <button type="button" className="btn" onClick={() => setOpen("settle")} aria-haspopup="dialog">
                     {t.vSettle}
                   </button>
-                )}
+                ))}
               </div>
               <Faces event={event} />
             </>
@@ -262,7 +266,7 @@ export default function EventPage() {
 
       {open === "ledger" && <LedgerSheet event={now} onClose={() => setOpen(null)} onAdd={(list) => apply({ ...now, expenses: [...now.expenses, ...list] }, t.added)} />}
       {open === "people" && <PeopleSheet event={event} onClose={() => setOpen(null)} onSave={(next) => apply(next)} onDelete={erase} />}
-      {open === "settle" && <SettleSheet event={event} onClose={() => setOpen(null)} />}
+      {open === "settle" && <SettleSheet event={event} onClose={() => setOpen(null)} onPay={(payments) => saveEvent({ ...event, payments }).catch(excuse)} />}
     </>
   );
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Ask } from "@/components/shell/Ask";
-import { Cross, Face, Icon, TagIcon } from "@/components/shell/art";
+import { Cross, Icon, TagIcon } from "@/components/shell/art";
 import { Amount, BigStroke, Shape, stillMotion, useWidth } from "@/components/shell/Line";
 import { MarkPair } from "@/components/shell/Sheets";
 import { TopBar, useShell } from "@/components/shell/Shell";
@@ -17,19 +17,20 @@ import { useRokda, type RecentTransaction } from "@/lib/store";
 
 export default function BklPage() {
   const { state, updateTransaction } = useRokda();
-  const { t, say, kick, landed, gmail } = useShell();
+  const { t, say, kick, landed, gmail, edit } = useShell();
   const { speak } = useSpeech();
   const thisMonth = monthKey(new Date());
   const [month, setMonth] = useState(thisMonth);
   const [mark, setMark] = useState<Cut>();
   const [tag, setTag] = useState<PrimaryTag>();
   const [tray, setTray] = useState(false);
+  const [find, setFind] = useState("");
   // The row whose choices are open because it was tapped, or because it was just marked.
   const [openId, setOpenId] = useState("");
   const settle = useRef(0);
   const said = useRef(0);
 
-  // Home and Nivesh link here with a mark already chosen.
+  // Home and Insights link here with a mark already chosen.
   useEffect(() => {
     const asked = new URLSearchParams(location.search);
     if (CUTS.includes(asked.get("mark") as Cut)) setMark(asked.get("mark") as Cut);
@@ -51,16 +52,25 @@ export default function BklPage() {
     setMark(undefined);
     setTag(undefined);
     setTray(false);
+    setFind("");
     setOpenId("");
     return dropBeads(landed, kick);
   }, [landed, kick]);
 
   const txs = state.transactions;
-  const inMonth = txs.filter((tx) => monthKey(tx.createdAt) === month);
+  const wanted = find.trim().toLowerCase();
+  // A search looks through every month.
+  const inMonth = txs.filter((tx) =>
+    wanted ? [tx.label, tx.storeName, tx.merchant, tx.upiId, ...(tx.secondaryTags ?? [])].some((s) => s?.toLowerCase().includes(wanted)) : monthKey(tx.createdAt) === month,
+  );
   const tagged = inMonth.filter((tx) => !tag || tagIndex(tx.primaryTag) === tagIndex(tag));
   // A row that was just marked stays until its answer has been seen, even if the filter no longer matches.
   const shown = tagged.filter((tx) => !mark || tx.id === openId || (isSpend(tx) && (tx.mark ?? "none") === mark));
-  const older = txs.map((tx) => monthKey(tx.createdAt)).filter((m) => m < month).sort().pop();
+  const months = [...new Set([thisMonth, ...txs.map((tx) => monthKey(tx.createdAt))])].sort();
+  const older = months.filter((m) => m < month).pop(), newer = months.find((m) => m > month && m <= thisMonth);
+  const turn = (m?: string) => m && (setMonth(m), setOpenId(""), window.scrollTo(0, 0));
+  // One question at a time, before everything else.
+  const question = shown.find((tx) => tx.status === "needs_review");
   const asked = openId || shown.find((tx) => isSpend(tx) && !tx.mark && tx.status !== "needs_review")?.id;
   const usedTags = PRIMARY_TAGS.filter((k) => k === tag || inMonth.some((tx) => tagIndex(tx.primaryTag) === tagIndex(k)));
   const date = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00`).toLocaleDateString(`${t.loc}-u-nu-latn`, o);
@@ -87,11 +97,10 @@ export default function BklPage() {
     setOpenId(openId === id ? "" : id);
   };
 
-  const filter = [tag && t.tags[tagIndex(tag)], mark && (mark === "none" ? t.dunno : t[mark]), month !== thisMonth && monthName].filter(Boolean).join(", ");
+  const filter = [tag && t.tags[tagIndex(tag)], mark && (mark === "none" ? t.dunno : t[mark])].filter(Boolean).join(", ");
   const clear = () => {
     setMark(undefined);
     setTag(undefined);
-    setMonth(thisMonth);
     setOpenId("");
   };
   const days = [...new Set(shown.map((tx) => dayKey(tx.createdAt)))];
@@ -103,20 +112,27 @@ export default function BklPage() {
       <TopBar
         title={t.nav[1]}
         label={
-          filter ? (
-            <button type="button" onClick={clear} aria-label={`${filter}. ${t.clear}`}>
-              {tag && <TagIcon tag={tag} />}
-              <span className="cut">{filter}</span>
-              <Cross />
-            </button>
+          months.length > 1 && !wanted ? (
+            <span className="mon">
+              <button type="button" className="sq" onClick={() => turn(older)} disabled={!older} aria-label={t.prevM}>
+                <Icon name="back" />
+              </button>
+              <span aria-live="polite">{monthName}</span>
+              <button type="button" className="sq" onClick={() => turn(newer)} disabled={!newer} aria-label={t.nextM}>
+                <Icon name="back" />
+              </button>
+            </span>
           ) : (
-            monthName
+            wanted ? t.find : monthName
           )
         }
       >
+        <button type="button" className="sq" onClick={() => edit()} aria-label={t.write} aria-haspopup="dialog">
+          <Icon name="pen" />
+        </button>
         {txs.length > 0 && (
-          <button type="button" className="sq" onClick={() => setTray(!tray)} aria-label={t.tagpick} aria-expanded={tray}>
-            <Icon name="tag" />
+          <button type="button" className="sq" onClick={() => (setTray(!tray), setFind(""))} aria-label={t.find} aria-expanded={tray}>
+            {tray ? <Cross /> : <Icon name="search" />}
           </button>
         )}
       </TopBar>
@@ -133,51 +149,65 @@ export default function BklPage() {
         </>
       ) : (
         <>
-          <Summary txs={tagged} mark={mark} onMark={(k) => (setMark(mark === k ? undefined : k), setOpenId(""), kick(0.15, 2))} />
           {tray && (
-            <div className="tray g4" role="group" aria-label={t.tagpick}>
-              {usedTags.map((k) => (
-                <button key={k} type="button" className="tg" aria-pressed={k === tag} onClick={() => (setTag(k === tag ? undefined : k), setTray(false), setOpenId(""), kick(0.15, 2))}>
-                  <TagIcon tag={k} />
-                  {t.tags[tagIndex(k)]}
-                </button>
-              ))}
+            <div className="tray">
+              <input type="search" autoFocus value={find} onChange={(e) => (setFind(e.target.value), setOpenId(""))} aria-label={t.find} placeholder={t.find} maxLength={60} autoComplete="off" enterKeyHint="search" />
+              {usedTags.length > 0 && (
+                <div className="slide" role="group" aria-label={t.tagpick}>
+                  {usedTags.map((k) => (
+                    <button key={k} type="button" className="chip" aria-pressed={k === tag} onClick={() => (setTag(k === tag ? undefined : k), setOpenId(""), kick(0.15, 2))}>
+                      <TagIcon tag={k} />
+                      {t.tags[tagIndex(k)]}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
-          {gmail.offer && !filter && (
-            <Link href="/email" className="mailrow">
-              <Icon name="mail" />
-              <span>{t.mailRow}</span>
-            </Link>
+          <Summary txs={tagged} everywhere={!!wanted} mark={mark} onMark={(k) => (setMark(mark === k ? undefined : k), setOpenId(""), kick(0.15, 2))} />
+          {filter && (
+            <button type="button" className="chip only" onClick={clear} aria-label={`${filter}. ${t.clear}`}>
+              {filter}
+              <Cross />
+            </button>
           )}
-          {!shown.length && <p className="none">{filter ? t.empty : t.start}</p>}
-          {days.map((d) => {
+          {question && (
+            <ul>
+              <Ask key={question.id} tx={question} />
+            </ul>
+          )}
+          {!shown.length && <p className="none">{filter || wanted ? t.empty : t.start}</p>}
+          {days.map((d, i) => {
             const rows = shown.filter((tx) => dayKey(tx.createdAt) === d);
             const total = parts(rows).all;
             return (
-              <section key={d} className="day">
+              <Fragment key={d}>
+              <section className="day">
                 <h2>
                   <span>{d === today ? t.today : d === yesterday ? t.yday : date(d, today.slice(0, 7) === d.slice(0, 7) ? { weekday: "long", day: "numeric" } : { day: "numeric", month: "long" })}</span>
                   {total > 0 && <span className="num">{inr(total)}</span>}
                 </h2>
                 <ul>
-                  {rows.map((tx) =>
-                    tx.status === "needs_review" ? (
-                      <Ask key={tx.id} tx={tx} />
-                    ) : (
-                      <Row key={tx.id} tx={tx} fresh={landed.includes(tx.id)} asking={asked === tx.id} onPick={pick} onToggle={toggleOpen} />
-                    ),
-                  )}
+                  {rows.map((tx) => (
+                    <Row key={tx.id} tx={tx} fresh={landed.includes(tx.id)} asking={asked === tx.id} onPick={pick} onToggle={toggleOpen} />
+                  ))}
                 </ul>
               </section>
+              {/* Whether to offer this is known a moment late, so it goes where nothing important moves. */}
+              {i === 0 && gmail.offer && !filter && !wanted && (
+                <Link href="/email" className="mailrow">
+                  <Icon name="mail" />
+                  <span>{t.mailRow}</span>
+                </Link>
+              )}
+              </Fragment>
             );
           })}
-          {older && !mark && !tag && (
-            <button type="button" className="quiet-btn" onClick={() => (setMonth(older), setOpenId(""), window.scrollTo(0, 0))}>
+          {older && !filter && !wanted && (
+            <button type="button" className="quiet-btn" onClick={() => turn(older)}>
               {date(`${older}-01`, { month: "long" })}
             </button>
           )}
-          <WhyBroke />
         </>
       )}
     </>
@@ -185,7 +215,7 @@ export default function BklPage() {
 }
 
 /** The month's number over one line, split into vasool, barbaad and undecided. Tap a part to filter. */
-function Summary({ txs, mark, onMark }: { txs: RecentTransaction[]; mark?: Cut; onMark: (k: Cut) => void }) {
+function Summary({ txs, everywhere, mark, onMark }: { txs: RecentTransaction[]; everywhere: boolean; mark?: Cut; onMark: (k: Cut) => void }) {
   const { t } = useShell();
   const p = parts(txs);
   const target = p[mark ?? "all"];
@@ -195,8 +225,8 @@ function Summary({ txs, mark, onMark }: { txs: RecentTransaction[]; mark?: Cut; 
   const text = inr(counted === Math.round(target) ? target : counted);
   return (
     <section className="sum">
-      <p className={`big num ${mark === "barbaad" ? "waste" : ""}`} style={text.length > 9 ? { fontSize: Math.floor(648 / text.length) } : undefined}>
-        {text}
+      <p className={`big num ${mark === "barbaad" ? "waste" : ""}`} style={text.length > 9 ? { fontSize: Math.floor(504 / text.length) } : undefined}>
+        {text} <span className="q">{everywhere ? t.spentAll : t.spentL}</span>
       </p>
       <div className="split" ref={ref}>
         <svg aria-hidden="true">
@@ -207,6 +237,7 @@ function Summary({ txs, mark, onMark }: { txs: RecentTransaction[]; mark?: Cut; 
         {line.map((s) => (
           <button key={s.cut} type="button" style={{ left: s.x, width: s.w }} aria-pressed={mark === s.cut} aria-label={`${s.cut === "none" ? t.dunno : t[s.cut]}, ${inr(p[s.cut])}`} onClick={() => onMark(s.cut)}>
             {s.cut === "none" ? t.dunno : t[s.cut]}
+            <b className="num">{inr(p[s.cut])}</b>
           </button>
         ))}
       </div>
@@ -310,64 +341,6 @@ function Row({ tx, fresh, asking, onPick, onToggle }: { tx: RecentTransaction; f
         </div>
       )}
     </li>
-  );
-}
-
-/** "Why am I broke?": Bhai reads the ledger and gives one verdict. */
-function WhyBroke() {
-  const { state, persona } = useRokda();
-  const { t } = useShell();
-  const [verdict, setVerdict] = useState("");
-  const [busy, setBusy] = useState(false);
-  const recent = useRef<string[]>([]);
-  const wasted = state.transactions.filter((tx) => isSpend(tx) && tx.mark !== "vasool" && monthKey(tx.createdAt) === monthKey(new Date()));
-  const leaks = wasted.sort((a, b) => Number(b.mark === "barbaad") - Number(a.mark === "barbaad") || b.amountInr - a.amountInr).slice(0, 3);
-  const ask = async () => {
-    setBusy(true);
-    try {
-      // Money well spent is not where it "went".
-      const spends = state.transactions.filter((tx) => isSpend(tx) && tx.mark !== "vasool").slice(0, 60);
-      const res = await fetch("/api/why-broke", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          transactions: spends.map(({ label, merchant, amountInr, createdAt }) => ({ label, merchant, amountInr, createdAt })),
-          habits: state.habits,
-          totalSpent: parts(spends).all,
-          weeklyBudgetInr: state.weeklyBudgetInr,
-          ageGroup: state.ageGroup,
-          profession: state.profession,
-          slang: persona.slangKey,
-          recentVerdicts: recent.current,
-        }),
-      });
-      const line = res.ok ? String((await res.json()).verdict ?? "") : "";
-      if (line) recent.current = [line, ...recent.current].slice(0, 5);
-      setVerdict(line || t.failed);
-    } catch {
-      setVerdict(t.offline);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="broke">
-      <button type="button" className="quiet-btn" onClick={ask} disabled={busy}>
-        <span className="who"><Face /></span>
-        {busy ? t.work : t.broke}
-      </button>
-      {verdict && !busy && (
-        <div role="status">
-          {leaks.map((l) => (
-            <p key={l.id} className="leak">
-              <span className="cut">{l.label}</span>
-              <Amount value={l.amountInr} cut={l.mark ?? "none"} />
-            </p>
-          ))}
-          <p>{verdict}</p>
-        </div>
-      )}
-    </div>
   );
 }
 

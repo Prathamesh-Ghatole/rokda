@@ -297,9 +297,11 @@ export async function generateOneLinerRoast(params: {
   repeatCount: number;
   monthlyViceInr: number;
   recentRoasts: string[];
+  angles?: string[];
 }): Promise<string> {
   const avoidList = params.recentRoasts.slice(0, 20);
-  const angle = ROAST_ANGLES[Math.floor(Math.random() * ROAST_ANGLES.length)];
+  const angles = params.angles ?? ROAST_ANGLES;
+  const angle = angles[Math.floor(Math.random() * angles.length)];
 
   const res = await fetch(`${SARVAM_BASE}/v2/chat/completions`, {
     method: "POST",
@@ -553,46 +555,36 @@ export async function parseBillForVasooli(rawReceiptText: string): Promise<Scann
   }
 }
 
-export const VIRAL_MEME_TEMPLATES = [
-  { id: "binod", hook: "Dekh raha hai Binod?", vice: "quick_commerce" },
-  { id: "paisa_barbaad", hook: "Paisa barbaad bc", vice: "late_night_food" },
-  { id: "utha_le", hook: "Utha le re baba, mereko nahi iske UPI ko!", vice: "cigarette_pan" },
-  { id: "doglapan", hook: "Yeh sab doglapan hai", vice: "subscription_trap" },
-  { id: "khatam", hook: "Khatam, tata, bye-bye, gaya tera salary!", vice: "drinks_party" },
-] as const;
-
-/**
- * 6) Automatic Viral Meme-to-Roast Engine: mints fresh meme-anchored 1-liners via Sarvam 105B.
- */
+const FOOD_ANGLES = [
+  "dal chawal is ready at home",
+  "mummy cooked and you still order out",
+  "the price could buy groceries for days",
+  "the kitchen at home feeling jealous",
+  "the delivery rider knows you by name",
+  "same dish at home costs a fraction",
+];
+/** The try-out payment is always a food delivery, so the roast is about food and nothing else. */
 export async function generateMemeRoast(params: {
   amountInr: number;
   merchant: string;
   slang: SlangStyle;
   ageGroup: AgeGroup;
   recentRoasts: string[];
-}): Promise<{ line: string; memeId: string }> {
-  const pick = VIRAL_MEME_TEMPLATES[Math.floor(Math.random() * VIRAL_MEME_TEMPLATES.length)];
-  const verdict: PrismVerdict = {
-    isVice: true,
-    isViceProb: 0.91,
-    category: pick.vice as ViceCategory,
-    categoryProb: 0.88,
-    roastLevel: 3,
-    inputTokens: 0,
-  };
+}): Promise<{ line: string }> {
   const line = await generateOneLinerRoast({
     triggerType: "payment",
     merchant: params.merchant,
     amountInr: params.amountInr,
-    note: `Weave in the Indian viral meme vibe "${pick.hook}" naturally without quoting it robotically.`,
-    verdict,
+    note: "This is a food delivery order. Joke only about ordering food from outside when there is food at home, or about its price. Do not mention smoke, drinks, SIPs, rent, hostels or any other fact that is not given here.",
+    verdict: { isVice: true, isViceProb: 0.91, category: "late_night_food", categoryProb: 0.88, roastLevel: 3, inputTokens: 0 },
     ageGroup: params.ageGroup,
     slang: params.slang,
-    repeatCount: 3,
-    monthlyViceInr: params.amountInr * 8,
+    repeatCount: 1,
+    monthlyViceInr: params.amountInr,
     recentRoasts: params.recentRoasts,
+    angles: FOOD_ANGLES,
   });
-  return { line, memeId: pick.id };
+  return { line };
 }
 
 /**

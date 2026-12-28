@@ -13,7 +13,9 @@ import {
   type GharWaliMood,
 } from "@/lib/ghar-wali-lines";
 import { isTodayTimestamp } from "@/lib/streak";
-import type { Expense, ExpenseDraft } from "@/lib/expense";
+import { getCopy } from "@/lib/copy";
+import type { Expense, ExpenseDraft, Mark } from "@/lib/expense";
+import { guessTag } from "@/lib/ledger-view";
 import { addDays, savedIn, weeklyOf, type GoalKind, type JarEntry } from "@/lib/plan";
 import { fromServer, isSample, isSpend, mergeLedger, sampleLedger, toServer, weekSpendInr, type LedgerTx } from "@/lib/ledger-sync";
 
@@ -51,7 +53,6 @@ export interface LivePopupState {
   roastLine: string;
   mood: MascotMood;
   sourceTag: string;
-  lockoutUntilMs?: number;
 }
 
 export interface IncomingCallState {
@@ -64,6 +65,8 @@ export interface IncomingCallState {
   audioBase64?: string | null;
   mimeType?: string;
   isTest: boolean;
+  /** The payment to come back to after the call. A trial call from Settings has none. */
+  after?: LivePopupState;
   appName?: string;
   amountInr: number;
   loadingLiveAudio?: boolean;
@@ -378,7 +381,8 @@ interface RokdaContextValue {
   setCaller: (caller: GharWaliCaller) => void;
   setVoiceRecorded: (caller: GharWaliCaller, recorded: boolean) => void;
   triggerTestGharWaliCall: () => void;
-  handlePopupPayAnyway: () => void;
+  /** Rings home first; the second time the money is gone. Gives the new expense, if one was logged. */
+  handlePopupPayAnyway: () => { rang: boolean; id?: string };
   acceptIncomingCall: () => void;
   declineIncomingCall: () => void;
   finishIncomingCall: () => void;
@@ -634,6 +638,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     latest.current = state;
   }, [state]);
   const uploads = useRef(new Map<string, Promise<void>>());
+  const edits = useRef(0);
 
   /** Saves new expenses to the server. If it fails they stay unsynced and go up on the next refresh. */
   const upload = (entries: LedgerTx[]) => {
@@ -658,12 +663,15 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   };
 
   /** Brings in what the server has (email, SMS, other devices) and uploads what it is missing. */
-  const refreshExpenses = async () => {
+  const refreshExpenses = async (): Promise<void> => {
+    const seen = edits.current;
     await Promise.all(uploads.current.values());
     const limit = 200;
     const res = await fetch(`/api/expenses?limit=${limit}`).catch(() => null);
     if (!res?.ok) return;
     const { expenses } = (await res.json()) as { expenses: Expense[] };
+    // Something was changed here meanwhile, so this answer is already old and would undo it.
+    if (edits.current !== seen) return refreshExpenses();
     const server = expenses.map(fromServer);
     const complete = server.length < limit;
     const { toUpload } = mergeLedger(latest.current.transactions, server, complete);
@@ -680,8 +688,9 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     label?: string;
     amountInr: number;
     source?: string;
+    mark?: Mark;
   }) => {
-    if (!Number.isFinite(txn.amountInr) || txn.amountInr <= 0) return;
+    if (!Number.isFinite(txn.amountInr) || txn.amountInr <= 0) return undefined;
     const entry: RecentTransaction = {
       id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       upiId: txn.upiId || "misc@upi",
@@ -689,6 +698,8 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       label: String(txn.label || txn.merchant || "Payment").slice(0, 60),
       amountInr: Math.round(txn.amountInr),
       source: txn.source || "sim",
+      primaryTag: guessTag(txn.label || txn.merchant),
+      mark: txn.mark,
       createdAt: new Date().toISOString(),
     };
     setState((prev) => ({
@@ -696,6 +707,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       transactions: [entry, ...prev.transactions].slice(0, 200),
     }));
     upload([entry]);
+    return entry.id;
   };
 
   const addExpenses = (drafts: ExpenseDraft[], source: string): RecentTransaction[] => {
@@ -723,6 +735,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
   const updateTransaction = (id: string, patch: Partial<RecentTransaction>) => {
     const before = latest.current.transactions.find((tx) => tx.id === id);
+    edits.current++;
     setState((prev) => ({
       ...prev,
       transactions: prev.transactions.map((tx) => (tx.id === id ? { ...tx, ...patch, id } : tx)),
@@ -752,6 +765,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   };
 
   const deleteTransaction = (id: string) => {
+    edits.current++;
     const before = latest.current.transactions.find((tx) => tx.id === id);
     setState((prev) => ({ ...prev, transactions: prev.transactions.filter((tx) => tx.id !== id) }));
     if (!before || isSample(before)) return;
@@ -1038,6 +1052,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     lineId: string;
     fallbackText: string;
     isTest: boolean;
+    after?: LivePopupState;
     appName?: string;
     amountInr: number;
     reason: string;
@@ -1051,6 +1066,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       text: opts.fallbackText,
       audioBase64: null,
       isTest: opts.isTest,
+      after: opts.after,
       appName: opts.appName,
       amountInr: opts.amountInr,
       loadingLiveAudio: true,
@@ -1115,64 +1131,51 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
    * Fires ONLY when (a) active, (b) vice-router escalation matched,
    * (c) not fired in last 30m for same app.
    */
-  const handlePopupPayAnyway = () => {
-    if (!popup) return;
-    // If already post-call (told_you_so or smug_papa_dodger), user is ignoring the call & paying anyway
-    if (popup.mood === "told_you_so" || popup.mood === "smug_papa_dodger") {
-      setState((prev) => ({
-        ...prev,
-        callsIgnored: prev.callsIgnored + 1,
-        streakDays: 0,
-      }));
-      dismissPopup();
-      return;
-    }
-
-    const appKey = popup.appName || "UPI";
-    const lastFired = state.gharWaliLastFiredByApp?.[appKey] ?? 0;
-    const withinCooldown = Date.now() - lastFired < 30 * 60 * 1000;
-    const weeklySpentInr = weekSpendInr(state.transactions);
-    const repeatCountToday = state.transactions.filter((tx) => isSpend(tx) && isTodayTimestamp(tx.createdAt)).length;
-
-    const routed = pickCaller({
-      appName: popup.appName,
-      amountInr: popup.amountInr,
-      repeatCountToday,
-      weeklySpentInr,
-      weeklyBudgetInr: state.weeklyBudgetInr,
-    });
-
-    // "Try it" nudges are pretend: they always bring the call, and never touch the ledger.
+  const handlePopupPayAnyway = (): { rang: boolean; id?: string } => {
+    if (!popup) return { rang: false };
+    // "Try it" nudges are pretend: they always bring the call, and only a demo account logs them.
     const pretend = popup.type === "meme";
-    if (isGharWaliAwazActive() && (pretend || (routed.matchedEscalation && !withinCooldown))) {
-      const savedPopup = popup;
-      dismissPopup();
-      launchIncomingCall({
-        caller: state.caller,
-        mood: routed.mood,
-        lineId: routed.line.lineId,
-        fallbackText: "",
-        isTest: pretend,
-        appName: savedPopup.appName,
-        amountInr: savedPopup.amountInr,
-        reason: routed.reason,
+    const called = popup.mood === "told_you_so" || popup.mood === "smug_papa_dodger";
+    if (!called && isGharWaliAwazActive()) {
+      const lastFired = state.gharWaliLastFiredByApp?.[popup.appName || "UPI"] ?? 0;
+      const withinCooldown = Date.now() - lastFired < 30 * 60 * 1000;
+      const routed = pickCaller({
+        appName: popup.appName,
+        amountInr: popup.amountInr,
+        repeatCountToday: state.transactions.filter((tx) => isSpend(tx) && isTodayTimestamp(tx.createdAt)).length,
+        weeklySpentInr: weekSpendInr(state.transactions),
+        weeklyBudgetInr: state.weeklyBudgetInr,
       });
-      return;
+      if (pretend || (routed.matchedEscalation && !withinCooldown)) {
+        dismissPopup();
+        void launchIncomingCall({
+          caller: state.caller,
+          mood: routed.mood,
+          lineId: routed.line.lineId,
+          fallbackText: "",
+          isTest: pretend,
+          after: popup,
+          appName: popup.appName,
+          amountInr: popup.amountInr,
+          reason: routed.reason,
+        });
+        return { rang: true };
+      }
     }
 
-    // User tapped "Phir bhi dunga" — the spend actually goes through.
-    // Log it so Home / weekly-budget / streak all reflect the new reality.
-    if (popup.amountInr > 0 && !pretend) {
-      logTransaction({
-        upiId: popup.upiId || `${(popup.appName || "upi").toLowerCase()}@upi`,
-        merchant: popup.appName || "Payment",
-        label: popup.appName ? `${popup.appName} spend` : "Pay anyway",
-        amountInr: popup.amountInr,
-        source: "popup_pay_anyway",
-      });
-    }
+    const id = !pretend || isDemoEmail(state.userEmail)
+      ? logTransaction({
+          upiId: popup.upiId || `${(popup.appName || "upi").toLowerCase()}@upi`,
+          merchant: popup.appName || "Payment",
+          amountInr: popup.amountInr,
+          source: "popup_pay_anyway",
+          mark: "barbaad",
+        })
+      : undefined;
+    if (called) setState((prev) => ({ ...prev, callsIgnored: prev.callsIgnored + 1 }));
     if (!pretend) recordPayAnyway();
     dismissPopup();
+    return { rang: false, id };
   };
 
   const acceptIncomingCall = () => {
@@ -1182,39 +1185,17 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  /** Every call about a payment comes back to that payment, so it ends in "saved" or "paid". */
+  const endCall = (mood: "told_you_so" | "smug_papa_dodger") => {
+    const after = incomingCall?.after;
+    setIncomingCall(null);
+    if (after) setPopup({ ...after, mood, roastLine: getCopy(state.appLang)[mood === "told_you_so" ? "callEnd" : "callCut"] });
+  };
   const declineIncomingCall = () => {
-    const call = incomingCall;
-    setIncomingCall(null);
-    if (!call || call.isTest) return;
-
-    setState((prev) => ({ ...prev, callsDeclined: prev.callsDeclined + 1 }));
-    setPopup({
-      open: true,
-      type: "pre_spend",
-      appName: call.appName,
-      amountInr: call.amountInr,
-      roastLine: "Papa se darta hai, tapri se nahi?",
-      mood: "smug_papa_dodger",
-      sourceTag: `${call.caller.toUpperCase()} CALL DECLINED`,
-      lockoutUntilMs: Date.now() + 10_000,
-    });
+    if (!incomingCall?.isTest) setState((prev) => ({ ...prev, callsDeclined: prev.callsDeclined + 1 }));
+    endCall("smug_papa_dodger");
   };
-
-  const finishIncomingCall = () => {
-    const call = incomingCall;
-    setIncomingCall(null);
-    if (!call || call.isTest) return;
-
-    setPopup({
-      open: true,
-      type: "pre_spend",
-      appName: call.appName,
-      amountInr: call.amountInr,
-      roastLine: "Dekha? Ab back out kar bhai.",
-      mood: "told_you_so",
-      sourceTag: `${call.caller.toUpperCase()} CALL ENDED`,
-    });
-  };
+  const finishIncomingCall = () => endCall("told_you_so");
 
   const seedDemoData = () => {
     setState((prev) => ({

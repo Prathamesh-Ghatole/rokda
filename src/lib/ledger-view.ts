@@ -48,7 +48,7 @@ export function lineParts(p: Parts, width: number, gap = 10, min = 68) {
 }
 
 const GUESSES: [PrimaryTag, RegExp][] = [
-  ["Food & drinks", /momo|chai|tea|coffee|kaapi|dosa|biryani|khana|lunch|dinner|snack|pizza|burger|breakfast|nashta|drinks|monster|मोमो|चाय|खाना|ಮೊಮೊ|ಚಹಾ|ಕಾಫಿ|ಊಟ/i],
+  ["Food & drinks", /swiggy|zomato|momo|chai|tea|coffee|kaapi|dosa|biryani|khana|lunch|dinner|snack|pizza|burger|breakfast|nashta|drinks|monster|मोमो|चाय|खाना|ಮೊಮೊ|ಚಹಾ|ಕಾಫಿ|ಊಟ/i],
   ["Groceries", /sabzi|kirana|milk|doodh|सब्ज़ी|दूध|ತರಕಾರಿ|ಹಾಲು/i],
   ["Travel", /\bauto|cab|metro|petrol|uber|\bola\b|flight|train|hotel|airbnb|\bbus|ऑटो|बस|ಆಟೋ|ಬಸ್/i],
   ["Fun", /movie|cinema|bowling|party|concert|game|netflix|फ़िल्म|मूवी|ಸಿನಿಮಾ/i],

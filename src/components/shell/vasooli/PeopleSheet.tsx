@@ -17,9 +17,10 @@ export function PeopleSheet({ event, onClose, onSave, onDelete }: { event: Vasoo
   const [title, setTitle] = useState(event.title);
   const [people, setPeople] = useState(event.people);
   const name = useName({ people });
-  const used = new Set(
-    event.expenses.flatMap(({ paidBy, split }) => [paidBy, ...(split.type === "some" ? split.personIds : split.type === "custom" ? split.shares.map((s) => s.personId) : [])]),
-  );
+  const used = new Set([
+    ...(event.payments ?? []).flatMap((p) => [p.from, p.to]),
+    ...event.expenses.flatMap(({ paidBy, split }) => [paidBy, ...(split.type === "some" ? split.personIds : split.type === "custom" ? split.shares.map((s) => s.personId) : [])]),
+  ]);
   const invite = async (close: () => void) => {
     const result = await shareInvite(state.userHandle);
     if (!result) return;

@@ -6,6 +6,7 @@ import { Shape } from "@/components/shell/Line";
 import { Icon, TagIcon } from "@/components/shell/art";
 import { Bars } from "@/components/shell/Money";
 import { BuySheet } from "@/components/shell/Savings";
+import { WhyBroke } from "@/components/shell/WhyBroke";
 import { TopBar, useShell } from "@/components/shell/Shell";
 import { tagIndex } from "@/lib/copy";
 import { inr } from "@/lib/ledger-view";
@@ -145,8 +146,9 @@ export default function InsightsPage() {
         )}
       </section>
 
+      {txs.length > 0 && <WhyBroke />}
       <div className="do">
-        <button type="button" className="btn soft" onClick={() => setBuying(true)} aria-haspopup="dialog">
+        <button type="button" className="btn line" onClick={() => setBuying(true)} aria-haspopup="dialog">
           {t.buy}
         </button>
         <p className="q">{t.ns0}</p>

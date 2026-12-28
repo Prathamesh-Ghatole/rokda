@@ -109,13 +109,15 @@ export function JarSheet({ onClose }: { onClose: () => void }) {
 
 /** "Should I buy it?": type a price and see what it does to the week, before paying. */
 export function BuySheet({ onClose }: { onClose: () => void }) {
-  const { state } = useRokda();
-  const { t } = useShell();
+  const { state, addExpenses, deleteTransaction } = useRokda();
+  const { t, say } = useShell();
   const skipping = useSkip();
   const [draft, setDraft] = useState("");
   const amount = Number(draft);
   const week = weekPot(state.transactions, state.weeklyBudgetInr, state.jar), month = monthPot(state.transactions, state.monthlyBudgetInr, state.jar);
-  const { real, ifSkip, skip } = skipping(amount);
+  const { ifSkip, skip } = skipping(amount);
+  const typed = amount ? amount.toLocaleString("en-IN") : "";
+  const commas = typed.match(/,/g)?.length ?? 0;
   const check = buyCheck(amount, week, month);
   const after = (p: typeof week) => ({ ...p, spent: p.spent + amount, left: p.left - amount, gone: Math.min(1, (p.spent + p.saved + amount) / p.budget) });
   const verdict = !amount ? t.buyAsk : check.answer === "yes" ? t.buyYes : check.answer === "tight" ? t.buyTight : t.buyNo;
@@ -128,29 +130,48 @@ export function BuySheet({ onClose }: { onClose: () => void }) {
             <CloseButton onClick={close} />
           </div>
           <Chains week={after(week)} month={after(month)} loc={t.loc} label={amount ? `${verdict} ${t.perDay(inr(check.perDay))}` : t.left(inr(week.left))}>
-            <label className={`big num ${amount && check.answer === "no" ? "waste" : ""}`}>
+            <label className={`big num ${amount && check.answer === "no" ? "waste" : ""}`} style={typed.length > 5 ? { fontSize: 40 } : undefined}>
               <span aria-hidden="true">₹</span>
-              <input data-first="" type="text" inputMode="numeric" value={draft} onChange={(e) => setDraft(digits(e.target.value))} placeholder="0" aria-label={t.amount} style={{ width: `${Math.max(1, draft.length) * 0.56 + 0.1}em` }} />
+              <input data-first="" type="text" inputMode="numeric" value={typed} onChange={(e) => setDraft(digits(e.target.value))} placeholder="0" aria-label={t.amount} style={{ width: `${Math.max(1, typed.length - commas) * 0.56 + commas * 0.26 + 0.1}em` }} />
               <BigLine cut={amount && check.answer === "no" ? "barbaad" : "vasool"} />
             </label>
           </Chains>
           <div className="verdict" aria-live="polite">
             <p>{verdict}</p>
-            {amount > 0 && check.answer !== "no" && <p className="q">{t.rest7(inr(check.perDay))}</p>}
+            {amount > 0 && check.answer !== "no" && <p className="q">{check.answer === "tight" ? t.becomes(inr(week.perDay), inr(check.perDay)) : t.rest7(inr(check.perDay))}</p>}
             {amount > 0 && check.answer === "no" && <p className="q">{t.tooMuch(inr(amount - Math.max(0, Math.min(week.left, month.left))))}</p>}
             {ifSkip && <p className="q">{ifSkip}</p>}
           </div>
-          <button
-            type="button"
-            className="btn"
-            disabled={!amount}
-            onClick={() => {
-              skip();
-              close();
-            }}
-          >
-            {real ? t.skipIt(inr(amount)) : t.skipNone}
-          </button>
+          {/* The dark button is the one Bhai would press. */}
+          <div className="two-up">
+            <button
+              type="button"
+              className={check.answer === "yes" ? "btn soft" : "btn"}
+              disabled={!amount}
+              onClick={() => {
+                skip();
+                close();
+              }}
+            >
+              {t.skipNone}
+            </button>
+            <button
+              type="button"
+              className={check.answer === "yes" ? "btn" : "btn soft"}
+              disabled={!amount}
+              onClick={() => {
+                // Logged at once, with the question of what it was still open.
+                const [tx] = addExpenses([{ item: t.purchase, amountInr: amount, primaryTag: "Other", secondaryTags: [], status: "needs_review", question: t.q }], "manual");
+                say(t.added, "peer", () => {
+                  deleteTransaction(tx.id);
+                  say(t.undone);
+                });
+                close();
+              }}
+            >
+              {t.bought}
+            </button>
+          </div>
         </div>
       )}
     </Sheet>

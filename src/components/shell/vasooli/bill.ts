@@ -1,4 +1,4 @@
-import { balances, rupees, settle, totalPaise, type VasooliEvent } from "@/lib/vasooli";
+import { dues, rupees, totalPaise, type VasooliEvent } from "@/lib/vasooli";
 import { bhaiPicture } from "../art";
 import { colourOf, initialOf } from "./People";
 
@@ -12,19 +12,20 @@ interface Words {
   total: string;
   even: string;
   by: string;
+  stamp: string;
   name: (id: string) => string;
 }
 
 /** The settle-up picture people share: Bhai on top, then who pays whom along his gold chain. */
 export async function drawBill(event: VasooliEvent, words: Words): Promise<Blob> {
-  const moves = settle(balances(event));
+  const moves = dues(event).filter((d) => !d.paid);
   const canvas = document.createElement("canvas");
   canvas.width = W;
-  canvas.height = HEAD + Math.max(1, moves.length) * ROW + FOOT;
+  canvas.height = HEAD + (moves.length ? moves.length * ROW : 360) + FOOT;
   const c = canvas.getContext("2d")!;
   const family = getComputedStyle(document.querySelector(".rk")!).fontFamily;
   const font = (size: number, weight = 700) => `${weight} ${size}px ${family}`;
-  const all = [event.title, words.total, words.even, words.by, ...event.people.map((p) => words.name(p.id)), "₹0123456789,."].join("");
+  const all = [event.title, words.total, words.even, words.by, words.stamp, ...event.people.map((p) => words.name(p.id)), "₹0123456789,."].join("");
   await Promise.all([document.fonts.load(font(60), all), document.fonts.load(font(44, 500), all)]).catch(() => {}); // system fonts still work
 
   /** Shrinks to fit first, then cuts the end off. */
@@ -96,6 +97,19 @@ export async function drawBill(event: VasooliEvent, words: Words): Promise<Blob>
   if (!moves.length) {
     c.fillStyle = "#141c33";
     write(words.even, W / 2, HEAD + 130, 68, W - PAD * 2);
+    // The rubber stamp of a cleared account.
+    c.save();
+    c.translate(W / 2, HEAD + 265);
+    c.rotate(-0.1);
+    c.font = font(92);
+    const w = c.measureText(words.stamp).width + 90;
+    c.fillStyle = c.strokeStyle = "#9c1458";
+    c.lineWidth = 10;
+    c.beginPath();
+    c.roundRect(-w / 2, -72, w, 144, 24);
+    c.stroke();
+    c.fillText(words.stamp, 0, 32);
+    c.restore();
   }
   c.fillStyle = "#5b6072";
   write(words.by, W / 2, canvas.height - 64, 44, W - PAD * 2, 500);

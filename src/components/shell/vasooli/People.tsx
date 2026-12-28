@@ -9,10 +9,11 @@ export const colourOf = (people: VasooliPerson[], id: string) => COLOURS[Math.ma
 export const initialOf = (name: string) => [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(name.trim())][0]?.segment.toUpperCase() ?? "?";
 
 export function Avatar({ people, id, small }: { people: VasooliPerson[]; id: string; small?: boolean }) {
+  const { t } = useShell();
   const p = people.find((x) => x.id === id);
   return (
     <span className={small ? "av small" : "av"} data-you={id === YOU || undefined} style={{ background: colourOf(people, id) }} aria-hidden="true">
-      {initialOf(p?.name ?? "?")}
+      {initialOf(p ? personName(p, t.vMe) : "?")}
     </span>
   );
 }

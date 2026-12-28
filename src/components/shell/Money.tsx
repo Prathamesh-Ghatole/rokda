@@ -27,11 +27,13 @@ function Beads({ kind, pot, mark }: { kind: "week" | "month"; pot: Pot; mark: st
   const big = kind === "week";
   // A bead goes only when all of its share is spent, and the first one as soon as anything is.
   const gone = pot.left <= 0 ? beads.length : Math.min(beads.length - 1, Math.max(pot.gone ? 1 : 0, Math.floor(pot.gone * beads.length)));
+  // Saved beads turn the pot's colour: that money left the chain, but it was not spent.
+  const kept = pot.left <= 0 || !pot.budget ? 0 : Math.min(gone, Math.round((pot.saved / pot.budget) * beads.length));
   const [x, y] = at(Math.min(1, pot.passed - (big ? 0.5 / 7 : 0)));
   return (
     <g className={kind} data-over={pot.left < 0 ? "" : undefined}>
       {beads.map(([bx, by], i) => (
-        <circle key={i} cx={px(bx)} cy={px(by)} r={big ? 5.5 : 2.6} className={i < gone ? "gone" : "gold"} />
+        <circle key={i} cx={px(bx)} cy={px(by)} r={big ? 5.5 : 2.6} className={i < gone - kept ? "gone" : i < gone ? "kept" : "gold"} />
       ))}
       <rect x={px(x - (big ? 19 : 11))} y={px(y - 11)} width={big ? 38 : 22} height="22" rx="11" className="now" />
       <text x={px(x)} y={px(y)} dy=".36em" fontSize={!big ? 12 : /[\u0c80-\u0cff]/.test(mark) ? 10 : 13}>
@@ -41,7 +43,7 @@ function Beads({ kind, pot, mark }: { kind: "week" | "month"; pot: Pot; mark: st
   );
 }
 
-/** Two gold chains: the thick one is the week, the fine one the month. A bead goes when its share is spent or put in the pot. The dark tag is today: gold reaching past it means money in hand. */
+/** Two gold chains: the thick one is the week, the fine one the month. A bead empties when its share is spent, and turns the pot's colour when it is saved. The dark tag is today: gold reaching past it means money in hand. */
 export function Chains({ week, month, loc, label, children }: { week: Pot; month: Pot; loc: string; label: string; children: React.ReactNode }) {
   const now = new Date();
   return (

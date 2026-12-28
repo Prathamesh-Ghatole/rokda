@@ -6,10 +6,10 @@ import { Face, Icon, type IconName } from "@/components/shell/art";
 import { Gullak } from "@/components/shell/Money";
 import { useShell } from "@/components/shell/Shell";
 import { inr } from "@/lib/ledger-view";
-import { GOALS, weeklyOf, type GoalKind } from "@/lib/plan";
+import { GOALS, monthPot, weeklyOf, type GoalKind } from "@/lib/plan";
 import { useRokda } from "@/lib/store";
 
-const BUDGETS = [10_000, 20_000, 35_000, 50_000];
+const BUDGETS = [10_000, 15_000, 25_000, 50_000];
 const AMOUNTS: Record<GoalKind, number[]> = {
   trip: [10_000, 15_000, 30_000, 60_000],
   phone: [15_000, 30_000, 60_000, 1_00_000],
@@ -46,7 +46,7 @@ export default function PlanPage() {
   const router = useRouter();
   const [edit, setEdit] = useState<string | null>(null);
   const [step, setStep] = useState(0);
-  const [budget, setBudget] = useState(state.planned ? state.monthlyBudgetInr : 20_000);
+  const [budget, setBudget] = useState(state.planned ? state.monthlyBudgetInr : 25_000);
   const [kind, setKind] = useState<GoalKind | null>(state.goalName ? state.goalKind : null);
   const [name, setName] = useState(state.goalName);
   const [amount, setAmount] = useState(state.goalAmountInr);
@@ -80,6 +80,7 @@ export default function PlanPage() {
   // The shortest time that asks for at most a third of the week's budget.
   const aWeek = (m: number) => Math.ceil(amount / (m * 4.35) / 10) * 10;
   const months = [3, 6, 12, 24, 36].find((m) => aWeek(m) <= weeklyOf(budget) / 3) ?? 60;
+  const month = monthPot(state.transactions, budget, state.jar);
   const ask = [t.pBudget, t.goal, t.goalAmt][step];
   return (
     <div className="plan">
@@ -105,6 +106,7 @@ export default function PlanPage() {
       {step === 0 && (
         <>
           <Money label={ask} value={budget} onChange={setBudget} picks={BUDGETS} />
+          {edit && <p>{t.split3(inr(month.spent), inr(month.saved), inr(month.left))}</p>}
           <p className="q">{budget >= 500 ? t.aWeek(inr(weeklyOf(budget))) : t.pHint}</p>
           <button type="button" className="btn" disabled={budget < 500} onClick={() => (edit ? finish(true) : setStep(1))}>
             {edit ? t.ok : t.next}

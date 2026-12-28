@@ -30,6 +30,9 @@ async function shrink(file: Blob): Promise<Blob> {
   }
 }
 
+/** Bills are often printed in capitals. */
+const calm = (s: string) => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s(-])\p{L}/gu, (c) => c.toUpperCase()) : s);
+
 /** Quicker than typing: a photo of the bill, or what is already in the ledger. */
 export function AddWays({ onLedger, onScan }: { onLedger: () => void; onScan: (bill: Scanned) => void }) {
   const { t, say } = useShell();
@@ -43,10 +46,10 @@ export function AddWays({ onLedger, onScan }: { onLedger: () => void; onScan: (b
       form.append("file", await shrink(await get()), "bill.jpg");
       const res = await fetch("/api/scan-bill", { method: "POST", body: form });
       const data = await res.json();
-      const items = ((data.items ?? []) as { name: string; priceInr: number }[]).map((i) => ({ name: String(i.name).slice(0, 60), paise: Math.round(i.priceInr * 100) }));
+      const items = ((data.items ?? []) as { name: string; priceInr: number }[]).map((i) => ({ name: calm(String(i.name).slice(0, 60)), paise: Math.round(i.priceInr * 100) }));
       const totalPaise = Math.round((data.totalInr || 0) * 100) || items.reduce((n, i) => n + i.paise, 0);
       if (!res.ok || !validPaise(totalPaise)) say(res.ok || data.error === "not_a_bill" ? t.vNotBill : t.failed, "peer");
-      else onScan({ title: String(data.title || t.vScanName).slice(0, 60), items, totalPaise });
+      else onScan({ title: calm(String(data.title || t.vScanName).slice(0, 60)), items, totalPaise });
     } catch {
       say(t.offline, "peer");
     }
@@ -92,27 +95,29 @@ export function AddWays({ onLedger, onScan }: { onLedger: () => void; onScan: (b
 
 const localTime = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
-/** Ledger expenses between two times. Everything found starts chosen. */
+/** Ledger expenses between two times, to tick one by one. */
 export function LedgerSheet({ event, onClose, onAdd }: { event: VasooliEvent; onClose: () => void; onAdd: (list: VasooliExpense[]) => void }) {
   const { t } = useShell();
   const { state } = useRokda();
-  // Starts on the last day with spending that is not in this event yet.
+  // Starts on the event's day, or on the last day with spending that is not in it yet.
   const [from, setFrom] = useState(() => {
-    const last = fromLedger(state.transactions, new Date(0), new Date(), event.expenses).at(-1);
-    const day = new Date(state.transactions.find((x) => `l_${x.id}` === last?.id)?.createdAt ?? Date.now());
-    day.setHours(0, 0, 0, 0);
+    const midnight = (at: string | number) => new Date(new Date(at).setHours(0, 0, 0, 0));
+    const open = fromLedger(state.transactions, new Date(0), new Date(), event.expenses);
+    const last = state.transactions.find((x) => `l_${x.id}` === open.at(-1)?.id)?.createdAt ?? Date.now();
+    const day = fromLedger(state.transactions, midnight(event.createdAt), new Date(), event.expenses).length ? midnight(event.createdAt) : midnight(last);
     return localTime(day);
   });
   const [to, setTo] = useState(() => localTime(new Date(Date.now() + 60_000)));
-  const [off, setOff] = useState<string[]>([]);
+  const [on, setOn] = useState<string[]>([]);
   const found = from && to ? fromLedger(state.transactions, new Date(from), new Date(to), event.expenses) : [];
-  const chosen = found.filter((x) => !off.includes(x.id));
+  const chosen = found.filter((x) => on.includes(x.id));
 
   return (
     <Sheet label={t.vPull} onClose={onClose}>
       {(close) => (
         <div className="ed">
-          <div className="hd2 end">
+          <div className="hd2">
+            <h2>{t.vPull}</h2>
             <CloseButton onClick={close} />
           </div>
           <div className="deep">
@@ -129,7 +134,7 @@ export function LedgerSheet({ event, onClose, onAdd }: { event: VasooliEvent; on
             <div>
               {found.map((x) => (
                 <label key={x.id} className="tick">
-                  <input type="checkbox" checked={!off.includes(x.id)} onChange={() => setOff(off.includes(x.id) ? off.filter((i) => i !== x.id) : [...off, x.id])} />
+                  <input type="checkbox" checked={on.includes(x.id)} onChange={() => setOn(on.includes(x.id) ? on.filter((i) => i !== x.id) : [...on, x.id])} />
                   <span className="tx cut">{x.name}</span>
                   <span className="num">{rupees(x.amountPaise)}</span>
                 </label>

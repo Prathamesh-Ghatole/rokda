@@ -59,7 +59,7 @@ export function useVoiceLog(onLevel: (level: number) => void, onResult: (result:
   const [status, setStatus] = useState<Status>("idle");
   const stopRef = useRef<((send: boolean) => void) | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const partsRef = useRef<Blob[]>([]);
+  const lastRef = useRef<() => void>(() => {});
   const aliveRef = useRef(true);
 
   const end = (result: VoiceResult) => {
@@ -67,15 +67,21 @@ export function useVoiceLog(onLevel: (level: number) => void, onResult: (result:
     onResult(result);
   };
 
-  const send = async (parts: Blob[]) => {
-    partsRef.current = parts;
-    setStatus("thinking");
+  const send = (parts: Blob[]) => {
     const form = new FormData();
     parts.forEach((p) => form.append("audio", p));
     if (hear) form.append("only", "transcript");
+    return read("/api/voice", { body: form });
+  };
+  /** The same as speaking, with the words typed. */
+  const tell = (text: string) => read("/api/expenses/understand", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+
+  const read = async (url: string, init: RequestInit) => {
+    lastRef.current = () => void read(url, init);
+    setStatus("thinking");
     const ac = (abortRef.current = new AbortController());
     try {
-      const res = await fetch("/api/voice", { method: "POST", body: form, signal: ac.signal });
+      const res = await fetch(url, { method: "POST", ...init, signal: ac.signal });
       const data = (await res.json()) as { transcript?: string; expenses?: ExpenseDraft[]; message?: string };
       if (res.status === 401) end({ kind: "signin" });
       else if (!res.ok) end({ kind: "failed", message: data.message });
@@ -164,9 +170,9 @@ export function useVoiceLog(onLevel: (level: number) => void, onResult: (result:
     };
   }, []);
 
-  /** Sends the last recording again, so nobody has to repeat themselves after a network failure. */
-  const resend = () => void send(partsRef.current);
-  return { status, start: () => void start(), finish: () => stopRef.current?.(true), cancel, resend };
+  /** Sends the last recording or text again, so nobody has to repeat themselves after a network failure. */
+  const resend = () => lastRef.current();
+  return { status, tell: (text: string) => void tell(text), start: () => void start(), finish: () => stopRef.current?.(true), cancel, resend };
 }
 
 /** The mic button. Tap to talk, and the button itself becomes the live waveform. */

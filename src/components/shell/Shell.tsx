@@ -45,6 +45,12 @@ interface ShellApi {
   takeOver: (t: TakeOver | null) => void;
   /** Starts the mic for one answer, then gives it back. */
   listen: (t: TakeOver) => void;
+  /** Logs typed words the way spoken ones are. */
+  tell: (text: string) => void;
+  /** The same as tapping the coin. */
+  talk: () => void;
+  /** Whether this person has logged anything by voice yet. */
+  spoke: boolean;
 }
 
 /** A screen that uses the mic and the write button for itself. */
@@ -180,6 +186,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
     voice.start();
   };
 
+  const tapRef = useRef(micTap);
+  tapRef.current = micTap;
+  const tellRef = useRef(voice.tell);
+  tellRef.current = voice.tell;
+  const tell = useCallback((text: string) => {
+    setSaying(null);
+    setStrip(null);
+    tellRef.current(text);
+  }, []);
+
+  const talk = useCallback(() => tapRef.current(), []);
+
   const giveBack = () => {
     if (!once.current) return;
     once.current = false;
@@ -190,8 +208,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     takeOver(question);
     setAsked(true);
   }, []);
-  const tapRef = useRef(micTap);
-  tapRef.current = micTap;
   // The recorder reads who it is for when it starts, so it starts one render after the question is set.
   useEffect(() => {
     if (!asked) return;
@@ -273,8 +289,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     : today && today.cut !== "vasool" ? "peer" : "happy";
 
   const api = useMemo<ShellApi>(
-    () => ({ t, wide, saying, say, kick, lean, landed, gmail, sms, takeOver, listen, edit: (tx) => setSheet({ tx }), openLanguages: () => setSheet("languages") }),
-    [t, wide, saying, say, kick, lean, landed, gmail, sms, listen],
+    () => ({ t, wide, saying, say, kick, lean, landed, gmail, sms, takeOver, listen, tell, talk, spoke, edit: (tx) => setSheet({ tx }), openLanguages: () => setSheet("languages") }),
+    [t, wide, saying, say, kick, lean, landed, gmail, sms, listen, tell, talk, spoke],
   );
   const type = () => {
     setStrip(null);
@@ -307,10 +323,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <div className="say">
                 {saying ? <Said saying={saying} /> : wide && live === "idle" && <span>{taken?.prompt ?? today?.line ?? t.start}</span>}
               </div>
-              {!path.startsWith("/vasooli") && (
-                <button type="button" className="likho" onClick={type}>
+              {path === "/home" && (
+                <button type="button" className="likho" onClick={type} aria-label={t.write}>
                   <Icon name="pen" />
-                  {taken ? t.vAdd : t.write}
                 </button>
               )}
             </div>
@@ -330,6 +345,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                         <button type="button" onClick={type}>
                           {t.write}
                         </button>
+                        {strip?.blocked && !taken && (
+                          <button type="button" onClick={() => tell(t.sampleSay)}>
+                            {t.example}
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -414,7 +434,7 @@ export function TopBar({ title, label, back, children }: { title: string; label?
             </span>
           </Link>
       )}
-      {!back && (
+      {path === "/home" && (
         <button type="button" className="sq" onClick={openLanguages} aria-label={`अಅ ${t.lang}`} aria-haspopup="dialog">
           <span aria-hidden="true">अಅ</span>
         </button>

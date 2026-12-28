@@ -124,7 +124,7 @@ export function ExpenseTable({ event, rows, gone = [], start, ways, onAdd, onCha
                     </p>
                   )}
                   <div>
-                    <button type="button" className="btn" onClick={add}>
+                    <button type="button" className={fresh.name.trim() || amount ? "btn" : "btn soft"} onClick={add}>
                       + {t.vAdd}
                     </button>
                     {ways}

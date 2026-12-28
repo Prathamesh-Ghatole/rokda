@@ -33,6 +33,7 @@ export interface VasooliEvent {
   title: string;
   people: VasooliPerson[]; // the signed-in user is always first, with id YOU
   expenses: VasooliExpense[];
+  payments?: VasooliTransfer[]; // debts paid back so far
   createdAt: string;
   updatedAt: string;
 }
@@ -121,13 +122,20 @@ export function sharesOf(expense: VasooliExpense, people: VasooliPerson[]): Vaso
 export const totalPaise = (event: Pick<VasooliEvent, "expenses">) =>
   event.expenses.reduce((sum, e) => sum + e.amountPaise, 0);
 
-export function balances(event: Pick<VasooliEvent, "people" | "expenses">): VasooliBalance[] {
+type Money = Pick<VasooliEvent, "people" | "expenses" | "payments">;
+/** What everyone paid, their share, and what is still open after the debts already paid back. */
+export function balances(event: Money): VasooliBalance[] {
   const rows = new Map(event.people.map((p) => [p.id, { personId: p.id, paidPaise: 0, sharePaise: 0, netPaise: 0 }]));
   for (const e of event.expenses) {
     rows.get(e.paidBy)!.paidPaise += e.amountPaise;
     for (const s of sharesOf(e, event.people)) rows.get(s.personId)!.sharePaise += s.paise;
   }
-  return [...rows.values()].map((r) => ({ ...r, netPaise: r.paidPaise - r.sharePaise }));
+  for (const r of rows.values()) r.netPaise = r.paidPaise - r.sharePaise;
+  for (const p of event.payments ?? []) {
+    rows.get(p.from)!.netPaise += p.paise;
+    rows.get(p.to)!.netPaise -= p.paise;
+  }
+  return [...rows.values()];
 }
 
 /**
@@ -148,6 +156,19 @@ export function settle(rows: VasooliBalance[]): VasooliTransfer[] {
     creditor.net -= paise;
   }
 }
+
+export const sameTransfer = (a: VasooliTransfer, b: VasooliTransfer) => a.from === b.from && a.to === b.to && a.paise === b.paise;
+/**
+ * Every payment that settles the event, ticked off or still open. Ticking one never changes the others.
+ * Only when expenses changed after a payment are the open ones worked out again.
+ */
+export function dues(event: Money): (VasooliTransfer & { paid: boolean })[] {
+  const done = event.payments ?? [];
+  const all = settle(balances({ ...event, payments: [] }));
+  if (done.every((p) => all.some((m) => sameTransfer(m, p)))) return all.map((m) => ({ ...m, paid: done.some((p) => sameTransfer(m, p)) }));
+  return [...settle(balances(event)).map((m) => ({ ...m, paid: false })), ...done.map((p) => ({ ...p, paid: true }))];
+}
+export const isSettled = (event: Money) => event.expenses.length > 0 && dues(event).every((d) => d.paid);
 
 const isId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9][\w-]{0,79}$/i.test(v);
 const asObject = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
@@ -218,6 +239,18 @@ function parseExpense(raw: unknown, known: Set<string>): VasooliExpense {
   return { id: isId(o.id) ? o.id : newId("e"), name, amountPaise, paidBy: person(o.paidBy), split, ...(tag && { tag }) };
 }
 
+function parsePayments(raw: unknown, known: Set<string>): VasooliTransfer[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_EXPENSES) throw new VasooliError("bad_event", "Payments could not be read.");
+  return raw.map((p) => {
+    const { from, to, paise } = asObject(p);
+    if (typeof from !== "string" || typeof to !== "string" || !known.has(from) || !known.has(to) || from === to) throw new VasooliError("unknown_person", "A payment mentions someone who is not in this event.");
+    // One person can owe for many expenses, so a payment can be larger than any single one.
+    if (!Number.isSafeInteger(paise) || (paise as number) <= 0 || (paise as number) > MAX_PAISE * MAX_EXPENSES) throw new VasooliError("bad_amount", "A payment needs an amount in whole paise.");
+    return { from, to, paise: paise as number };
+  });
+}
+
 /** Checks everything from outside and rebuilds it field by field. Throws VasooliError with a reason people can read. */
 export function parseEvent(raw: unknown): VasooliEvent {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new VasooliError("bad_event", "This event could not be read.");
@@ -231,11 +264,12 @@ export function parseEvent(raw: unknown): VasooliEvent {
   const known = new Set(people.map((p) => p.id));
   const expenses = list.map((e) => parseExpense(e, known));
   if (new Set(expenses.map((e) => e.id)).size !== expenses.length) throw new VasooliError("bad_expense", "The same expense is in this event twice.");
+  const payments = parsePayments(o.payments, known);
   const time = (v: unknown) => {
     const t = typeof v === "string" ? Date.parse(v) : NaN;
     return new Date(Number.isNaN(t) ? Date.now() : t).toISOString();
   };
-  return { id: isId(o.id) ? o.id : newId("v"), title, people, expenses, createdAt: time(o.createdAt), updatedAt: time(o.updatedAt) };
+  return { id: isId(o.id) ? o.id : newId("v"), title, people, expenses, ...(payments.length > 0 && { payments }), createdAt: time(o.createdAt), updatedAt: time(o.updatedAt) };
 }
 
 /**
@@ -266,16 +300,19 @@ const SUMMARY = {
   "kn-IN": { of: (t: string) => `*${t}* ಲೆಕ್ಕ`, total: "ಒಟ್ಟು ಖರ್ಚು", pay: "ಯಾರು ಯಾರಿಗೆ ಕೊಡಬೇಕು", even: "ಎಲ್ಲಾ ಸಮ! ಯಾರೂ ಏನೂ ಕೊಡಬೇಕಿಲ್ಲ.", by: "Rokda ಇಂದ ಮಾಡಿದ್ದು", me: "ನಾನು" },
 };
 
-/** Plain text for WhatsApp. */
+/** A name as friends should read it. On this phone's own screens the user is just "You". */
+export function sharedName(event: Pick<VasooliEvent, "people">, id: string, lang?: AppLang | string): string {
+  const n = event.people.find((p) => p.id === id)!.name;
+  return id === YOU && n === "You" ? SUMMARY[vasooliLang(lang)].me : n;
+}
+
+/** Plain text for WhatsApp: what is still to be paid. */
 export function settleUpText(event: VasooliEvent, lang?: AppLang | string): string {
   const t = SUMMARY[vasooliLang(lang)];
   // *, _, ~ and ` are WhatsApp formatting marks.
   const plain = (s: string) => s.replace(/[*_~`]/g, "");
-  const name = (id: string) => {
-    const n = event.people.find((p) => p.id === id)!.name;
-    return id === YOU && n === "You" ? t.me : plain(n);
-  };
-  const moves = settle(balances(event));
+  const name = (id: string) => plain(sharedName(event, id, lang));
+  const moves = dues(event).filter((d) => !d.paid);
   return [
     t.of(plain(event.title)),
     `${t.total}: ${rupees(totalPaise(event))}`,

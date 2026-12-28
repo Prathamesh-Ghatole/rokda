@@ -178,11 +178,11 @@ export function habits(txs: LedgerTx[], now = new Date()): Habit[] {
   return out;
 }
 
-/** Can I buy this? "tight" leaves under half of the usual daily money for the rest of the week. */
+/** Can I buy this? "tight" costs more than a day's money, or leaves under half of the usual daily money for the rest of the week. */
 export function buyCheck(inr: number, week: Pot, month: Pot): { answer: "yes" | "tight" | "no"; left: number; perDay: number } {
   const left = week.left - inr;
   const daysLeft = Math.round((1 - week.passed) * 7) + 1;
   const perDay = Math.max(0, Math.floor(left / daysLeft));
-  const answer = left < 0 || month.left - inr < 0 ? "no" : perDay < week.budget / 14 ? "tight" : "yes";
+  const answer = left < 0 || month.left - inr < 0 ? "no" : inr > week.perDay || perDay < week.budget / 14 ? "tight" : "yes";
   return { answer, left, perDay };
 }

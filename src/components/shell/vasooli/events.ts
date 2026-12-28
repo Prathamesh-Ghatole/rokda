@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { YOU, type VasooliEvent, type VasooliExpense, type VasooliPerson } from "@/lib/vasooli";
+import { YOU, type VasooliEvent, type VasooliExpense, type VasooliPerson, type VasooliTransfer } from "@/lib/vasooli";
 import type { VasooliQuestion } from "@/lib/vasooli-extract";
 
 /** Shared by the event list and the event screen, so moving between them needs no reload. Null until loaded. */
@@ -80,7 +80,7 @@ export const loadEvents = (email: string) => {
   })().finally(() => (loading = null)));
 };
 
-export async function createEvent(body: { title: string; people: (string | VasooliPerson)[]; expenses?: VasooliExpense[] }) {
+export async function createEvent(body: { title: string; people: (string | VasooliPerson)[]; expenses?: VasooliExpense[]; payments?: VasooliTransfer[] }) {
   const { event } = await call<{ event: VasooliEvent }>("", "POST", body);
   set([event, ...(events ?? [])]);
   return event;
@@ -115,5 +115,7 @@ export async function removeEvent(id: string) {
 export const understand = (text: string, event: VasooliEvent, lang: string) =>
   call<{ event: VasooliEvent; questions: VasooliQuestion[] }>("/understand", "POST", { text, event, lang });
 
-/** "You" is a placeholder until the account has a name. */
-export const personName = (p: VasooliPerson, me: string) => (p.id === YOU && p.name === "You" ? me : p.name);
+/** On this phone the user is always "You"; what friends receive carries the real name (`sharedName`). */
+export const personName = (p: VasooliPerson, me: string) => (p.id === YOU ? me : p.name);
+
+export const whatsapp = (text: string) => void window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
