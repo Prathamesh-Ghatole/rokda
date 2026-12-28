@@ -12,13 +12,12 @@ import { useCountUp } from "@/lib/countup";
 import { PRIMARY_TAGS, type Mark, type PrimaryTag } from "@/lib/expense";
 import { isSpend } from "@/lib/ledger-sync";
 import { CUTS, dayKey, inr, lineParts, monthKey, parts, type Cut } from "@/lib/ledger-view";
-import { useSpeech } from "@/components/shell/speech";
+import { play } from "@/lib/sounds";
 import { useRokda, type RecentTransaction } from "@/lib/store";
 
 export default function BklPage() {
   const { state, updateTransaction } = useRokda();
   const { t, say, kick, landed, gmail, edit } = useShell();
-  const { speak } = useSpeech();
   const thisMonth = monthKey(new Date());
   const [month, setMonth] = useState(thisMonth);
   const [mark, setMark] = useState<Cut>();
@@ -82,7 +81,7 @@ export default function BklPage() {
     kick(next === "barbaad" ? -0.9 : 0.25, next === "vasool" ? -13 : next ? 16 : 3);
     const lines = next === "vasool" ? t.okV : t.okB;
     const line = next ? lines[said.current++ % lines.length] : t.cleared;
-    if (next === "barbaad" && state.voiceRoastsEnabled) speak(line, t.loc === "en-IN" ? "hi-IN" : t.loc);
+    play(next ?? "tick");
     say(line, next === "vasool" ? "happy" : next ? "peer" : "cool", () => {
       updateTransaction(tx.id, { mark: tx.mark });
       say(t.undone);

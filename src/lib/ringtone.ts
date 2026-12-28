@@ -3,7 +3,7 @@
 let sharedCtx: AudioContext | null = null;
 let ringInterval: number | null = null;
 
-function getAudioCtx(): AudioContext | null {
+export function getAudioCtx(): AudioContext | null {
   if (typeof window === "undefined") return null;
   if (!sharedCtx || sharedCtx.state === "closed") {
     const Ctx =

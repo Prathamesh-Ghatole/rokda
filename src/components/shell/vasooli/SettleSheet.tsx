@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { shareFile } from "@/lib/invite";
+import { play } from "@/lib/sounds";
 import { useRokda } from "@/lib/store";
 import { dues, rupees, sameTransfer, settleUpText, sharedName, type VasooliEvent, type VasooliTransfer } from "@/lib/vasooli";
 import { useShell } from "../Shell";
@@ -78,6 +79,7 @@ export function SettleSheet({ event, onClose, onPay }: { event: VasooliEvent; on
                     onChange={() => {
                       const done = event.payments ?? [];
                       navigator.vibrate?.(12);
+                      play(!paid && rows.filter((r) => !r.paid).length === 1 ? "stamp" : "tick");
                       onPay(paid ? done.filter((p) => !sameTransfer(p, m)) : [...done, m]);
                     }}
                   />

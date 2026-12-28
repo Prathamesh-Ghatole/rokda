@@ -5,6 +5,7 @@ import { tagIndex } from "@/lib/copy";
 import type { ExpenseDraft, PrimaryTag } from "@/lib/expense";
 import { isSample, isSpend } from "@/lib/ledger-sync";
 import { guessTag, inr } from "@/lib/ledger-view";
+import { play } from "@/lib/sounds";
 import { useRokda, type RecentTransaction } from "@/lib/store";
 import { Face, Icon, TagIcon } from "./art";
 import { Amount } from "./Line";
@@ -26,6 +27,7 @@ export function Ask({ tx }: { tx: RecentTransaction }) {
   const answer = (patch: Partial<RecentTransaction>) => {
     updateTransaction(tx.id, { ...patch, status: "confirmed", question: undefined });
     kick(0.4, -9);
+    play("added");
     // "Other" still gets asked about next time, so only promise when the answer says what it is.
     const known = tx.upiId && (patch.primaryTag ?? "Other") !== "Other";
     if (known && isSample(tx)) void fetch("/api/stores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ upiId: tx.upiId, name: patch.storeName, primaryTag: patch.primaryTag }) }).catch(() => {});

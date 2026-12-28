@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { getCopy, LANGS, METHODS, tagIndex } from "@/lib/copy";
 import { PRIMARY_TAGS, type Mark, type PaymentMethod, type PrimaryTag } from "@/lib/expense";
 import { guessTag, monthKey } from "@/lib/ledger-view";
+import { play } from "@/lib/sounds";
 import { useRokda, type RecentTransaction } from "@/lib/store";
 import { Chevron, Cross, Icon, TagIcon } from "./art";
 import { BigLine, Shape } from "./Line";
@@ -188,6 +189,7 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
         say(t.undone);
       });
     }
+    play("added");
     const id = `tx_${crypto.randomUUID()}`;
     restoreTransaction({ id, upiId: "", source: "manual", kind: "expense", ...fields });
     const past = monthKey(fields.createdAt) !== monthKey(new Date());

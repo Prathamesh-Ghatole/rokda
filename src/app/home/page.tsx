@@ -11,6 +11,7 @@ import { TopBar, useShell } from "@/components/shell/Shell";
 import { isSample } from "@/lib/ledger-sync";
 import { homeLine, inr, monthKey } from "@/lib/ledger-view";
 import { daysSooner, goalDate, leftover, monthPot, savedIn, weekPot } from "@/lib/plan";
+import { play } from "@/lib/sounds";
 import { isDemoEmail, useRokda } from "@/lib/store";
 
 export default function HomePage() {
@@ -127,6 +128,7 @@ export default function HomePage() {
               onClick={() => {
                 const undo = save({ inr: extra.inr, why: "week", week: extra.week });
                 navigator.vibrate?.(12);
+                play("coin");
                 const sooner = state.goalName ? daysSooner(extra.inr, target, state.jar) : 0;
                 say([t.kept(inr(extra.inr)), sooner && t.closer(state.goalName, sooner)].filter(Boolean).join(" "), "happy", undo);
               }}

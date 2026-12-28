@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { MascotMood } from "@/components/MascotAvatar";
 import { inr } from "@/lib/ledger-view";
+import { play } from "@/lib/sounds";
 import { isDemoEmail, useRokda } from "@/lib/store";
 import { Icon } from "./art";
 import { BigLine } from "./Line";
@@ -21,9 +22,9 @@ export function Nudge() {
 }
 
 function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>["popup"]> }) {
-  const { state, persona, deleteTransaction, dismissPopup, recordBackOut, handlePopupPayAnyway, addHabit, setVoiceRoastsEnabled } = useRokda();
+  const { state, persona, deleteTransaction, dismissPopup, recordBackOut, handlePopupPayAnyway, addHabit } = useRokda();
   const { t, say } = useShell();
-  const { speak, stop } = useSpeech();
+  const { speak } = useSpeech();
   const skipping = useSkip();
   // A try-out is pretend money, so it reaches only the demo account's savings.
   const counts = popup.type !== "meme" || isDemoEmail(state.userEmail);
@@ -32,12 +33,8 @@ function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>[
   const asking = popup.type === "post_spend";
   // Someone from home has called about this one, so now it ends: saved or paid.
   const called = popup.mood === "told_you_so" || popup.mood === "smug_papa_dodger";
-  const sound = state.voiceRoastsEnabled;
 
-  useEffect(() => {
-    if (sound) speak(popup.roastLine, persona.langCode);
-    else stop();
-  }, [sound, popup.roastLine, persona.langCode, speak, stop]);
+  useEffect(() => play("nudge"), []);
 
   const answer = (label: string) => {
     if (!label.trim()) return;
@@ -52,8 +49,9 @@ function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>[
       {(close) => (
         <div className="nudge">
           <div className="hd2">
-            <button type="button" className="sq" aria-label={sound ? t.mute : t.unmute} onClick={() => setVoiceRoastsEnabled(!sound)}>
-              <Icon name={sound ? "sound" : "silent"} />
+            {/* Bhai speaks only when asked to. */}
+            <button type="button" className="sq" aria-label={t.hear} onClick={() => speak(popup.roastLine, persona.langCode)}>
+              <Icon name="sound" />
             </button>
             <span className="cut">{popup.merchant ?? popup.appName}</span>
             <CloseButton onClick={close} />
@@ -116,6 +114,7 @@ function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>[
                     const { rang, id } = handlePopupPayAnyway();
                     if (rang) return;
                     if (!id) return say(t.okB[0], "peer");
+                    play("barbaad");
                     say(t.paidB, "peer", () => {
                       deleteTransaction(id);
                       say(t.undone);

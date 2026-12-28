@@ -9,6 +9,8 @@ import { InviteBell } from "@/components/InviteBell";
 import { useVoiceLog } from "@/components/VoiceCapture";
 import { getCopy, type Copy } from "@/lib/copy";
 import { homeLine } from "@/lib/ledger-view";
+import { unlockRingtoneAudio } from "@/lib/ringtone";
+import { play, setSounds } from "@/lib/sounds";
 import { useRokda, type RecentTransaction } from "@/lib/store";
 import { Bhai, Icon, Pendant, type IconName } from "./art";
 import { useGmail, type Gmail } from "./gmail";
@@ -161,6 +163,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       localStorage.setItem(SPOKE_KEY, "1");
       setSpoke(true);
+      play("added");
       setLanded(r.saved.map((tx) => tx.id));
       if (path !== "/bkl") {
         followed.current = true;
@@ -215,6 +218,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
     tapRef.current();
   }, [asked]);
   useEffect(() => void (document.documentElement.lang = t.html), [t]);
+  useEffect(() => setSounds(state.voiceRoastsEnabled), [state.voiceRoastsEnabled]);
+  // Phones allow sound only once a tap has switched it on.
+  useEffect(() => {
+    window.addEventListener("pointerup", unlockRingtoneAudio);
+    return () => window.removeEventListener("pointerup", unlockRingtoneAudio);
+  }, []);
 
   const cancelVoice = useRef(voice.cancel);
   cancelVoice.current = () => (voice.cancel(), giveBack());

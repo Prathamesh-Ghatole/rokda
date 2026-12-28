@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Chevron, GoogleG } from "@/components/shell/art";
+import { Chevron, GoogleG, Icon } from "@/components/shell/art";
 import { Said, TopBar, useShell } from "@/components/shell/Shell";
+import { play, setSounds } from "@/lib/sounds";
 import { useSpeech } from "@/components/shell/speech";
 import { Stand } from "@/components/shell/Stand";
 import { VoiceTrainer } from "@/components/shell/VoiceTrainer";
@@ -59,12 +60,10 @@ export default function SettingsPage() {
   const persona = getPersona(state.personaId);
   const line = persona.sampleRoasts[roast % persona.sampleRoasts.length];
   const pick = (id: typeof state.personaId) => {
-    // Tapping the chosen one again plays its next roast.
-    const n = id === state.personaId ? roast + 1 : 0;
-    const next = getPersona(id);
+    // Tapping the chosen one again shows its next roast.
+    stop();
     r.setPersonaId(id);
-    setRoast(n);
-    if (state.voiceRoastsEnabled) speak(next.sampleRoasts[n % next.sampleRoasts.length], next.langCode);
+    setRoast(id === state.personaId ? roast + 1 : 0);
   };
 
   const demo = isDemoEmail(state.userEmail);
@@ -97,7 +96,14 @@ export default function SettingsPage() {
 
       <section aria-label={t.style}>
         <p className="line" aria-live="polite">
-          {saying ? <Said saying={saying} /> : oauthFailed ? t.gfail : line}
+          {saying ? <Said saying={saying} /> : oauthFailed ? t.gfail : (
+            <>
+              {line}
+              <button type="button" className="sq" aria-label={t.hear} onClick={() => speak(line, persona.langCode)}>
+                <Icon name="sound" />
+              </button>
+            </>
+          )}
         </p>
         <Stand mood={saying?.mood ?? (oauthFailed ? "peer" : roast % 2 ? "cool" : "peer")} scale={0.8} beat={saying?.text ?? line}>
           <div className="slide" ref={chips} role="group" aria-label={t.style}>
@@ -121,12 +127,12 @@ export default function SettingsPage() {
 
       <section className="list">
         <Switch
-          label={t.voice}
+          label={t.sounds}
           on={state.voiceRoastsEnabled}
           onChange={(on) => {
             r.setVoiceRoastsEnabled(on);
-            if (on) speak(line, persona.langCode);
-            else stop();
+            setSounds(on);
+            if (on) play("coin");
           }}
         />
         <button type="button" className="set" onClick={openLanguages} aria-haspopup="dialog">

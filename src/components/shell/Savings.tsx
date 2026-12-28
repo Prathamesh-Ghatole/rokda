@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { inr } from "@/lib/ledger-view";
 import { buyCheck, daysSooner, monthPot, savedIn, weekPot } from "@/lib/plan";
+import { play } from "@/lib/sounds";
 import { useRokda } from "@/lib/store";
 import { Cross } from "./art";
 import { BigLine } from "./Line";
@@ -23,7 +24,7 @@ export function useSkip() {
     return {
       real,
       ifSkip: real && state.goalName && days ? t.ifSkip(state.goalName, days) : "",
-      skip: () => (real ? say([t.kept(inr(amount)), state.goalName && days ? t.closer(state.goalName, days) : ""].filter(Boolean).join(" "), "happy", save({ inr: amount, why: "skip" })) : say(t.bravo, "happy")),
+      skip: () => (play("coin"), real ? say([t.kept(inr(amount)), state.goalName && days ? t.closer(state.goalName, days) : ""].filter(Boolean).join(" "), "happy", save({ inr: amount, why: "skip" })) : say(t.bravo, "happy")),
     };
   };
 }
@@ -57,6 +58,7 @@ export function JarSheet({ onClose }: { onClose: () => void }) {
             onSubmit={(e) => {
               e.preventDefault();
               if (!Number(draft)) return;
+              play("coin");
               const undo = save({ inr: Number(draft), why: "own" });
               setDraft("");
               say(t.kept(inr(Number(draft))), "happy", undo);
@@ -160,6 +162,7 @@ export function BuySheet({ onClose }: { onClose: () => void }) {
               className={check.answer === "yes" ? "btn" : "btn soft"}
               disabled={!amount}
               onClick={() => {
+                play("added");
                 // Logged at once, with the question of what it was still open.
                 const [tx] = addExpenses([{ item: t.purchase, amountInr: amount, primaryTag: "Other", secondaryTags: [], status: "needs_review", question: t.q }], "manual");
                 say(t.added, "peer", () => {

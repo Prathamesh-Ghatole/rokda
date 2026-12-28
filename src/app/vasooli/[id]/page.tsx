@@ -12,6 +12,7 @@ import { Avatar, useName } from "@/components/shell/vasooli/People";
 import { PeopleSheet } from "@/components/shell/vasooli/PeopleSheet";
 import { Question } from "@/components/shell/vasooli/Question";
 import { SettleSheet } from "@/components/shell/vasooli/SettleSheet";
+import { play } from "@/lib/sounds";
 import { useRokda } from "@/lib/store";
 import { balances, dues, fromLedger, isSettled, newId, rupees, sameName, validPaise, YOU, type VasooliEvent, type VasooliExpense } from "@/lib/vasooli";
 import { answerQuestion, type VasooliAnswer, type VasooliQuestion } from "@/lib/vasooli-extract";
@@ -64,6 +65,7 @@ export default function EventPage() {
     if (draft) return setDraft({ ...draft, event: next, bill: undefined });
     const before = event!;
     kick(0.25, -10);
+    play("added");
     say(line, "happy", () => {
       saveEvent(before).then(() => say(t.undone), excuse);
     });
@@ -167,6 +169,7 @@ export default function EventPage() {
       await saveEvent(draft!.event);
       setDraft(null);
       kick(0.25, -10);
+      play("added");
       say(draft!.event.expenses.length > before.expenses.length ? t.added : t.saved, "happy", () => {
         saveEvent(before).then(() => say(t.undone), excuse);
       });
