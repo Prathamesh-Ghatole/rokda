@@ -75,7 +75,7 @@ export async function GET(req: Request) {
 
     // Store refresh token server-only under users/{userId}/private/gmail
     await saveGmailTokens(session.userId, {
-      refreshToken,
+      ...(refreshToken ? { refreshToken } : {}),
       accessToken,
       expiryDateMs: Date.now() + expiresIn * 1000,
       updatedAt: new Date().toISOString(),

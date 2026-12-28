@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
 import { AuthError, requireUser } from "@/lib/requireUser";
-import { getGmailTokens, saveGmailTokens } from "@/lib/firestoreStore";
+import { getGmailTokens, markGmailDisconnected, saveGmailTokens } from "@/lib/firestoreStore";
+import { extractGmailMessageText, type GmailApiMessage } from "@/lib/gmailExtract";
 import { runMessagePipeline, type IngestMessageInput } from "@/lib/messagePipeline";
+
+class GmailAuthError extends Error {
+  constructor(status: number) {
+    super(`Gmail auth failed (${status})`);
+    this.name = "GmailAuthError";
+  }
+}
 
 async function refreshAccessToken(refreshToken: string): Promise<{ accessToken: string; expiresIn: number } | null> {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -26,12 +34,15 @@ async function refreshAccessToken(refreshToken: string): Promise<{ accessToken: 
 
 async function fetchGmailBankMessages(accessToken: string): Promise<IngestMessageInput[]> {
   const q = encodeURIComponent(
-    '(debited OR spent OR paid OR UPI OR refunded OR Swiggy OR Zomato OR Zepto OR Blinkit OR Amazon) newer_than:7d'
+    '(debited OR spent OR paid OR UPI OR VPA OR refunded OR Swiggy OR Zomato OR Zepto OR Blinkit OR Amazon) newer_than:7d'
   );
   const listRes = await fetch(
-    `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=15&q=${q}`,
+    `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=25&q=${q}`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
+  if (listRes.status === 401 || listRes.status === 403) {
+    throw new GmailAuthError(listRes.status);
+  }
   if (!listRes.ok) throw new Error(`Gmail list failed (${listRes.status})`);
   const listData = await listRes.json();
   const ids: string[] = Array.isArray(listData.messages)
@@ -41,22 +52,24 @@ async function fetchGmailBankMessages(accessToken: string): Promise<IngestMessag
   const messages = await Promise.all(
     ids.map(async (id): Promise<IngestMessageInput | null> => {
       const msgRes = await fetch(
-        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`,
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
+      if (msgRes.status === 401 || msgRes.status === 403) {
+        throw new GmailAuthError(msgRes.status);
+      }
       if (!msgRes.ok) return null;
-      const msg = await msgRes.json();
-      const headers: { name: string; value: string }[] = msg.payload?.headers || [];
-      const header = (name: string) => headers.find((h) => h.name.toLowerCase() === name)?.value || "";
+      const msg = (await msgRes.json()) as GmailApiMessage;
+      const extracted = extractGmailMessageText(msg);
       return {
         id: `gmail_${id}`,
-        sender: header("from"),
-        text: `${header("subject")} ${String(msg.snippet || "")}`.trim(),
-        receivedAt: new Date(Number(msg.internalDate) || Date.now()).toISOString(),
+        sender: extracted.sender,
+        text: extracted.text,
+        receivedAt: extracted.receivedAt,
       };
     })
   );
-  return messages.filter((m) => m !== null);
+  return messages.filter((m): m is IngestMessageInput => m !== null);
 }
 
 export async function POST() {
@@ -69,30 +82,70 @@ export async function POST() {
     }
 
     let accessToken = tokens.accessToken || "";
-    let messagesAllowed = Boolean(accessToken);
+    let refreshedInThisCall = false;
     const isExpired = !tokens.expiryDateMs || Date.now() > tokens.expiryDateMs - 60_000;
-    if (isExpired) {
+
+    if (!accessToken || isExpired) {
       // Google ends test logins after 7 days, so this is expected: the user has to connect again.
+      refreshedInThisCall = true;
       const refreshed = tokens.refreshToken ? await refreshAccessToken(tokens.refreshToken) : null;
-      messagesAllowed = Boolean(refreshed);
-      if (refreshed) {
-        accessToken = refreshed.accessToken;
-        await saveGmailTokens(userId, {
-          ...tokens,
-          accessToken,
-          expiryDateMs: Date.now() + refreshed.expiresIn * 1000,
-          lastSyncedAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        });
+      if (!refreshed) {
+        await markGmailDisconnected(userId);
+        return NextResponse.json({ error: "gmail_reconnect" }, { status: 409 });
+      }
+      accessToken = refreshed.accessToken;
+      await saveGmailTokens(userId, {
+        ...tokens,
+        accessToken,
+        expiryDateMs: Date.now() + refreshed.expiresIn * 1000,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
+    let messages: IngestMessageInput[];
+    try {
+      messages = await fetchGmailBankMessages(accessToken);
+    } catch (err) {
+      if (!(err instanceof GmailAuthError)) throw err;
+      // Access token may have been revoked before expiry; try one refresh before declaring gmail_reconnect.
+      if (!refreshedInThisCall && tokens.refreshToken) {
+        const refreshed = await refreshAccessToken(tokens.refreshToken);
+        if (refreshed) {
+          accessToken = refreshed.accessToken;
+          await saveGmailTokens(userId, {
+            ...tokens,
+            accessToken,
+            expiryDateMs: Date.now() + refreshed.expiresIn * 1000,
+            updatedAt: new Date().toISOString(),
+          });
+          try {
+            messages = await fetchGmailBankMessages(accessToken);
+          } catch (retryErr) {
+            if (retryErr instanceof GmailAuthError) {
+              await markGmailDisconnected(userId);
+              return NextResponse.json({ error: "gmail_reconnect" }, { status: 409 });
+            }
+            throw retryErr;
+          }
+        } else {
+          await markGmailDisconnected(userId);
+          return NextResponse.json({ error: "gmail_reconnect" }, { status: 409 });
+        }
+      } else {
+        await markGmailDisconnected(userId);
+        return NextResponse.json({ error: "gmail_reconnect" }, { status: 409 });
       }
     }
 
-    if (!messagesAllowed) {
-      return NextResponse.json({ error: "gmail_reconnect" }, { status: 409 });
-    }
-
-    const messages = await fetchGmailBankMessages(accessToken);
     const result = await runMessagePipeline({ userId, source: "email", messages });
+    const now = new Date().toISOString();
+    await saveGmailTokens(userId, {
+      ...tokens,
+      accessToken,
+      lastSyncedAt: now,
+      updatedAt: now,
+    });
+
     return NextResponse.json({
       mode: "gmail",
       fetchedCount: messages.length,
