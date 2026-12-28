@@ -48,10 +48,13 @@ function GoogleGIcon() {
   );
 }
 
-// Flip to true to re-enable the "Login as John Doe · Demo" bypass. Keeping
-// it off in prod stops random visitors from spawning ephemeral demo users
-// that still touch Sarvam budget (mic, roast, TTS, etc) on their flows.
-const JOHN_DOE_ENABLED = false;
+// Keep the "Login as John Doe · Demo" bypass available — without it, users
+// whose Google OAuth is flaky (3rd-party cookie block, popup killer, missing
+// env on preview deploys) have no fallback to try the app. Sarvam budget
+// leakage is already mitigated separately: the scan-bill flow short-circuits
+// with a canned result in demo mode, and /api/voice + /api/tts enforce
+// per-user budget caps.
+const JOHN_DOE_ENABLED = true;
 
 function SignInStep() {
   const pathname = usePathname();
