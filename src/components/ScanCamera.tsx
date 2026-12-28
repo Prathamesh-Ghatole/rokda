@@ -135,20 +135,38 @@ export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
         signal: ac.signal,
       });
 
-      if (!scanRes.ok) throw new Error("scan_failed");
+      if (!scanRes.ok) {
+        // Surface the server's human-friendly message (e.g. "not_a_bill")
+        // so the user sees why the scan was rejected instead of a generic
+        // "try again".
+        let serverMsg = "";
+        try {
+          const errBody = (await scanRes.json()) as { error?: string; message?: string };
+          serverMsg = errBody.message || "";
+        } catch {
+          // Non-JSON body; fall through to the generic error.
+        }
+        const err = new Error(serverMsg || "scan_failed");
+        err.name = "ScanServerError";
+        throw err;
+      }
       const data = (await scanRes.json()) as ScanResult;
       onResult(data);
       onClose();
     } catch (err) {
       if ((err as Error).name === "AbortError") return;
-      const code = (err as Error).message;
-      setErrorMsg(
-        code === "bill_image_missing"
-          ? "Bill ka image nahi mila. public/demo/bill-on-table.jpg rakh."
-          : code === "video_not_ready"
-            ? "Camera abhi ready nahi, thoda ruk ke phir try kar."
-            : "Bill padh nahi paaya. Phir try kar."
-      );
+      const e = err as Error;
+      let msg: string;
+      if (e.name === "ScanServerError" && e.message && e.message !== "scan_failed") {
+        msg = e.message;
+      } else if (e.message === "bill_image_missing") {
+        msg = "Bill ka image nahi mila. public/demo/bill-on-table.jpg rakh.";
+      } else if (e.message === "video_not_ready") {
+        msg = "Camera abhi ready nahi, thoda ruk ke phir try kar.";
+      } else {
+        msg = "Bill padh nahi paaya. Phir try kar.";
+      }
+      setErrorMsg(msg);
       setPhase("error");
     }
   };

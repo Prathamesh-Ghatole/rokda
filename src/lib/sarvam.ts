@@ -775,6 +775,30 @@ export async function generateGharWaliCallLine(params: {
 /**
  * 8) Sarvam Document AI (POST /doc-ai/v1/job/extract): real receipt photo / PDF extraction for Vasooli.
  */
+export class NotABillError extends Error {
+  code: string;
+  constructor(code = "not_a_bill", message = "The scanned image doesn't look like a bill.") {
+    super(message);
+    this.name = "NotABillError";
+    this.code = code;
+  }
+}
+
+/** Sanity bounds for a plausible Indian consumer bill. */
+const MIN_BILL_INR = 10;
+const MAX_BILL_INR = 500_000;
+
+/** Return true if the extracted total looks like an ID number (Aadhaar, phone,
+ *  account), not a rupee amount. */
+function looksLikeIdNumber(n: number): boolean {
+  if (!Number.isFinite(n)) return true;
+  if (n <= 0) return true;
+  // Aadhaar 12 digits, phone 10, bank account 10-16 — all plausibly misread.
+  const digits = Math.floor(Math.abs(n)).toString().length;
+  if (digits >= 9) return true;
+  return false;
+}
+
 export async function extractReceiptWithDocumentAi(
   fileBuffer: Buffer,
   fileName: string,
@@ -783,7 +807,7 @@ export async function extractReceiptWithDocumentAi(
   title: string;
   totalInr: number;
   items: { name: string; priceInr: number }[];
-  source: "sarvam_document_ai" | "fallback";
+  source: "sarvam_document_ai";
 }> {
   const receiptSchema = {
     type: "object",
@@ -845,15 +869,54 @@ export async function extractReceiptWithDocumentAi(
                 }))
                 .filter((it: { priceInr: number }) => it.priceInr > 0);
 
-              if (total > 0 || items.length > 0) {
-                const computedTotal = total > 0 ? total : items.reduce((s: number, it: { priceInr: number }) => s + it.priceInr, 0);
-                return {
-                  title: String(payload?.merchant_name || fileName.replace(/\.[^.]+$/, "") || "Scanned Receipt").slice(0, 42),
-                  totalInr: computedTotal,
-                  items: items.length > 0 ? items : [{ name: "Bill Total", priceInr: computedTotal }],
-                  source: "sarvam_document_ai",
-                };
+              // Nothing meaningful extracted — likely blank/featureless image.
+              if (total <= 0 && items.length === 0) {
+                throw new NotABillError(
+                  "not_a_bill",
+                  "Bill ya items kuch bhi saaf nahi dikha. Phir se poora bill frame kar.",
+                );
               }
+
+              // Reject if the total smells like an ID number (Aadhaar/phone/
+              // bank acct). Catches the "scanned Aadhaar and got ₹999999999999"
+              // failure mode.
+              if (total > 0 && looksLikeIdNumber(total)) {
+                throw new NotABillError(
+                  "not_a_bill",
+                  "Yeh bill jaisa nahi lag raha. Aadhaar/ID ya koi aur document nahi, sirf bill scan kar.",
+                );
+              }
+
+              // Reject items with implausibly large per-item prices (same ID-
+              // number smell) or non-food noise.
+              const sanitizedItems = items.filter(
+                (it: { priceInr: number }) => it.priceInr > 0 && !looksLikeIdNumber(it.priceInr),
+              );
+
+              const computedTotal =
+                total > 0 && total <= MAX_BILL_INR
+                  ? total
+                  : sanitizedItems.reduce((s: number, it: { priceInr: number }) => s + it.priceInr, 0);
+
+              // Final sanity: total must sit inside a plausible bill range.
+              if (computedTotal < MIN_BILL_INR || computedTotal > MAX_BILL_INR) {
+                throw new NotABillError(
+                  "not_a_bill",
+                  "Bill ki amount reasonable nahi lag rahi. Phir se bill ko saaf frame mein le.",
+                );
+              }
+
+              return {
+                title: String(
+                  payload?.merchant_name || fileName.replace(/\.[^.]+$/, "") || "Scanned Receipt",
+                ).slice(0, 42),
+                totalInr: computedTotal,
+                items:
+                  sanitizedItems.length > 0
+                    ? sanitizedItems
+                    : [{ name: "Bill Total", priceInr: computedTotal }],
+                source: "sarvam_document_ai",
+              };
             }
             break;
           }
@@ -861,18 +924,14 @@ export async function extractReceiptWithDocumentAi(
         }
       }
     }
-  } catch {
-    // fall through to stub fallback
+  } catch (err) {
+    if (err instanceof NotABillError) throw err;
+    // Network / Document AI outage — surface as a "couldn't read" error so the
+    // UI prompts for a retry rather than fabricating biryani.
   }
 
-  return {
-    title: fileName.replace(/\.[^.]+$/, "").slice(0, 32) || "Scanned Receipt",
-    totalInr: 1800,
-    items: [
-      { name: "Hyderabadi Biryani (2×)", priceInr: 760 },
-      { name: "Tandoori Roti & Curry", priceInr: 680 },
-      { name: "Cold Drinks & Chai", priceInr: 360 },
-    ],
-    source: "fallback",
-  };
+  throw new NotABillError(
+    "scan_failed",
+    "Bill padh nahi paaya. Roshni acchi rakh, bill saaf dikhao, phir try kar.",
+  );
 }

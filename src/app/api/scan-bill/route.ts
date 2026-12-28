@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { extractReceiptWithDocumentAi, parseBillForVasooli } from "@/lib/sarvam";
+import {
+  extractReceiptWithDocumentAi,
+  NotABillError,
+  parseBillForVasooli,
+} from "@/lib/sarvam";
 import { AuthError, requireUser } from "@/lib/requireUser";
 import { sanitizePromptInput } from "@/lib/sanitize";
 import {
@@ -60,6 +64,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
     if (err instanceof BudgetExhaustedError)
       return NextResponse.json(budgetExhaustedBody(err), { status: 429 });
+    if (err instanceof NotABillError)
+      return NextResponse.json({ error: err.code, message: err.message }, { status: 400 });
     console.error("scan-bill error:", err);
     return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }
