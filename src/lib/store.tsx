@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { stripSensitiveOtps, type AgeGroup } from "@/lib/sarvam";
 import { getPersona, type PersonaConfig, type PersonaId } from "@/lib/personas";
 import { getUiCopy, type AppLang, type UiCopy } from "@/lib/i18n";
@@ -13,7 +13,8 @@ import {
   type GharWaliMood,
 } from "@/lib/ghar-wali-lines";
 import { isTodayTimestamp } from "@/lib/streak";
-import type { ExpenseDraft, Mark, PaymentMethod, PrimaryTag } from "@/lib/expense";
+import type { Expense, ExpenseDraft } from "@/lib/expense";
+import { fromServer, isSample, isSpend, mergeLedger, sampleLedger, toServer, weekSpendInr, type LedgerTx } from "@/lib/ledger-sync";
 
 export interface HabitEntry {
   id: string;
@@ -76,22 +77,7 @@ export interface SavedFriend {
   joined: boolean;
 }
 
-export interface RecentTransaction {
-  id: string;
-  upiId: string;
-  merchant: string;
-  label: string;
-  amountInr: number;
-  source: string;
-  createdAt: string;
-  storeName?: string;
-  paymentMethod?: PaymentMethod;
-  primaryTag?: PrimaryTag;
-  secondaryTags?: string[];
-  mark?: Mark;
-  status?: "confirmed" | "needs_review";
-  question?: string;
-}
+export type RecentTransaction = LedgerTx;
 
 export interface RokdaState {
   onboarded: boolean;
@@ -204,12 +190,7 @@ const DEFAULT_STATE: RokdaState = {
     { id: "f3", friendName: "Aman", friendHandle: "aman", joined: false },
     { id: "f4", friendName: "Riya", friendHandle: "riya", joined: true },
   ],
-  transactions: [
-    { id: "tx1", upiId: "raju.tapri@okaxis", merchant: "Raju Tapri", label: "Tapri Chai", amountInr: 18, source: "android_notification", createdAt: "35m ago" },
-    { id: "tx2", upiId: "sharma.kirana@ybl", merchant: "Sharma Kirana", label: "Monster Can", amountInr: 125, source: "voice", createdAt: "5h ago" },
-    { id: "tx3", upiId: "swiggy.upi@axisbank", merchant: "Swiggy · Behrouz", label: "Late-night Food", amountInr: 420, source: "gmail_sync", createdAt: "Yesterday" },
-    { id: "tx4", upiId: "zepto.pay@icici", merchant: "Zepto", label: "Midnight Snacks", amountInr: 238, source: "android_notification", createdAt: "2d ago" },
-  ],
+  transactions: sampleLedger(),
   splits: [
     {
       id: "s1",
@@ -300,11 +281,15 @@ function readSplitStorage(): Partial<RokdaState> | null {
     const finRaw = localStorage.getItem(FIN_KEY);
     const piiRaw = localStorage.getItem(PII_KEY);
     if (!prefsRaw && !finRaw && !piiRaw) return null;
-    return {
+    const saved: Partial<RokdaState> = {
       ...(prefsRaw ? JSON.parse(prefsRaw) : {}),
       ...(finRaw ? JSON.parse(finRaw) : {}),
       ...(piiRaw ? JSON.parse(piiRaw) : {}),
     };
+    // Demo rows from before Dec 28 have text such as "35m ago" for a date. Swap them for the dated ones.
+    const dated = saved.transactions?.filter((tx) => !Number.isNaN(Date.parse(tx.createdAt)));
+    if (dated && dated.length !== saved.transactions!.length) saved.transactions = [...dated, ...sampleLedger()];
+    return saved;
   } catch {
     return null;
   }
@@ -390,6 +375,8 @@ interface RokdaContextValue {
   addExpenses: (drafts: ExpenseDraft[], source: string) => RecentTransaction[];
   updateTransaction: (id: string, patch: Partial<RecentTransaction>) => void;
   deleteTransaction: (id: string) => void;
+  restoreTransaction: (tx: RecentTransaction) => void;
+  refreshExpenses: () => Promise<void>;
   addSplit: (split: Omit<VasooliSplit, "id" | "createdAt">) => void;
   toggleFriendPaid: (splitId: string, friendName: string) => void;
   addFriend: (name: string, phone?: string) => Promise<void>;
@@ -453,7 +440,9 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
           // "john.doe@example.com") keep their seeds so the demo stays rich on reload.
           const email = String(data?.user?.email || "").toLowerCase();
           const isJohnDoeDemo = Boolean(data?.user?.isDemo) || email === "john.doe@example.com" || email.startsWith("john.doe+");
-          const isFreshSignIn = !prev.signedIn && data.authenticated === true && !isJohnDoeDemo;
+          // A real account also starts clean when someone else, or the demo, used this device before.
+          const isFreshSignIn =
+            data.authenticated === true && !isJohnDoeDemo && (!prev.signedIn || prev.userId !== data.user?.id);
           const freshUserDefaults = isFreshSignIn
             ? {
                 habits: [],
@@ -506,7 +495,13 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
           };
         });
       })
+      .then(() => refreshExpenses())
       .catch(() => {});
+    // Emails and SMS can add expenses while the app is in the background.
+    const onVisible = () => document.visibilityState === "visible" && void refreshExpenses();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -579,6 +574,49 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, streakDays: 0 }));
   };
 
+  // Uploads in progress, so an edit made right after logging waits for its expense to exist.
+  const latest = useRef(state);
+  useEffect(() => {
+    latest.current = state;
+  }, [state]);
+  const uploads = useRef(new Map<string, Promise<void>>());
+
+  /** Saves new expenses to the server. If it fails they stay unsynced and go up on the next refresh. */
+  const upload = (entries: LedgerTx[]) => {
+    const pending = entries.filter((tx) => !isSample(tx) && !uploads.current.has(tx.id));
+    if (!pending.length) return;
+    const ids = new Set(pending.map((tx) => tx.id));
+    const done = fetch("/api/expenses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ expenses: pending.map(toServer) }),
+    })
+      .then((res) => {
+        if (!res.ok) return;
+        setState((prev) => ({
+          ...prev,
+          transactions: prev.transactions.map((tx) => (ids.has(tx.id) ? { ...tx, synced: true } : tx)),
+        }));
+      })
+      .catch(() => {})
+      .finally(() => ids.forEach((id) => uploads.current.delete(id)));
+    ids.forEach((id) => uploads.current.set(id, done));
+  };
+
+  /** Brings in what the server has (email, SMS, other devices) and uploads what it is missing. */
+  const refreshExpenses = async () => {
+    await Promise.all(uploads.current.values());
+    const limit = 200;
+    const res = await fetch(`/api/expenses?limit=${limit}`).catch(() => null);
+    if (!res?.ok) return;
+    const { expenses } = (await res.json()) as { expenses: Expense[] };
+    const server = expenses.map(fromServer);
+    const complete = server.length < limit;
+    const { toUpload } = mergeLedger(latest.current.transactions, server, complete);
+    setState((prev) => ({ ...prev, transactions: mergeLedger(prev.transactions, server, complete).merged.slice(0, limit) }));
+    for (let i = 0; i < toUpload.length; i += 50) upload(toUpload.slice(i, i + 50));
+  };
+
   // Low-level transaction writer. Prepends to state.transactions so the Home
   // "Spent this week" card and streak flame stay in sync with any new spend
   // — voice logs, popup chips, simulated-app payments, etc.
@@ -603,6 +641,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       transactions: [entry, ...prev.transactions].slice(0, 200),
     }));
+    upload([entry]);
   };
 
   const addExpenses = (drafts: ExpenseDraft[], source: string): RecentTransaction[] => {
@@ -624,17 +663,54 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       question: d.question,
     }));
     setState((prev) => ({ ...prev, transactions: [...entries, ...prev.transactions].slice(0, 200) }));
+    upload(entries);
     return entries;
   };
 
-  const updateTransaction = (id: string, patch: Partial<RecentTransaction>) =>
+  const updateTransaction = (id: string, patch: Partial<RecentTransaction>) => {
+    const before = latest.current.transactions.find((tx) => tx.id === id);
     setState((prev) => ({
       ...prev,
       transactions: prev.transactions.map((tx) => (tx.id === id ? { ...tx, ...patch, id } : tx)),
     }));
+    if (!before || isSample(before)) return;
+    const all = toServer({ ...before, ...patch, id });
+    void Promise.resolve(uploads.current.get(id)).then(() =>
+      fetch(`/api/expenses/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(all),
+      })
+        .then((res) => res.ok)
+        .catch(() => false)
+        .then((ok) => {
+          if (ok) return;
+          setState((prev) => ({
+            ...prev,
+            transactions: prev.transactions.map((tx) => (tx.id === id ? { ...tx, synced: false } : tx)),
+          }));
+        })
+    );
+  };
 
-  const deleteTransaction = (id: string) =>
+  const deleteTransaction = (id: string) => {
+    const before = latest.current.transactions.find((tx) => tx.id === id);
     setState((prev) => ({ ...prev, transactions: prev.transactions.filter((tx) => tx.id !== id) }));
+    if (!before || isSample(before)) return;
+    void Promise.resolve(uploads.current.get(id)).then(() =>
+      fetch(`/api/expenses/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {})
+    );
+  };
+
+  /** Puts a just-deleted expense back. */
+  const restoreTransaction = (tx: RecentTransaction) => {
+    const entry = { ...tx, synced: false };
+    setState((prev) => ({
+      ...prev,
+      transactions: [entry, ...prev.transactions].sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0)),
+    }));
+    upload([entry]);
+  };
 
   const addHabit = (entry: Omit<HabitEntry, "id" | "lastSeen">) => {
     const fallback = `misc · ₹${entry.amountInr}`;
@@ -950,7 +1026,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     // If user trained their own Mummy/Papa voice, generate live reasoning-aware line + cloned audio
     if (trainedVoiceId) {
       try {
-        const weeklySpentInr = state.transactions.reduce((sum, tx) => sum + tx.amountInr, 0);
+        const weeklySpentInr = weekSpendInr(state.transactions);
         const res = await fetch("/api/ghar-wali-call", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1033,8 +1109,8 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     const appKey = popup.appName || "UPI";
     const lastFired = state.gharWaliLastFiredByApp?.[appKey] ?? 0;
     const withinCooldown = Date.now() - lastFired < 30 * 60 * 1000;
-    const weeklySpentInr = state.transactions.reduce((sum, tx) => sum + tx.amountInr, 0);
-    const repeatCountToday = state.transactions.filter((tx) => isTodayTimestamp(tx.createdAt)).length;
+    const weeklySpentInr = weekSpendInr(state.transactions);
+    const repeatCountToday = state.transactions.filter((tx) => isSpend(tx) && isTodayTimestamp(tx.createdAt)).length;
 
     const routed = pickCaller({
       appName: popup.appName,
@@ -1237,6 +1313,8 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         addExpenses,
         updateTransaction,
         deleteTransaction,
+        restoreTransaction,
+        refreshExpenses,
         addSplit,
         toggleFriendPaid,
         addFriend,

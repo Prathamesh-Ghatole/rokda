@@ -41,6 +41,7 @@ export async function PATCH(
     if (body.storeName !== undefined) patch.storeName = sanitizePromptInput(body.storeName, 60);
     if (body.upiId !== undefined) patch.upiId = String(body.upiId || "").trim().toLowerCase().slice(0, 120);
     if (body.paymentMethod && ALLOWED_METHODS.has(body.paymentMethod)) patch.paymentMethod = body.paymentMethod;
+    if (body.paymentMethod === null) patch.paymentMethod = null as unknown as undefined; // stored as null, read back as unset
     if (body.primaryTag !== undefined) patch.primaryTag = sanitizePromptInput(body.primaryTag, 40) || "Other";
     if (Array.isArray(body.secondaryTags)) {
       patch.secondaryTags = body.secondaryTags
