@@ -48,6 +48,11 @@ function GoogleGIcon() {
   );
 }
 
+// Flip to true to re-enable the "Login as John Doe · Demo" bypass. Keeping
+// it off in prod stops random visitors from spawning ephemeral demo users
+// that still touch Sarvam budget (mic, roast, TTS, etc) on their flows.
+const JOHN_DOE_ENABLED = false;
+
 function SignInStep() {
   const pathname = usePathname();
   const nextPath = pathname && pathname !== "/" ? pathname : "/app";
@@ -145,48 +150,52 @@ function SignInStep() {
         <GoogleGIcon /> Sign in with Google
       </a>
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          color: "var(--ink-muted)",
-          fontSize: 10.5,
-          fontFamily: "var(--font-mono)",
-          textTransform: "uppercase",
-          letterSpacing: "0.12em",
-          padding: "2px 0",
-        }}
-      >
-        <span style={{ flex: 1, height: 1, background: "var(--border-ink, rgba(0,0,0,0.15))" }} />
-        ya
-        <span style={{ flex: 1, height: 1, background: "var(--border-ink, rgba(0,0,0,0.15))" }} />
-      </div>
+      {JOHN_DOE_ENABLED && (
+        <>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              color: "var(--ink-muted)",
+              fontSize: 10.5,
+              fontFamily: "var(--font-mono)",
+              textTransform: "uppercase",
+              letterSpacing: "0.12em",
+              padding: "2px 0",
+            }}
+          >
+            <span style={{ flex: 1, height: 1, background: "var(--border-ink, rgba(0,0,0,0.15))" }} />
+            ya
+            <span style={{ flex: 1, height: 1, background: "var(--border-ink, rgba(0,0,0,0.15))" }} />
+          </div>
 
-      <button
-        type="button"
-        onClick={() => loginAsJohnDoe()}
-        className="duo-btn"
-        style={{
-          width: "100%",
-          padding: "13px 16px",
-          fontSize: 14,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 8,
-          background: "var(--accent-gold)",
-          color: "var(--ink)",
-          border: "2.5px solid var(--ink)",
-          borderRadius: 2,
-          boxShadow: "3px 3px 0 var(--ink)",
-          fontWeight: 800,
-          fontFamily: "var(--font-display)",
-          cursor: "pointer",
-        }}
-      >
-        Login as John Doe · Demo
-      </button>
+          <button
+            type="button"
+            onClick={() => loginAsJohnDoe()}
+            className="duo-btn"
+            style={{
+              width: "100%",
+              padding: "13px 16px",
+              fontSize: 14,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              background: "var(--accent-gold)",
+              color: "var(--ink)",
+              border: "2.5px solid var(--ink)",
+              borderRadius: 2,
+              boxShadow: "3px 3px 0 var(--ink)",
+              fontWeight: 800,
+              fontFamily: "var(--font-display)",
+              cursor: "pointer",
+            }}
+          >
+            Login as John Doe · Demo
+          </button>
+        </>
+      )}
 
       <div
         style={{
@@ -198,7 +207,9 @@ function SignInStep() {
           padding: "0 6px",
         }}
       >
-        Google sign-in: naam + email. Demo mode: pre-loaded sample data.
+        {JOHN_DOE_ENABLED
+          ? "Google sign-in: naam + email. Demo mode: pre-loaded sample data."
+          : "Google sign-in: naam + email."}
       </div>
     </div>
   );
