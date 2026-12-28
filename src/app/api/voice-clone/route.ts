@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createClonedVoice, transcribeConfession } from "@/lib/sarvam";
 import { AuthError, requireUser } from "@/lib/requireUser";
 import { sanitizePromptInput } from "@/lib/sanitize";
+import { normalizeVoiceCaller } from "@/lib/expense";
+import { saveUserClonedVoice } from "@/lib/firestoreStore";
 import {
   BudgetExhaustedError,
   budgetExhaustedBody,
@@ -33,15 +35,14 @@ const MAX_CLONE_BYTES = 2 * 1024 * 1024;
 
 export async function POST(req: Request) {
   try {
-    await requireUser();
-    await checkBudget("voice_clone");
-    // Also need STT headroom for the pre-clone transcript check.
-    await checkBudget("saaras_stt");
+    const userId = await requireUser();
+    await checkBudget("voice_clone", userId);
+    await checkBudget("saaras_stt", userId);
 
     const form = await req.formData();
     const file = form.get("file");
     const consent = String(form.get("consent") || "");
-    const caller = String(form.get("caller") || "mummy") === "papa" ? "papa" : "mummy";
+    const caller = normalizeVoiceCaller(form.get("caller"));
     const name = sanitizePromptInput(form.get("name"), 80) || `rokda-${caller}`;
     const language = sanitizePromptInput(form.get("language"), 10) || "hi-IN";
     const expectedText = sanitizePromptInput(form.get("expectedText"), 400);
@@ -55,7 +56,10 @@ export async function POST(req: Request) {
 
     if (!(file instanceof Blob) || file.size < 8000) {
       return NextResponse.json(
-        { error: "recording_too_short", message: "Recording is too short. Please read the full script for 8-10 seconds and try again." },
+        {
+          error: "recording_too_short",
+          message: "Recording is too short. Please read the full script for 8-10 seconds and try again.",
+        },
         { status: 400 }
       );
     }
@@ -72,7 +76,10 @@ export async function POST(req: Request) {
       await chargeBudget("saaras_stt");
     } catch {
       return NextResponse.json(
-        { error: "audio_unclear", message: "Could not hear the recording clearly. Please re-record in a quiet spot for 8-10 seconds." },
+        {
+          error: "audio_unclear",
+          message: "Could not hear the recording clearly. Please re-record in a quiet spot for 8-10 seconds.",
+        },
         { status: 422 }
       );
     }
@@ -81,7 +88,7 @@ export async function POST(req: Request) {
     const lowerTranscript = transcript.toLowerCase();
     const expectedWords = expectedText
       .toLowerCase()
-      .replace(/[^a-z0-9ऀ-ॿ\s]/g, " ")
+      .replace(/[^a-z0-9\u0900-\u097f\s]/g, " ")
       .split(/\s+/)
       .filter((w) => w.length >= 4);
 
@@ -109,10 +116,14 @@ export async function POST(req: Request) {
     });
     await chargeBudget("voice_clone");
 
+    // Persist one voice per caller (mummy, papa, dadi, partner, friend) in Firestore
+    const clonedVoices = await saveUserClonedVoice(userId, caller, result.voiceId);
+
     return NextResponse.json({
       ok: true,
       caller,
       voiceId: result.voiceId,
+      clonedVoices,
       referenceText: result.referenceText || transcript,
     });
   } catch (err) {

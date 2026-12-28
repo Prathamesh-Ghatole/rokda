@@ -1,26 +1,21 @@
-// Global Rs.100/day Sarvam credit tracker. One knob (DAILY_BUDGET_INR), one
-// counter per UTC day persisted in Firestore at appMeta/sarvamSpend/{YYYY-MM-DD}.
-// Every Sarvam-calling route does checkBudget(op) at the top and chargeBudget(op)
-// after a successful call. Firestore FieldValue.increment() makes this race-free
-// across concurrent Vercel serverless invocations.
+// Sarvam credit usage tracker persisted in Firestore at appMeta/sarvamSpend/days/{YYYY-MM-DD}.
+// Per Dec 28 team decision: keep recording usage for visibility, but do NOT block on a global cap
+// so judges and demos are never shut off. Includes a lightweight per-user rate guard.
 
 import { getAdminFirestore } from "./firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 
-// Rough per-call cost in INR. Hackathon demo values — adjust to real Sarvam
-// pricing when known. These exist so one expensive op burns more budget than
-// a cheap one, not for accounting precision.
 export const SARVAM_COSTS_INR = {
-  saaras_stt: 2, // per voice transcription
-  bulbul_tts: 1, // per TTS synthesis
-  reasoning_105b: 3, // per LLM call (roast, why-broke, parse-sms, ghar-wali-call, scan-bill)
-  document_ai: 5, // per bill OCR
-  voice_clone: 20, // per clone
+  saaras_stt: 2,
+  bulbul_tts: 1,
+  reasoning_105b: 3,
+  document_ai: 5,
+  voice_clone: 20,
 } as const;
 
 export type SarvamCostKey = keyof typeof SARVAM_COSTS_INR;
 
-export const DAILY_BUDGET_INR = 100; // single knob
+export const DAILY_BUDGET_INR = 100;
 
 function todayKey(): string {
   const d = new Date();
@@ -38,10 +33,25 @@ export class BudgetExhaustedError extends Error {
   }
 }
 
+// mytail: in-memory per-user sliding window (40 AI calls / 10 min per instance).
+// Fine for hackathon traffic; move to Redis/Upstash if multi-instance abuse appears.
+const USER_WINDOW_MS = 10 * 60 * 1000;
+const USER_MAX_CALLS = 40;
+const userCallLog = new Map<string, number[]>();
+
+export function checkUserAiRateLimit(userId: string): boolean {
+  const now = Date.now();
+  const prev = (userCallLog.get(userId) ?? []).filter((t) => now - t < USER_WINDOW_MS);
+  if (prev.length >= USER_MAX_CALLS) {
+    userCallLog.set(userId, prev);
+    return false;
+  }
+  prev.push(now);
+  userCallLog.set(userId, prev);
+  return true;
+}
+
 function budgetDocRef(key: string) {
-  // appMeta/sarvamSpend is a doc; per-day entries live under its "days" subcollection.
-  // Using a subcollection keeps the model clean and matches COORD spec
-  // (appMeta/sarvamSpend/{YYYY-MM-DD}).
   const fs = getAdminFirestore();
   return fs.collection("appMeta").doc("sarvamSpend").collection("days").doc(key);
 }
@@ -58,14 +68,18 @@ async function readSpent(key: string): Promise<number> {
   }
 }
 
-export async function checkBudget(op: SarvamCostKey): Promise<{ remaining: number }> {
-  const key = todayKey();
-  const spent = await readSpent(key);
-  const cost = SARVAM_COSTS_INR[op];
-  if (spent + cost > DAILY_BUDGET_INR) {
-    throw new BudgetExhaustedError(spent);
+/**
+ * Records visibility without blocking on the global cap (Dec 28 decision).
+ * Optionally enforces per-user rate limiting when userId is provided.
+ */
+export async function checkBudget(
+  _op: SarvamCostKey,
+  userId?: string
+): Promise<{ remaining: number }> {
+  if (userId && !checkUserAiRateLimit(userId)) {
+    throw new BudgetExhaustedError(DAILY_BUDGET_INR);
   }
-  return { remaining: DAILY_BUDGET_INR - spent };
+  return { remaining: Number.POSITIVE_INFINITY };
 }
 
 export async function chargeBudget(
@@ -97,6 +111,7 @@ export async function getBudgetStatus(): Promise<{
   spentInr: number;
   remainingInr: number;
   date: string;
+  capEnforced: boolean;
 }> {
   const key = todayKey();
   const spent = await readSpent(key);
@@ -105,16 +120,15 @@ export async function getBudgetStatus(): Promise<{
     spentInr: spent,
     remainingInr: Math.max(0, DAILY_BUDGET_INR - spent),
     date: key,
+    capEnforced: false,
   };
 }
 
-// Helper so route handlers can return a consistent 429 body without importing
-// NextResponse here.
 export function budgetExhaustedBody(e: BudgetExhaustedError) {
   return {
     error: "budget_exhausted",
     dailyBudgetInr: e.budget,
     spentInr: e.spent,
-    message: "Aaj ke free credits khatam. Kal fir try kar.",
+    message: "Thoda slow kar bhai, 2 minute baad fir try kar.",
   };
 }

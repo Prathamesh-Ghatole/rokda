@@ -452,7 +452,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
           // Exception: John Doe demo accounts (email starts with "john.doe+" or is
           // "john.doe@example.com") keep their seeds so the demo stays rich on reload.
           const email = String(data?.user?.email || "").toLowerCase();
-          const isJohnDoeDemo = email === "john.doe@example.com" || email.startsWith("john.doe+");
+          const isJohnDoeDemo = Boolean(data?.user?.isDemo) || email === "john.doe@example.com" || email.startsWith("john.doe+");
           const isFreshSignIn = !prev.signedIn && data.authenticated === true && !isJohnDoeDemo;
           const freshUserDefaults = isFreshSignIn
             ? {

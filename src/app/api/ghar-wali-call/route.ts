@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { generateGharWaliCallLine, synthesizeWithClonedVoice } from "@/lib/sarvam";
 import { AuthError, requireUser } from "@/lib/requireUser";
 import { sanitizePromptInput } from "@/lib/sanitize";
-import { readDb } from "@/lib/db";
+import { normalizeVoiceCaller } from "@/lib/expense";
+import { getUserClonedVoice } from "@/lib/firestoreStore";
 import {
   BudgetExhaustedError,
   budgetExhaustedBody,
@@ -13,12 +14,12 @@ import {
 export async function POST(req: Request) {
   try {
     const userId = await requireUser();
-    // Need headroom for LLM line + TTS synth.
-    await checkBudget("reasoning_105b");
-    await checkBudget("bulbul_tts");
+    await checkBudget("reasoning_105b", userId);
+    await checkBudget("bulbul_tts", userId);
 
     const body = await req.json();
-    const caller = body.caller === "papa" ? "papa" : "mummy";
+    const callerKey = normalizeVoiceCaller(body.caller);
+    const promptCaller: "mummy" | "papa" = callerKey === "papa" ? "papa" : "mummy";
     const mood = body.mood === "angry" ? "angry" : "concerned";
     const fallbackText = sanitizePromptInput(body.fallbackText, 400);
     const nickname = sanitizePromptInput(body.nickname, 40);
@@ -28,17 +29,14 @@ export async function POST(req: Request) {
     const reason = sanitizePromptInput(body.reason, 40) || "impulse_spend";
     const langCode = sanitizePromptInput(body.langCode, 10) || "hi-IN";
 
-    // IDOR hardening: ignore any client-supplied voiceId. Use the signed-in
-    // user's cloned voice from the DB.
-    const db = readDb();
-    const user = db.users.find((u) => u.id === userId);
-    const voiceId = user?.clonedVoiceId || "";
+    // IDOR-safe: look up the signed-in user's saved voice_id for this caller from Firestore
+    const voiceId = (await getUserClonedVoice(userId, callerKey)) || "";
 
     let line = fallbackText;
     if (!body.useExactText) {
       try {
         line = await generateGharWaliCallLine({
-          caller,
+          caller: promptCaller,
           mood,
           nickname: nickname || undefined,
           catchphrase: catchphrase || undefined,
@@ -80,6 +78,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       line,
+      caller: callerKey,
       audioBase64,
       mimeType,
       source: audioBase64 ? "live_cloned_voice" : "subtitle_only",

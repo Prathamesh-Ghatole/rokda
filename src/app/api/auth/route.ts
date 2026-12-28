@@ -1,7 +1,18 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { readDb, writeDb, type DbUser } from "@/lib/db";
+import { readDb, type DbUser } from "@/lib/db";
 import { CURATED_CONTENT_BANK } from "@/lib/content-bank";
 import { createSession, readSession } from "@/lib/session";
+import {
+  findUserByHandle,
+  getUserProfile,
+  listExpenses,
+  listFriends,
+  listSplits,
+  saveFriend,
+  saveUserProfile,
+} from "@/lib/firestoreStore";
+import { sanitizePromptInput } from "@/lib/sanitize";
 
 export async function GET() {
   const session = await readSession();
@@ -10,115 +21,113 @@ export async function GET() {
   }
 
   const db = readDb();
-  const user = db.users.find((u) => u.id === session.userId);
+  const fsUser = await getUserProfile(session.userId);
+  const memUser = db.users.find((u) => u.id === session.userId);
+  const user = fsUser ?? memUser;
+
   if (!user) {
     return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
   }
 
-  const friends = db.friends.filter((f) => f.ownerUserId === user.id);
-  const transactions = db.transactions.filter((t) => t.userId === user.id).slice(0, 30);
-  const splits = db.splits.filter((s) => s.ownerUserId === user.id);
+  const [friends, expenses, splits] = await Promise.all([
+    listFriends(user.id),
+    listExpenses(user.id, { limit: 40 }),
+    listSplits(user.id),
+  ]);
+
+  const transactions =
+    expenses.length > 0
+      ? expenses.map((e) => ({
+          id: e.id,
+          userId: user.id,
+          upiId: e.upiId || "merchant@upi",
+          merchant: e.storeName || e.item || "UPI Payment",
+          label: e.item || e.primaryTag || "Spend",
+          amountInr: e.amountInr,
+          source: e.source,
+          createdAt: e.occurredAt || e.createdAt,
+        }))
+      : db.transactions.filter((t) => t.userId === user.id).slice(0, 30);
 
   return NextResponse.json({
     authenticated: true,
     googleConfigured: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
     user,
-    friends,
+    friends: friends.length > 0 ? friends : db.friends.filter((f) => f.ownerUserId === user.id),
     transactions,
-    splits,
+    expenses,
+    splits: splits.length > 0 ? splits : db.splits.filter((s) => s.ownerUserId === user.id),
+    clonedVoices: fsUser?.clonedVoices ?? {},
+    gmailConnected: Boolean(fsUser?.gmailConnected),
     contentBankCount: CURATED_CONTENT_BANK.length + db.contentBank.length,
     lastMemeScrapeAt: db.lastMemeScrapeAt ?? null,
   });
 }
 
+/**
+ * Demo-only login endpoint.
+ * SECURITY: Real accounts are ONLY created via /api/auth/google/callback.
+ * Any email sent by the client is ignored; the server always mints a fresh random demo user
+ * so nobody can hijack an existing account.
+ */
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const name = String(body.name || "").trim();
-    const email = String(body.email || "").trim().toLowerCase();
-    const refHandle = String(body.refHandle || "").trim().toLowerCase();
+    const body = await req.json().catch(() => ({}));
+    const rawName = sanitizePromptInput(body.name, 40) || "John Doe";
+    const refHandle = String(body.refHandle || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "");
 
-    if (!name || !email || !email.includes("@")) {
-      return NextResponse.json({ error: "Valid name and email are required" }, { status: 400 });
-    }
-
-    const db = readDb();
-    let user = db.users.find((u) => u.email.toLowerCase() === email);
+    const rand = crypto.randomBytes(6).toString("hex");
     const now = new Date().toISOString();
+    const user: DbUser & { isDemo: boolean } = {
+      id: `demo_${rand}`,
+      handle: `demo_${rand.slice(0, 8)}`,
+      name: rawName,
+      email: `demo_${rand.slice(0, 8)}@demo.rokda.invalid`,
+      ageGroup: body.ageGroup === "23-28" || body.ageGroup === "29+" ? body.ageGroup : "18-22",
+      profession: sanitizePromptInput(body.profession, 60),
+      city: sanitizePromptInput(body.city, 30) || "Mumbai",
+      personaId: "vasooli",
+      appLang: "hinglish",
+      watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto", "Amazon", "Flipkart"],
+      nudgesPaused: false,
+      savedInr: 0,
+      streakDays: 0,
+      createdAt: now,
+      isDemo: true,
+    };
 
-    if (!user) {
-      const baseHandle = email.split("@")[0].replace(/[^a-z0-9]/g, "").slice(0, 16) || "user";
-      user = {
-        id: `u_${Date.now()}`,
-        handle: baseHandle,
-        name,
-        email,
-        avatarUrl: body.avatarUrl || undefined,
-        ageGroup: body.ageGroup || "18-22",
-        profession: String(body.profession || "").slice(0, 60),
-        city: String(body.city || "Mumbai"),
-        personaId: "vasooli",
-        appLang: "en",
-        watchedApps: ["GPay", "PhonePe", "Swiggy", "Zepto", "Amazon", "Flipkart"],
-        nudgesPaused: false,
-        savedInr: 0,
-        streakDays: 0,
-        createdAt: now,
-      };
-      db.users.push(user);
-    } else {
-      user.name = name;
-      if (body.profession !== undefined) user.profession = String(body.profession).slice(0, 60);
-      if (body.city) user.city = String(body.city);
-    }
+    await saveUserProfile(user);
 
     let invitedBy: string | null = null;
     if (refHandle) {
-      const sender = db.users.find((u) => u.handle.toLowerCase() === refHandle);
+      const sender = await findUserByHandle(refHandle);
       if (sender && sender.id !== user.id) {
         invitedBy = sender.name;
-        const alreadyOnReceiver = db.friends.some(
-          (f) => f.ownerUserId === user!.id && f.friendHandle.toLowerCase() === sender.handle.toLowerCase()
-        );
-        if (!alreadyOnReceiver) {
-          db.friends.unshift({
-            id: `f_${Date.now()}_r`,
-            ownerUserId: user.id,
-            friendName: sender.name,
-            friendHandle: sender.handle,
-            joined: true,
-            createdAt: now,
-          });
-        }
-        const existingOnSender = db.friends.find(
-          (f) => f.ownerUserId === sender.id && f.friendHandle.toLowerCase() === user!.handle.toLowerCase()
-        );
-        if (existingOnSender) {
-          existingOnSender.joined = true;
-          existingOnSender.friendName = user.name;
-        } else {
-          db.friends.unshift({
-            id: `f_${Date.now()}_s`,
-            ownerUserId: sender.id,
-            friendName: user.name,
-            friendHandle: user.handle,
-            joined: true,
-            createdAt: now,
-          });
-        }
+        await saveFriend(user.id, {
+          id: `f_${Date.now()}_r`,
+          ownerUserId: user.id,
+          friendName: sender.name,
+          friendHandle: sender.handle,
+          joined: true,
+          createdAt: now,
+        });
       }
     }
 
-    writeDb(db);
     await createSession(user.id);
+    const friends = await listFriends(user.id);
 
     return NextResponse.json({
-      user: user as DbUser,
+      user,
+      isDemo: true,
       invitedBy,
-      friends: db.friends.filter((f) => f.ownerUserId === user!.id),
+      friends,
     });
   } catch (err) {
-    console.error("auth error:", err);
+    console.error("auth POST error:", err);
     return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }
 }
