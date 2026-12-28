@@ -392,6 +392,8 @@ export interface IngestMessageInput {
   sender?: string;
   text: string;
   receivedAt?: string;
+  /** Already read by a stricter parser. Set by our own routes only, never from a request. */
+  parsed?: FilterResult;
 }
 
 export async function runMessagePipeline(params: {
@@ -426,7 +428,7 @@ export async function runMessagePipeline(params: {
       continue;
     }
 
-    let parsed = filterAndParseMessage(rawText);
+    let parsed = msg.parsed ?? filterAndParseMessage(rawText);
     if (parsed.action === "needs_llm") {
       parsed = await parseUnknownWithSarvam(parsed.maskedText, params.userId);
     }

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { getAppCategory, readDb, writeDb, type DbTransaction } from "@/lib/db";
+import type { Expense } from "@/lib/expense";
+import { runMessagePipeline } from "@/lib/messagePipeline";
 import { parseBankSms, type IgnoreReason, type ParsedSms } from "@/lib/shortcutSms";
 import { verifyShortcutToken } from "@/lib/shortcutToken";
 
@@ -20,52 +21,40 @@ const IGNORED_MESSAGE: Record<IgnoreReason, string> = {
 let saveQueue: Promise<unknown> = Promise.resolve();
 
 /**
- * The only place this feature touches storage: swap the body for the new DB.
- * Two automations ("debited" and "UPI") can fire for one SMS at the same moment, so
- * saves run one at a time and the same text within 10 minutes is saved once.
+ * Saves through the same pipeline as email and Android SMS, so stores, tags and duplicates work alike.
+ * Two automations ("debited" and "UPI") can fire for one SMS at the same moment, so saves run one at a
+ * time. ponytail: the queue is per server instance; use a Firestore transaction if doubles show up.
  */
-function saveShortcutExpense(
-  userId: string,
-  text: string,
-  parsed: Extract<ParsedSms, { kind: "debit" }>,
-  createdAt: Date
-): Promise<{ expense: DbTransaction; duplicate: boolean }> {
-  const run = async () => {
-    const hash = crypto.createHash("sha256").update(`${userId}\n${text}`).digest("hex").slice(0, 24);
-    const idPrefix = `tx_sc_${hash}_`;
-    const db = readDb();
-    const existing = db.transactions.find(
-      (t) =>
-        t.userId === userId &&
-        t.id.startsWith(idPrefix) &&
-        Math.abs(Date.parse(t.createdAt) - createdAt.getTime()) < DUPLICATE_WINDOW_MS
-    );
-    if (existing) return { expense: existing, duplicate: true };
-
-    const merchant = parsed.merchant ?? "Bank payment";
-    const expense: DbTransaction = {
-      id: `${idPrefix}${Date.now()}`,
+function saveShortcutExpense(userId: string, text: string, parsed: Extract<ParsedSms, { kind: "debit" }>, at: Date) {
+  const hash = crypto.createHash("sha256").update(text).digest("hex").slice(0, 24);
+  const run = () =>
+    runMessagePipeline({
       userId,
-      upiId: parsed.upiId ?? "",
-      merchant,
-      label: merchant.slice(0, 28),
-      amountInr: Math.max(1, Math.round(parsed.amountInr)), // whole rupees, like /api/transactions
-      appCategory: getAppCategory(`${merchant} ${parsed.upiId ?? ""}`),
-      // ponytail: DbTransaction has no iOS source yet; add "ios_shortcut" with the new DB.
-      source: "android_notification",
-      createdAt: createdAt.toISOString(),
-    };
-    db.transactions.unshift(expense);
-    db.transactions = db.transactions.slice(0, 200); // same cap as /api/transactions
-    await writeDb(db);
-    return { expense, duplicate: false };
-  };
+      source: "sms",
+      messages: [
+        {
+          id: `ios_${hash}_${Math.floor(at.getTime() / DUPLICATE_WINDOW_MS)}`,
+          text,
+          receivedAt: at.toISOString(),
+          parsed: {
+            action: "parsed",
+            kind: "expense",
+            amountInr: parsed.amountInr,
+            merchant: parsed.merchant === parsed.upiId ? null : parsed.merchant,
+            upiId: parsed.upiId,
+            paymentMethod: parsed.upiId || /\bUPI\b/i.test(text) ? "upi" : /\bcard\b/i.test(text) ? "card" : undefined,
+            confidence: "high",
+            maskedText: "",
+          },
+        },
+      ],
+    });
   const result = saveQueue.then(run, run);
   saveQueue = result.catch(() => undefined);
   return result;
 }
 
-function reply(status: number, ok: boolean, message: string, expense: DbTransaction | null = null) {
+function reply(status: number, ok: boolean, message: string, expense: Expense | null = null) {
   return NextResponse.json({ ok, expense, message }, { status });
 }
 
@@ -93,15 +82,16 @@ export async function POST(req: Request) {
     const parsed = parseBankSms(text);
     if (parsed.kind === "ignored") return reply(200, true, IGNORED_MESSAGE[parsed.reason]);
 
-    const { expense, duplicate } = await saveShortcutExpense(userId, text.trim(), parsed, createdAt);
-    const amount = `₹${expense.amountInr.toLocaleString("en-IN")}`;
-    if (duplicate) return reply(200, true, `${amount} pehle se likha hai, tension mat le.`, expense);
+    const { saved } = await saveShortcutExpense(userId, text.trim(), parsed, createdAt);
+    const amount = `₹${parsed.amountInr.toLocaleString("en-IN")}`;
+    const expense = saved[0];
+    if (!expense) return reply(200, true, `${amount} pehle se likha hai, tension mat le.`);
     return reply(
       200,
       true,
-      parsed.merchant
-        ? `${amount} likh diya: ${parsed.merchant}. Bhai sab dekh raha hai.`
-        : `${amount} likh diya. Kahan udaya, app mein bata de.`,
+      expense.status === "needs_review"
+        ? `${amount} likh diya. Kahan udaya, app mein bata de.`
+        : `${amount} likh diya: ${expense.storeName}. Bhai sab dekh raha hai.`,
       expense
     );
   } catch (e) {

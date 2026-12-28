@@ -33,10 +33,10 @@ export class BudgetExhaustedError extends Error {
   }
 }
 
-// mytail: in-memory per-user sliding window (40 AI calls / 10 min per instance).
+// mytail: in-memory per-user sliding window (200 AI calls / 10 min per instance, far above real use).
 // Fine for hackathon traffic; move to Redis/Upstash if multi-instance abuse appears.
 const USER_WINDOW_MS = 10 * 60 * 1000;
-const USER_MAX_CALLS = 40;
+const USER_MAX_CALLS = 200;
 const userCallLog = new Map<string, number[]>();
 
 export function checkUserAiRateLimit(userId: string): boolean {
