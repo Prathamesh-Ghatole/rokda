@@ -32,6 +32,11 @@ const nextConfig: NextConfig = {
     "10.0.0.*",
     "*.getbb.app",
   ],
+  // Review builds open straight in the app: ROKDA_START=/home npx next build
+  async redirects() {
+    const start = process.env.ROKDA_START;
+    return start ? [{ source: "/", destination: start, permanent: false }] : [];
+  },
   async headers() {
     return [
       {
