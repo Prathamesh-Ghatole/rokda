@@ -47,10 +47,14 @@ function VoiceSheet({ onClose }: { onClose: () => void }) {
 export type VoiceResult =
   | { kind: "saved"; saved: RecentTransaction[]; heard: string }
   | { kind: "nothing"; heard: string }
+  | { kind: "handled"; heard: string }
   | { kind: "silent" | "blocked" | "signin" | "failed" | "offline"; heard?: undefined; message?: string };
 
-/** Records a ramble, sends it to Sarvam and saves what it finds. `onLevel` gets the live loudness, 0 to 1. */
-export function useVoiceLog(onLevel: (level: number) => void, onResult: (result: VoiceResult) => void) {
+/**
+ * Records a ramble, sends it to Sarvam and saves what it finds. `onLevel` gets the live loudness, 0 to 1.
+ * With `hear`, the words go there instead and nothing is saved.
+ */
+export function useVoiceLog(onLevel: (level: number) => void, onResult: (result: VoiceResult) => void, hear?: (text: string) => Promise<void>) {
   const { addExpenses } = useRokda();
   const [status, setStatus] = useState<Status>("idle");
   const stopRef = useRef<((send: boolean) => void) | null>(null);
@@ -68,6 +72,7 @@ export function useVoiceLog(onLevel: (level: number) => void, onResult: (result:
     setStatus("thinking");
     const form = new FormData();
     parts.forEach((p) => form.append("audio", p));
+    if (hear) form.append("only", "transcript");
     const ac = (abortRef.current = new AbortController());
     try {
       const res = await fetch("/api/voice", { method: "POST", body: form, signal: ac.signal });
@@ -75,10 +80,13 @@ export function useVoiceLog(onLevel: (level: number) => void, onResult: (result:
       if (res.status === 401) end({ kind: "signin" });
       else if (!res.ok) end({ kind: "failed", message: data.message });
       else if (!data.transcript) end({ kind: "silent" });
-      else if (!data.expenses?.length) end({ kind: "nothing", heard: data.transcript });
+      else if (hear) {
+        await hear(data.transcript);
+        if (!ac.signal.aborted) end({ kind: "handled", heard: data.transcript });
+      } else if (!data.expenses?.length) end({ kind: "nothing", heard: data.transcript });
       else end({ kind: "saved", saved: addExpenses(data.expenses, "voice"), heard: data.transcript });
     } catch (e) {
-      if ((e as Error).name !== "AbortError") end({ kind: "offline" });
+      if (!ac.signal.aborted) end({ kind: e instanceof TypeError ? "offline" : "failed" }); // fetch throws TypeError without a network
     }
   };
 

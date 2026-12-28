@@ -9,7 +9,7 @@ import { Rupee } from "@/components/Rupee";
 import { getStreakFlameState } from "@/lib/streak";
 import { useVoiceCapture, VoiceCaptureProvider } from "@/components/VoiceCapture";
 import BklPage from "./BklTab";
-import VasooliPage from "@/app/vasooli/page";
+import VasooliPage from "./VasooliTab";
 import NiveshPage from "./NiveshTab";
 import SettingsPage from "./SettingsTab";
 
