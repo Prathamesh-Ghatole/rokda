@@ -248,38 +248,39 @@ export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
           }}
         />
 
-        {/* Fallback to static demo bill when no camera stream. */}
-        {!liveMode && !imageMissing && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={BILL_IMAGE_URL}
-            alt=""
-            onError={() => setImageMissing(true)}
-            style={{
-              maxWidth: "100%",
-              maxHeight: "100%",
-              objectFit: "cover",
-              width: "100%",
-              height: "100%",
-            }}
-          />
-        )}
-
-        {!liveMode && imageMissing && (
+        {/* No camera available — clean dark viewfinder with a hint. We don't
+            render the demo bill image anymore (felt fake and misleading). On
+            desktop the shutter still submits the static demo image under the
+            hood for the scan flow, but the user never sees it. */}
+        {!liveMode && (
           <div
             style={{
-              color: "#fff",
+              color: "rgba(255,255,255,0.82)",
               textAlign: "center",
-              fontFamily: "var(--font-mono)",
-              fontSize: 11,
-              letterSpacing: "0.1em",
+              fontFamily: "var(--font-display, system-ui, sans-serif)",
               padding: 24,
-              opacity: 0.7,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 10,
             }}
           >
-            BILL KA IMAGE CHAHIYE
-            <div style={{ marginTop: 10, fontSize: 10, opacity: 0.6 }}>
-              public/demo/bill-on-table.jpg
+            <CameraIcon size={40} color="rgba(255,255,255,0.5)" />
+            <div style={{ fontSize: 15, fontWeight: 700 }}>
+              Bill ko frame mein le
+            </div>
+            <div
+              style={{
+                fontSize: 11,
+                opacity: 0.6,
+                fontFamily: "var(--font-mono)",
+                letterSpacing: "0.1em",
+                textTransform: "uppercase",
+                maxWidth: 240,
+                lineHeight: 1.5,
+              }}
+            >
+              Phone pe open kar · real camera milega
             </div>
           </div>
         )}
