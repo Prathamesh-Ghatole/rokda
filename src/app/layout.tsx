@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./rokda.css";
 import { RokdaProvider } from "@/lib/store";
 import { AppShell } from "@/components/AppShell";
 

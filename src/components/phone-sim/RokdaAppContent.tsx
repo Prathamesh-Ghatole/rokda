@@ -8,9 +8,9 @@ import { MascotAvatar, getBudgetMood } from "@/components/MascotAvatar";
 import { Rupee } from "@/components/Rupee";
 import { getStreakFlameState } from "@/lib/streak";
 import { useVoiceCapture, VoiceCaptureProvider } from "@/components/VoiceCapture";
-import BklPage from "@/app/bkl/page";
+import BklPage from "./BklTab";
 import VasooliPage from "@/app/vasooli/page";
-import NiveshPage from "@/app/nivesh/page";
+import NiveshPage from "./NiveshTab";
 import SettingsPage from "@/app/settings/page";
 
 type InnerRoute = "home" | "bkl" | "vasooli" | "nivesh" | "settings";
@@ -133,7 +133,7 @@ function PhoneRouteFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function HomeTab() {
+function HomeTab() {
   const { state, persona, t, triggerLivePopup, dismissDailyBanner } = useRokda();
   const { openVoice } = useVoiceCapture();
   const [wrappedOpen, setWrappedOpen] = useState(false);

@@ -37,7 +37,8 @@ export function InviteBell() {
     };
   }, [state.signedIn, state.userId]);
 
-  if (!state.signedIn || !state.userId) return null;
+  // Stays out of the way until someone invites you.
+  if (!open && !count) return null;
 
   const badgeText = count >= 10 ? "9+" : String(count);
 
@@ -47,38 +48,26 @@ export function InviteBell() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={count > 0 ? `${count} pending invites` : "Invites"}
-        style={{
-          position: "relative",
-          width: 22,
-          height: 22,
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "transparent",
-          border: "none",
-          cursor: "pointer",
-          padding: 0,
-          color: "var(--ink)",
-        }}
+        className="sq"
+        style={{ position: "relative" }}
       >
-        <Bell size={14} strokeWidth={2} />
+        <Bell size={24} strokeWidth={2} />
         {count > 0 && (
           <span
             aria-hidden="true"
             style={{
               position: "absolute",
-              top: -3,
-              right: -3,
-              width: 11,
-              height: 11,
+              top: 6,
+              right: 6,
+              width: 18,
+              height: 18,
               borderRadius: 999,
-              background: "var(--accent-sindoor)",
+              background: "#9c1458",
               color: "#ffffff",
-              fontSize: 8,
+              fontSize: 12,
               fontWeight: 800,
-              lineHeight: "11px",
+              lineHeight: "18px",
               textAlign: "center",
-              fontFamily: "var(--font-mono)",
             }}
           >
             {badgeText}

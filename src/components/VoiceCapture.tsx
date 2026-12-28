@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Mic, X } from "lucide-react";
 import { ExpenseRow } from "@/components/ExpenseRow";
 import type { ExpenseDraft } from "@/lib/expense";
-import { useRokda } from "@/lib/store";
+import { useRokda, type RecentTransaction } from "@/lib/store";
 
 const PART_MS = 25_000; // Saaras takes 30 seconds per request.
 const MAX_PARTS = 8;
@@ -44,19 +44,27 @@ function VoiceSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The mic button. Tap to talk, and the button itself becomes the live waveform. */
-export function VoiceBar({ autoStart = false, showSaved = false }: { autoStart?: boolean; showSaved?: boolean }) {
-  const { state, addExpenses } = useRokda();
+export type VoiceResult =
+  | { kind: "saved"; saved: RecentTransaction[]; heard: string }
+  | { kind: "nothing"; heard: string }
+  | { kind: "silent" | "blocked" | "signin" | "failed" | "offline"; heard?: undefined; message?: string };
+
+/** Records a ramble, sends it to Sarvam and saves what it finds. `onLevel` gets the live loudness, 0 to 1. */
+export function useVoiceLog(onLevel: (level: number) => void, onResult: (result: VoiceResult) => void) {
+  const { addExpenses } = useRokda();
   const [status, setStatus] = useState<Status>("idle");
-  const [message, setMessage] = useState("");
-  const [heard, setHeard] = useState("");
-  const [savedIds, setSavedIds] = useState<string[]>([]);
-  const barsRef = useRef<HTMLSpanElement>(null);
   const stopRef = useRef<((send: boolean) => void) | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const partsRef = useRef<Blob[]>([]);
   const aliveRef = useRef(true);
 
+  const end = (result: VoiceResult) => {
+    setStatus("idle");
+    onResult(result);
+  };
+
   const send = async (parts: Blob[]) => {
+    partsRef.current = parts;
     setStatus("thinking");
     const form = new FormData();
     parts.forEach((p) => form.append("audio", p));
@@ -64,41 +72,23 @@ export function VoiceBar({ autoStart = false, showSaved = false }: { autoStart?:
     try {
       const res = await fetch("/api/voice", { method: "POST", body: form, signal: ac.signal });
       const data = (await res.json()) as { transcript?: string; expenses?: ExpenseDraft[]; message?: string };
-      if (res.status === 401) setMessage("Pehle sign in kar, phir likhunga.");
-      else if (!res.ok) setMessage(data.message || "Likh nahi paaya. Ek baar phir bol.");
-      else if (!data.transcript) setMessage("Kuch sunai nahi diya. Mic ke paas aake bol.");
-      else if (!data.expenses?.length) {
-        setHeard(data.transcript);
-        setMessage("Isme koi kharcha nahi mila. Kya liya aur kitne ka, woh bata.");
-      } else {
-        const saved = addExpenses(data.expenses, "voice");
-        setSavedIds(saved.map((s) => s.id));
-        setHeard(data.transcript);
-        const asks = saved.filter((s) => s.status === "needs_review").length;
-        setMessage(
-          `${saved.length} ${saved.length === 1 ? "kharcha" : "kharche"} likh ${saved.length === 1 ? "diya" : "diye"}.` +
-            (asks ? ` ${asks} mein amount bata de.` : " Galat ho toh tap karke badal."),
-        );
-      }
+      if (res.status === 401) end({ kind: "signin" });
+      else if (!res.ok) end({ kind: "failed", message: data.message });
+      else if (!data.transcript) end({ kind: "silent" });
+      else if (!data.expenses?.length) end({ kind: "nothing", heard: data.transcript });
+      else end({ kind: "saved", saved: addExpenses(data.expenses, "voice"), heard: data.transcript });
     } catch (e) {
-      if ((e as Error).name === "AbortError") return;
-      setMessage("Internet nahi chal raha. Net check karke phir bol.");
+      if ((e as Error).name !== "AbortError") end({ kind: "offline" });
     }
-    setStatus("idle");
   };
 
   const start = async () => {
     setStatus("starting");
-    setMessage("");
-    setHeard("");
-    setSavedIds([]);
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch {
-      setMessage("Mic band hai. Settings mein Rokda ko mic ki permission de.");
-      setStatus("idle");
-      return;
+      return end({ kind: "blocked" });
     }
     if (!aliveRef.current) return stream.getTracks().forEach((t) => t.stop());
 
@@ -124,19 +114,15 @@ export function VoiceBar({ autoStart = false, showSaved = false }: { autoStart?:
     record();
 
     const audio = new AudioContext();
+    void audio.resume(); // iOS starts it paused after the permission prompt
     const analyser = audio.createAnalyser();
     analyser.fftSize = 1024;
     audio.createMediaStreamSource(stream).connect(analyser);
     const wave = new Uint8Array(analyser.fftSize);
-    const levels: number[] = Array(BARS).fill(0);
     const meter = window.setInterval(() => {
       analyser.getByteTimeDomainData(wave);
       const rms = Math.sqrt(wave.reduce((n, v) => n + (v - 128) ** 2, 0) / wave.length) / 128;
-      levels.push(Math.min(1, rms * 5));
-      levels.shift();
-      [...(barsRef.current?.children ?? [])].forEach((b, i) => {
-        (b as HTMLElement).style.transform = `scaleY(${0.14 + levels[i] * 0.86})`;
-      });
+      onLevel(Math.min(1, rms * 5));
     }, 60);
     const splitter = window.setInterval(() => {
       if (parts.length + 1 >= MAX_PARTS) stopRef.current?.(true);
@@ -155,16 +141,72 @@ export function VoiceBar({ autoStart = false, showSaved = false }: { autoStart?:
     setStatus("listening");
   };
 
+  const cancel = () => {
+    stopRef.current?.(false);
+    abortRef.current?.abort();
+    setStatus("idle");
+  };
+
   useEffect(() => {
     aliveRef.current = true;
-    // A timer lets React's development double-mount cancel the first start.
-    const t = autoStart ? window.setTimeout(() => void start(), 0) : undefined;
     return () => {
-      window.clearTimeout(t);
       aliveRef.current = false;
       stopRef.current?.(false);
       abortRef.current?.abort();
     };
+  }, []);
+
+  /** Sends the last recording again, so nobody has to repeat themselves after a network failure. */
+  const resend = () => void send(partsRef.current);
+  return { status, start: () => void start(), finish: () => stopRef.current?.(true), cancel, resend };
+}
+
+/** The mic button. Tap to talk, and the button itself becomes the live waveform. */
+export function VoiceBar({ autoStart = false, showSaved = false }: { autoStart?: boolean; showSaved?: boolean }) {
+  const { state } = useRokda();
+  const [message, setMessage] = useState("");
+  const [heard, setHeard] = useState("");
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const barsRef = useRef<HTMLSpanElement>(null);
+  const levelsRef = useRef<number[]>(Array(BARS).fill(0));
+
+  const voice = useVoiceLog(
+    (level) => {
+      levelsRef.current = [...levelsRef.current.slice(1), level];
+      [...(barsRef.current?.children ?? [])].forEach((b, i) => {
+        (b as HTMLElement).style.transform = `scaleY(${0.14 + levelsRef.current[i] * 0.86})`;
+      });
+    },
+    (r) => {
+      setHeard(r.heard ?? "");
+      if (r.kind === "blocked") setMessage("Mic band hai. Settings mein Rokda ko mic ki permission de.");
+      else if (r.kind === "signin") setMessage("Pehle sign in kar, phir likhunga.");
+      else if (r.kind === "failed") setMessage(r.message || "Likh nahi paaya. Ek baar phir bol.");
+      else if (r.kind === "offline") setMessage("Internet nahi chal raha. Net check karke phir bol.");
+      else if (r.kind === "silent") setMessage("Kuch sunai nahi diya. Mic ke paas aake bol.");
+      else if (r.kind === "nothing") setMessage("Isme koi kharcha nahi mila. Kya liya aur kitne ka, woh bata.");
+      else if (r.kind === "saved") {
+        setSavedIds(r.saved.map((s) => s.id));
+        const asks = r.saved.filter((s) => s.status === "needs_review").length;
+        setMessage(
+          `${r.saved.length} ${r.saved.length === 1 ? "kharcha" : "kharche"} likh ${r.saved.length === 1 ? "diya" : "diye"}.` +
+            (asks ? ` ${asks} mein amount bata de.` : " Galat ho toh tap karke badal."),
+        );
+      }
+    },
+  );
+  const { status } = voice;
+  const start = () => {
+    setMessage("");
+    setHeard("");
+    setSavedIds([]);
+    voice.start();
+  };
+
+  useEffect(() => {
+    // A timer lets React's development double-mount cancel the first start.
+    const t = autoStart ? window.setTimeout(start, 0) : undefined;
+    return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -185,7 +227,7 @@ export function VoiceBar({ autoStart = false, showSaved = false }: { autoStart?:
         type="button"
         className={`voice-bar-btn ${status}`}
         disabled={status === "starting" || status === "thinking"}
-        onClick={() => (status === "listening" ? stopRef.current?.(true) : void start())}
+        onClick={() => (status === "listening" ? voice.finish() : start())}
       >
         {status === "listening" ? (
           <>

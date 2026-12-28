@@ -1,13 +1,20 @@
-import { MascotAvatar } from "@/components/MascotAvatar";
+"use client";
 
+import { Meet } from "@/components/shell/Meet";
+import { TopBar, useShell } from "@/components/shell/Shell";
+import { monthKey, parts } from "@/lib/ledger-view";
+import { useRokda } from "@/lib/store";
+
+/** Coming soon. Until then it shows the money that could have been invested: this month's waste. */
 export default function NiveshPage() {
+  const { state } = useRokda();
+  const { t } = useShell();
+  const month = monthKey(new Date());
+  const wasted = parts(state.transactions.filter((tx) => monthKey(tx.createdAt) === month)).barbaad;
   return (
-    <section style={{ display: "grid", justifyItems: "center", gap: 10, padding: "56px 12px", textAlign: "center" }}>
-      <MascotAvatar mood="proud" size={120} />
-      <h1 style={{ fontSize: 26, lineHeight: 1.2 }}>Nivesh jald aa raha hai</h1>
-      <p style={{ fontSize: 15, lineHeight: 1.5, color: "var(--ink-2)", maxWidth: 280 }}>
-        Pehle paisa bachana seekh. Phir bachat ko kaam pe lagayenge.
-      </p>
-    </section>
+    <>
+      <TopBar title={t.nav[3]} />
+      <Meet number={wasted ? { amount: wasted, cut: "barbaad", label: t.seeWasted, href: "/bkl?mark=barbaad" } : null} line={wasted ? t.ns : t.ns0} wideLine={wasted ? t.barbaad : ""} />
+    </>
   );
 }

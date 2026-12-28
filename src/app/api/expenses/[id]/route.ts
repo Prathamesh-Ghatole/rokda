@@ -51,6 +51,7 @@ export async function PATCH(
     }
     if (body.mark === "vasool" || body.mark === "barbaad" || body.mark === null) patch.mark = body.mark;
     if (body.status && ALLOWED_STATUS.has(body.status)) patch.status = body.status;
+    if (typeof body.occurredAt === "string" && !Number.isNaN(Date.parse(body.occurredAt))) patch.occurredAt = body.occurredAt;
     if (body.question !== undefined) patch.question = sanitizePromptInput(body.question, 160);
 
     // User's correction always wins and updates saved store memory for future tagging

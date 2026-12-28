@@ -1,16 +1,13 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, BookOpen, IndianRupee, Sprout, User, Volume2, VolumeX, X } from "lucide-react";
+import { Volume2, VolumeX, X } from "lucide-react";
 import { useRokda } from "@/lib/store";
 import { MascotAvatar } from "./MascotAvatar";
-import { NoteGaddiIcon } from "./NoteGaddiIcon";
 import { OnboardingGate } from "./OnboardingGate";
 import { IncomingCallOverlay } from "./IncomingCallOverlay";
-import { VoiceCaptureProvider } from "./VoiceCapture";
-import { InviteBell } from "./InviteBell";
+import { Shell } from "./shell/Shell";
 
 async function initNativeShell() {
   if (typeof window === "undefined") return;
@@ -30,8 +27,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const {
     state,
+    hydrated,
     persona,
-    t,
     popup,
     dismissPopup,
     recordBackOut,
@@ -128,6 +125,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
+  // Saved data loads after the first paint. Waiting avoids flashing sign-in at people who already did it.
+  if (!hydrated) return <div className="rk" />;
+
   if (!state.onboarded) {
     return (
       <div className="app-shell">
@@ -139,101 +139,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <VoiceCaptureProvider>
-    <div
-      className="app-shell"
-      style={{
-        position: "relative",
-        paddingLeft: "env(safe-area-inset-left)",
-        paddingRight: "env(safe-area-inset-right)",
-      }}
-    >
-      <header
-        className="topbar"
-        style={{
-          paddingTop: "calc(env(safe-area-inset-top) + 10px)",
-        }}
-      >
-        <Link href="/home" className="brand-mark">
-          <NoteGaddiIcon size={24} />
-          {t.brand}
-        </Link>
-
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-          <InviteBell />
-          <Link
-            href="/settings"
-            aria-label="Profile"
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: "50%",
-              background: state.userAvatarUrl ? "transparent" : "var(--accent-emerald)",
-              color: "#ffffff",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              overflow: "hidden",
-              border: "1.5px solid var(--ink)",
-              fontFamily: "var(--font-display)",
-              fontWeight: 800,
-              fontSize: 13,
-              textDecoration: "none",
-              flexShrink: 0,
-            }}
-          >
-            {state.signedIn && state.userAvatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={state.userAvatarUrl}
-                alt=""
-                style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                referrerPolicy="no-referrer"
-              />
-            ) : state.signedIn && state.userName ? (
-              state.userName.trim().charAt(0).toUpperCase()
-            ) : (
-              <User size={14} />
-            )}
-          </Link>
-        </div>
-      </header>
-
-      <main className="page-body">{children}</main>
-
-      <nav
-        className="bottom-nav"
-        aria-label="Primary Navigation"
-        style={{
-          paddingBottom: "calc(env(safe-area-inset-bottom) + 10px)",
-        }}
-      >
-        <Link href="/home" className={`nav-item ${pathname === "/home" ? "active" : ""}`}>
-          <Home size={18} strokeWidth={pathname === "/home" ? 2.6 : 2} />
-          <span>{t.navHome}</span>
-        </Link>
-        <Link href="/bkl" className={`nav-item ${pathname === "/bkl" ? "active" : ""}`}>
-          <BookOpen size={18} strokeWidth={pathname === "/bkl" ? 2.6 : 2} />
-          <span>{t.navBkl}</span>
-        </Link>
-        <Link href="/vasooli" className={`nav-item ${pathname === "/vasooli" ? "active" : ""}`}>
-          <IndianRupee size={18} strokeWidth={pathname === "/vasooli" ? 2.6 : 2} />
-          <span>{t.navVasooli}</span>
-        </Link>
-        <Link href="/nivesh" className={`nav-item ${pathname === "/nivesh" ? "active" : ""}`}>
-          <Sprout size={18} strokeWidth={pathname === "/nivesh" ? 2.6 : 2} />
-          <span>Nivesh</span>
-        </Link>
-      </nav>
+    <>
+      <Shell>{children}</Shell>
 
       {popup && popup.open && (
         <div
           className="bhai-popup step-in"
           style={{
-            position: "absolute",
+            position: "fixed",
             top: "calc(env(safe-area-inset-top) + 14px)",
             left: 12,
             right: 12,
+            maxWidth: 480,
+            margin: "0 auto",
             zIndex: 60,
           }}
         >
@@ -401,7 +319,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <IncomingCallOverlay />
-    </div>
-    </VoiceCaptureProvider>
+    </>
   );
 }
