@@ -3,7 +3,7 @@ import {
   classifySpendWithPrism,
   generateMemeRoast,
   generateOneLinerRoast,
-  translateWithMayura,
+  sayInLanguage,
   type AgeGroup,
   type SlangStyle,
 } from "@/lib/sarvam";
@@ -113,7 +113,7 @@ export async function POST(req: Request) {
       // Translation is another Sarvam call: check + charge.
       try {
         await checkBudget("reasoning_105b");
-        line = await translateWithMayura({ input: line, targetLanguageCode: langCode });
+        line = await sayInLanguage(line, langCode);
         await chargeBudget("reasoning_105b");
       } catch (e) {
         if (e instanceof BudgetExhaustedError) {
