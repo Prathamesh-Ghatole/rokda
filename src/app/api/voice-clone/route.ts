@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { createClonedVoice, transcribeConfession } from "@/lib/sarvam";
+import { createClonedVoice, deleteClonedVoice, transcribeConfession } from "@/lib/sarvam";
 import { AuthError, requireUser } from "@/lib/requireUser";
 import { sanitizePromptInput } from "@/lib/sanitize";
 import { normalizeVoiceCaller } from "@/lib/expense";
-import { saveUserClonedVoice } from "@/lib/firestoreStore";
+import { getUserClonedVoice, removeUserClonedVoice, saveUserClonedVoice } from "@/lib/firestoreStore";
 import {
   BudgetExhaustedError,
   budgetExhaustedBody,
@@ -88,7 +88,7 @@ export async function POST(req: Request) {
     const lowerTranscript = transcript.toLowerCase();
     const expectedWords = expectedText
       .toLowerCase()
-      .replace(/[^a-z0-9\u0900-\u097f\s]/g, " ")
+      .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
       .split(/\s+/)
       .filter((w) => w.length >= 4);
 
@@ -112,12 +112,14 @@ export async function POST(req: Request) {
       filename,
       name,
       language,
-      gender: caller === "papa" ? "male" : "female",
+      gender: caller === "papa" ? "male" : caller === "mummy" || caller === "dadi" ? "female" : undefined,
     });
     await chargeBudget("voice_clone");
 
+    const previous = await getUserClonedVoice(userId, caller);
     // Persist one voice per caller (mummy, papa, dadi, partner, friend) in Firestore
     const clonedVoices = await saveUserClonedVoice(userId, caller, result.voiceId);
+    if (previous) await deleteClonedVoice(previous).catch((e) => console.warn("old voice not deleted:", e));
 
     return NextResponse.json({
       ok: true,
@@ -132,6 +134,22 @@ export async function POST(req: Request) {
     if (err instanceof BudgetExhaustedError)
       return NextResponse.json(budgetExhaustedBody(err), { status: 429 });
     console.error("voice-clone error:", err);
+    return NextResponse.json({ error: "operation_failed" }, { status: 500 });
+  }
+}
+
+/** Forget one caller's voice, here and at Sarvam. */
+export async function DELETE(req: Request) {
+  try {
+    const userId = await requireUser();
+    const caller = normalizeVoiceCaller(new URL(req.url).searchParams.get("caller"));
+    const voiceId = await getUserClonedVoice(userId, caller);
+    if (voiceId) await deleteClonedVoice(voiceId);
+    await removeUserClonedVoice(userId, caller);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    if (err instanceof AuthError) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    console.error("voice delete error:", err);
     return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }
 }

@@ -11,6 +11,7 @@ import { getCopy, LANGS } from "@/lib/copy";
 import { shareInvite } from "@/lib/invite";
 import { inr } from "@/lib/ledger-view";
 import { getPersona, PERSONAS } from "@/lib/personas";
+import { VOICE_CALLER_KEYS } from "@/lib/expense";
 import { useRokda } from "@/lib/store";
 
 const APPS = ["GPay", "PhonePe", "Paytm", "Swiggy", "Zomato", "Zepto", "Blinkit", "Amazon", "Flipkart", "Myntra"];
@@ -91,7 +92,6 @@ export default function SettingsPage() {
   };
 
   const demo = /^(john\.doe[+@]|demo_)/.test(state.userEmail);
-  const slot = /papa|dad|baba|pitaji/i.test(state.customCallerName) ? "papa" : "mummy";
   const invite = async () => {
     const result = await shareInvite(state.userHandle);
     if (result) say(result === "copied" ? t.copied : result, "happy");
@@ -216,13 +216,23 @@ export default function SettingsPage() {
             </>
           )}
         </Fold>
-        <Fold label={t.ghar} value={state.gharWaliEnabled ? state.customCallerName || "Mummy" : t.off}>
+        <Fold label={t.ghar} value={state.gharWaliEnabled ? state.customCallerName || t.callers[state.caller] : t.off}>
           <Switch label={t.on} name={t.ghar} on={state.gharWaliEnabled} onChange={r.setGharWaliEnabled} />
           {state.gharWaliEnabled && (
             <>
+              <div role="group" aria-label={t.caller}>
+                <p className="q">{t.caller}</p>
+                <div className="wrap">
+                  {VOICE_CALLER_KEYS.map((c) => (
+                    <button key={c} type="button" className="chip" aria-pressed={state.caller === c} onClick={() => r.setCaller(c)}>
+                      {t.callers[c]}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <label>
-                <span className="q">{t.caller}</span>
-                <input type="text" maxLength={24} value={state.customCallerName} onChange={(e) => r.setCustomCallerName(e.target.value)} placeholder="Mummy" />
+                <span className="q">{t.callerName}</span>
+                <input type="text" maxLength={24} value={state.customCallerName} onChange={(e) => r.setCustomCallerName(e.target.value)} placeholder={t.callers[state.caller]} />
               </label>
               <button type="button" className="btn soft" onClick={r.triggerTestGharWaliCall}>
                 {t.testCall}
@@ -232,7 +242,7 @@ export default function SettingsPage() {
                   <span className="q">{t.nick}</span>
                   <input type="text" maxLength={24} value={state.gharWaliNickname} onChange={(e) => r.setGharWaliProfile(e.target.value, state.gharWaliCatchphrase)} />
                 </label>
-                <VoiceTrainer key={slot} slot={slot} />
+                <VoiceTrainer key={state.caller} slot={state.caller} />
               </Fold>
             </>
           )}

@@ -60,7 +60,6 @@ export interface IncomingCallState {
   mood: GharWaliMood;
   lineId: string;
   text: string;
-  audioUrl?: string;
   audioBase64?: string | null;
   mimeType?: string;
   isTest: boolean;
@@ -98,8 +97,9 @@ export interface RokdaState {
   gharWaliEnabled: boolean;
   gharWaliTestSeen: boolean;
   gharWaliLastFiredByApp: Record<string, number>;
-  mummyVoiceId?: string;
-  papaVoiceId?: string;
+  /** Who phones, and which callers have recorded their own voice. */
+  caller: GharWaliCaller;
+  voices: GharWaliCaller[];
   customCallerName: string;
   gharWaliNickname: string;
   gharWaliCatchphrase: string;
@@ -136,10 +136,12 @@ const DEFAULT_STATE: RokdaState = {
   appLang: "hinglish",
   nudgesPaused: false,
   voiceRoastsEnabled: true,
-  gharWaliEnabled: false,
+  gharWaliEnabled: true,
   gharWaliTestSeen: false,
   gharWaliLastFiredByApp: {},
-  customCallerName: "Mummy",
+  caller: "mummy",
+  voices: [],
+  customCallerName: "",
   gharWaliNickname: "Bittu",
   gharWaliCatchphrase: "Paisa bachaooo Bittuuuuu, rukh abhi tere papa ko batati hu",
   callsFired: 0,
@@ -152,7 +154,7 @@ const DEFAULT_STATE: RokdaState = {
   weeklyBudgetInr: 1500,
   skippedCount: 9,
   streakDays: 4,
-  goalName: "Goa Trip Goal",
+  goalName: "Goa trip",
   goalTargetInr: 7500,
   goalAmountInr: 0,
   habits: [
@@ -260,8 +262,8 @@ const PII_FIELDS = [
   "ageGroup",
   "profession",
   "friends",
-  "mummyVoiceId",
-  "papaVoiceId",
+  "caller",
+  "voices",
   "customCallerName",
   "gharWaliNickname",
   "gharWaliCatchphrase",
@@ -334,8 +336,8 @@ interface RokdaContextValue {
   setGharWaliEnabled: (enabled: boolean) => void;
   setCustomCallerName: (name: string) => void;
   setGharWaliProfile: (nickname: string, catchphrase: string) => void;
-  saveCustomParentVoice: (caller: GharWaliCaller, voiceId: string) => void;
-  clearCustomParentVoice: (caller: GharWaliCaller) => void;
+  setCaller: (caller: GharWaliCaller) => void;
+  setVoiceRecorded: (caller: GharWaliCaller, recorded: boolean) => void;
   triggerTestGharWaliCall: () => void;
   handlePopupPayAnyway: () => void;
   acceptIncomingCall: () => void;
@@ -482,6 +484,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
                   userEmail: data.user.email,
                   userHandle: data.user.handle,
                   userAvatarUrl: data.user.avatarUrl,
+                  voices: Object.keys(data.clonedVoices ?? {}) as GharWaliCaller[],
                 }
               : {}),
             ...freshUserDefaults,
@@ -971,17 +974,11 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const setGharWaliProfile = (gharWaliNickname: string, gharWaliCatchphrase: string) =>
     setState((prev) => ({ ...prev, gharWaliNickname, gharWaliCatchphrase }));
 
-  const saveCustomParentVoice = (caller: GharWaliCaller, voiceId: string) =>
-    setState((prev) => ({
-      ...prev,
-      ...(caller === "mummy" ? { mummyVoiceId: voiceId } : { papaVoiceId: voiceId }),
-    }));
+  /** A new caller starts with their usual name; a typed name belonged to the last one. */
+  const setCaller = (caller: GharWaliCaller) => setState((prev) => ({ ...prev, caller, customCallerName: "" }));
 
-  const clearCustomParentVoice = (caller: GharWaliCaller) =>
-    setState((prev) => ({
-      ...prev,
-      ...(caller === "mummy" ? { mummyVoiceId: undefined } : { papaVoiceId: undefined }),
-    }));
+  const setVoiceRecorded = (caller: GharWaliCaller, recorded: boolean) =>
+    setState((prev) => ({ ...prev, voices: [...prev.voices.filter((v) => v !== caller), ...(recorded ? [caller] : [])] }));
 
   const launchIncomingCall = async (opts: {
     caller: GharWaliCaller;
@@ -994,27 +991,18 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     amountInr: number;
     reason: string;
   }) => {
-    const trainedVoiceId = opts.caller === "mummy" ? state.mummyVoiceId : state.papaVoiceId;
-    const instantDemoAudioUrl = opts.isTest
-      ? "/audio/incoming-call/test-call.mp3"
-      : opts.caller === "mummy"
-        ? "/audio/landing-mummy-call.mp3"
-        : "/audio/incoming-call/test-call.mp3";
-    const displayName = (opts.callerDisplayName || state.customCallerName || (opts.caller === "papa" ? "Papa" : "Mummy")).trim();
-
     setIncomingCall({
       open: true,
       caller: opts.caller,
-      callerDisplayName: displayName,
+      callerDisplayName: (opts.callerDisplayName ?? state.customCallerName).trim(),
       mood: opts.mood,
       lineId: opts.lineId,
       text: opts.fallbackText,
-      audioUrl: trainedVoiceId ? undefined : instantDemoAudioUrl,
       audioBase64: null,
       isTest: opts.isTest,
       appName: opts.appName,
       amountInr: opts.amountInr,
-      loadingLiveAudio: Boolean(trainedVoiceId),
+      loadingLiveAudio: true,
     });
 
     setState((prev) => ({
@@ -1027,75 +1015,54 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
           : prev.gharWaliLastFiredByApp,
     }));
 
-    // If user trained their own Mummy/Papa voice, generate live reasoning-aware line + cloned audio
-    if (trainedVoiceId) {
-      try {
-        const weeklySpentInr = weekSpendInr(state.transactions);
-        const res = await fetch("/api/ghar-wali-call", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            voiceId: trainedVoiceId,
-            caller: opts.caller,
-            mood: opts.mood,
-            fallbackText: opts.fallbackText,
-            useExactText: opts.isTest,
-            nickname: state.gharWaliNickname,
-            catchphrase: state.gharWaliCatchphrase,
-            appName: opts.appName,
-            amountInr: opts.amountInr,
-            weeklySpentInr,
-            weeklyBudgetInr: state.weeklyBudgetInr || 1500,
-            goalName: state.goalName,
-            goalTargetInr: state.goalTargetInr,
-            savedInr: state.savedInr,
-            reason: opts.reason,
-            langCode: persona.langCode,
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setIncomingCall((curr) =>
-            curr && curr.open
-              ? {
-                  ...curr,
-                  text: data.line || curr.text,
-                  audioBase64: data.audioBase64 || null,
-                  mimeType: data.mimeType || "audio/wav",
-                  loadingLiveAudio: false,
-                }
-              : curr
-          );
-          return;
-        }
-      } catch {
-        // Offline or network error: keep subtitle-only call theater running cleanly
+    // The line and the voice are made while the phone rings.
+    try {
+      const res = await fetch("/api/ghar-wali-call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          caller: opts.caller,
+          fallbackText: opts.fallbackText,
+          nickname: state.gharWaliNickname,
+          appName: opts.appName,
+          amountInr: opts.amountInr,
+          weeklySpentInr: weekSpendInr(state.transactions),
+          weeklyBudgetInr: state.weeklyBudgetInr,
+          goalName: state.goalName,
+          appLang: state.appLang,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setIncomingCall((curr) =>
+          curr?.open
+            ? { ...curr, text: data.line || curr.text, audioBase64: data.audioBase64, mimeType: data.mimeType, loadingLiveAudio: false }
+            : curr
+        );
+        return;
       }
-      setIncomingCall((curr) => (curr ? { ...curr, loadingLiveAudio: false } : curr));
+    } catch {
+      // Offline: the call still rings and shows its line as text.
     }
+    setIncomingCall((curr) => curr && { ...curr, loadingLiveAudio: false });
   };
 
-  const triggerTestGharWaliCall = () => {
-    const displayName = state.customCallerName.trim() || "Papa";
-    const isPapaLike = /papa|dad|baba|pitaji/i.test(displayName);
-    const caller: GharWaliCaller = isPapaLike ? "papa" : "mummy";
-    launchIncomingCall({
-      caller,
-      callerDisplayName: displayName,
-      mood: caller === "papa" ? "angry" : "concerned",
-      lineId: GHAR_WALI_TEST_LINE.lineId,
-      fallbackText: GHAR_WALI_TEST_LINE.text,
+  const triggerTestGharWaliCall = () =>
+    void launchIncomingCall({
+      caller: state.caller,
+      mood: "concerned",
+      lineId: "test-call",
+      fallbackText: "",
       isTest: true,
-      appName: "Test Call",
-      amountInr: 0,
-      reason: "settings_test_primer",
+      appName: "Zomato",
+      amountInr: 349,
+      reason: "settings_test",
     });
-  };
 
   /**
    * Escalation-only trigger guard when user taps "Phir Bhi Dunga" on a pre-spend popup:
-   * Fires ONLY when (a) active, (b) Settings test-call seen,
-   * (c) vice-router escalation matched, (d) not fired in last 30m for same app.
+   * Fires ONLY when (a) active, (b) vice-router escalation matched,
+   * (c) not fired in last 30m for same app.
    */
   const handlePopupPayAnyway = () => {
     if (!popup) return;
@@ -1126,17 +1093,16 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
     if (
       isGharWaliAwazActive() &&
-      state.gharWaliTestSeen &&
       routed.matchedEscalation &&
       !withinCooldown
     ) {
       const savedPopup = popup;
       dismissPopup();
       launchIncomingCall({
-        caller: routed.caller,
+        caller: state.caller,
         mood: routed.mood,
         lineId: routed.line.lineId,
-        fallbackText: routed.line.text,
+        fallbackText: "",
         isTest: false,
         appName: savedPopup.appName,
         amountInr: savedPopup.amountInr,
@@ -1290,8 +1256,8 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
         setGharWaliEnabled,
         setCustomCallerName,
         setGharWaliProfile,
-        saveCustomParentVoice,
-        clearCustomParentVoice,
+        setCaller,
+        setVoiceRecorded,
         triggerTestGharWaliCall,
         handlePopupPayAnyway,
         acceptIncomingCall,

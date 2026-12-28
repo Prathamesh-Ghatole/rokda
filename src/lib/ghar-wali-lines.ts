@@ -1,4 +1,6 @@
-export type GharWaliCaller = "mummy" | "papa";
+import type { VoiceCallerKey } from "./expense";
+
+export type GharWaliCaller = VoiceCallerKey;
 export type GharWaliMood = "concerned" | "angry";
 
 export interface GharWaliLine {

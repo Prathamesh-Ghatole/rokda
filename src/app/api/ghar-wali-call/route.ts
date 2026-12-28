@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
-import { generateGharWaliCallLine, synthesizeWithClonedVoice } from "@/lib/sarvam";
+import { generateGharWaliCallLine, sayInLanguage, synthesizeRoastWithBulbul, synthesizeWithClonedVoice } from "@/lib/sarvam";
 import { AuthError, requireUser } from "@/lib/requireUser";
 import { sanitizePromptInput } from "@/lib/sanitize";
-import { normalizeVoiceCaller } from "@/lib/expense";
+import { normalizeVoiceCaller, type VoiceCallerKey } from "@/lib/expense";
 import { getUserClonedVoice } from "@/lib/firestoreStore";
-import {
-  BudgetExhaustedError,
-  budgetExhaustedBody,
-  chargeBudget,
-  checkBudget,
-} from "@/lib/sarvamBudget";
+import { BudgetExhaustedError, budgetExhaustedBody, chargeBudget, checkBudget } from "@/lib/sarvamBudget";
 
+/** Sarvam's own voices, for callers who have not recorded theirs. */
+const STOCK_VOICE: Record<VoiceCallerKey, string> = { mummy: "priya", papa: "aditya", dadi: "priya", partner: "priya", friend: "aditya" };
+const rupees = (v: unknown) => Math.min(Math.max(Math.round(Number(v) || 0), 0), 10_000_000);
+
+/** What the caller says about this spend, spoken in their own voice if they recorded one. */
 export async function POST(req: Request) {
   try {
     const userId = await requireUser();
@@ -18,76 +18,55 @@ export async function POST(req: Request) {
     await checkBudget("bulbul_tts", userId);
 
     const body = await req.json();
-    const callerKey = normalizeVoiceCaller(body.caller);
-    const promptCaller: "mummy" | "papa" = callerKey === "papa" ? "papa" : "mummy";
-    const mood = body.mood === "angry" ? "angry" : "concerned";
-    const fallbackText = sanitizePromptInput(body.fallbackText, 400);
-    const nickname = sanitizePromptInput(body.nickname, 40);
-    const catchphrase = sanitizePromptInput(body.catchphrase, 40);
-    const appName = sanitizePromptInput(body.appName, 40);
-    const goalName = sanitizePromptInput(body.goalName, 40);
-    const reason = sanitizePromptInput(body.reason, 40) || "impulse_spend";
-    const langCode = sanitizePromptInput(body.langCode, 10) || "hi-IN";
+    const caller = normalizeVoiceCaller(body.caller);
+    const appLang = sanitizePromptInput(body.appLang, 10);
+    const langCode = /^[a-z]{2}-IN$/.test(appLang) && appLang !== "en-IN" ? appLang : "hi-IN";
 
-    // IDOR-safe: look up the signed-in user's saved voice_id for this caller from Firestore
-    const voiceId = (await getUserClonedVoice(userId, callerKey)) || "";
-
-    let line = fallbackText;
-    if (!body.useExactText) {
-      try {
-        line = await generateGharWaliCallLine({
-          caller: promptCaller,
-          mood,
-          nickname: nickname || undefined,
-          catchphrase: catchphrase || undefined,
-          appName: appName || undefined,
-          amountInr: Number(body.amountInr || 0),
-          weeklySpentInr: Number(body.weeklySpentInr || 0),
-          weeklyBudgetInr: Number(body.weeklyBudgetInr || 1500),
-          goalName: goalName || undefined,
-          goalTargetInr: Number(body.goalTargetInr || 0),
-          savedInr: Number(body.savedInr || 0),
-          reason,
-        });
-        await chargeBudget("reasoning_105b");
-      } catch (err) {
-        if (err instanceof BudgetExhaustedError) throw err;
-        console.warn("ghar-wali-call line fallback:", err);
-        line = fallbackText || "Paisa bachaooo beta, rukh abhi ghar pe batati hu!";
-      }
+    // The signed-in user's own voices only. The client never sends a voice id.
+    const voice = getUserClonedVoice(userId, caller);
+    let line: string;
+    try {
+      line = await generateGharWaliCallLine({
+        caller,
+        nickname: sanitizePromptInput(body.nickname, 40),
+        catchphrase: sanitizePromptInput(body.catchphrase, 40),
+        appName: sanitizePromptInput(body.appName, 40),
+        amountInr: rupees(body.amountInr),
+        weeklySpentInr: rupees(body.weeklySpentInr),
+        weeklyBudgetInr: rupees(body.weeklyBudgetInr),
+        goalName: sanitizePromptInput(body.goalName, 40),
+      });
+      await chargeBudget("reasoning_105b");
+    } catch (err) {
+      if (err instanceof BudgetExhaustedError) throw err;
+      console.warn("call line fallback:", err);
+      line = sanitizePromptInput(body.fallbackText, 200) || "Beta, paise bachao. Ye baad mein bhi le sakte ho.";
     }
 
-    let audioBase64: string | null = null;
-    let mimeType = "audio/wav";
-    if (voiceId) {
-      try {
-        const audio = await synthesizeWithClonedVoice({
-          voiceId,
-          text: line,
-          langCode,
-        });
-        audioBase64 = audio.audioBase64;
-        mimeType = audio.mimeType;
-        await chargeBudget("bulbul_tts");
-      } catch (err) {
-        if (err instanceof BudgetExhaustedError) throw err;
-        console.warn("ghar-wali-call tts fallback:", err);
-        audioBase64 = null;
-      }
+    // Both voices need the language's own script; Hinglish readers still see English letters.
+    const spoken = await sayInLanguage(line, langCode);
+    const voiceId = await voice;
+    let audio: { audioBase64: string; mimeType: string } | null = null;
+    try {
+      audio = voiceId
+        ? await synthesizeWithClonedVoice({ voiceId, text: spoken, langCode })
+        : await synthesizeRoastWithBulbul({ text: spoken, langCode, speaker: STOCK_VOICE[caller] });
+      await chargeBudget("bulbul_tts");
+    } catch (err) {
+      if (err instanceof BudgetExhaustedError) throw err;
+      console.warn("call audio failed:", err);
     }
 
     return NextResponse.json({
-      line,
-      caller: callerKey,
-      audioBase64,
-      mimeType,
-      source: audioBase64 ? "live_cloned_voice" : "subtitle_only",
+      line: appLang === langCode ? spoken : line,
+      caller,
+      audioBase64: audio?.audioBase64 ?? null,
+      mimeType: audio?.mimeType,
+      source: !audio ? "subtitle_only" : voiceId ? "cloned_voice" : "stock_voice",
     });
   } catch (err) {
-    if (err instanceof AuthError)
-      return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
-    if (err instanceof BudgetExhaustedError)
-      return NextResponse.json(budgetExhaustedBody(err), { status: 429 });
+    if (err instanceof AuthError) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    if (err instanceof BudgetExhaustedError) return NextResponse.json(budgetExhaustedBody(err), { status: 429 });
     console.error("ghar-wali-call error:", err);
     return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }

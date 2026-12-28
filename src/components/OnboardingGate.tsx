@@ -58,7 +58,7 @@ const JOHN_DOE_ENABLED = true;
 
 function SignInStep() {
   const pathname = usePathname();
-  const nextPath = pathname && pathname !== "/" ? pathname : "/app";
+  const nextPath = pathname && pathname !== "/" ? pathname : "/home";
   const href = `/api/auth/google?next=${encodeURIComponent(nextPath)}`;
   const { loginAsJohnDoe } = useRokda();
 

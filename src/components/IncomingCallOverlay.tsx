@@ -6,6 +6,7 @@ import { startPhoneRingtone, stopPhoneRingtone } from "@/lib/ringtone";
 import { Icon } from "./shell/art";
 import { useShell } from "./shell/Shell";
 
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 const RING_VIBRATION_PATTERN = [800, 400, 800, 400, 800, 400, 800, 400, 800, 400];
 
 function formatCallTime(sec: number): string {
@@ -25,16 +26,6 @@ export function IncomingCallOverlay() {
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const endTimerRef = useRef<number | null>(null);
 
-  // Preload demo MP3s on mount so Test Call & Demo play at 0ms latency
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    ["/audio/incoming-call/test-call.mp3", "/audio/landing-mummy-call.mp3"].forEach((url) => {
-      const a = new Audio(url);
-      a.preload = "auto";
-      a.load();
-    });
-  }, []);
-
   const stopMedia = () => {
     stopPhoneRingtone();
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
@@ -45,6 +36,7 @@ export function IncomingCallOverlay() {
       endTimerRef.current = null;
     }
     if (audioElRef.current) {
+      audioElRef.current.onended = audioElRef.current.onerror = null;
       audioElRef.current.pause();
       audioElRef.current.src = "";
       audioElRef.current = null;
@@ -106,14 +98,12 @@ export function IncomingCallOverlay() {
     };
   }, [incomingCall?.open, incomingCall?.text, phase]);
 
-  // Play cloned audio or preloaded MP3 directly so audio starts at 0ms with zero muted-AudioContext traps
+  // The audio may arrive after the call is picked up, so it plays in the player that the tap unlocked.
   useEffect(() => {
     if (!incomingCall?.open || phase !== "in_call") return;
     if (incomingCall.loadingLiveAudio) return;
 
-    const src = incomingCall.audioBase64
-      ? `data:${incomingCall.mimeType || "audio/wav"};base64,${incomingCall.audioBase64}`
-      : incomingCall.audioUrl || "";
+    const src = incomingCall.audioBase64 ? `data:${incomingCall.mimeType};base64,${incomingCall.audioBase64}` : "";
 
     const scheduleSubtitleOnlyEnd = () => {
       const readMs = Math.max(4800, incomingCall.text.length * 65);
@@ -128,9 +118,10 @@ export function IncomingCallOverlay() {
       return;
     }
 
-    const audio = new Audio(src);
-    audio.preload = "auto";
+    const audio = audioElRef.current ?? new Audio();
     audioElRef.current = audio;
+    audio.src = src;
+    audio.muted = muted;
 
     audio.onended = () => {
       endTimerRef.current = window.setTimeout(() => {
@@ -152,17 +143,21 @@ export function IncomingCallOverlay() {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [incomingCall?.open, incomingCall?.audioBase64, incomingCall?.audioUrl, incomingCall?.loadingLiveAudio, phase]);
+  }, [incomingCall?.open, incomingCall?.audioBase64, incomingCall?.loadingLiveAudio, phase]);
 
   if (!incomingCall?.open) return null;
 
-  const caller = incomingCall.callerDisplayName || (incomingCall.caller === "papa" ? "Papa" : "Mummy");
+  const caller = incomingCall.callerDisplayName || t.callers[incomingCall.caller];
 
   const handleAccept = () => {
     stopPhoneRingtone();
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
       navigator.vibrate(0);
     }
+    // Safari only lets a player start later if this tap started it once.
+    const player = new Audio(SILENCE);
+    player.play().catch(() => {});
+    audioElRef.current = player;
     acceptIncomingCall();
     setPhase("in_call");
   };

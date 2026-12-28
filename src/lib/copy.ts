@@ -110,6 +110,11 @@ const HING = {
   learned: "Awaaz aa gayi. Call karke dekho.",
   unclear: "Awaaz saaf nahi aayi. Phir se.",
   forget: "Ye awaaz hatao",
+  forgot: "Awaaz hata di.",
+  callers: { mummy: "Mummy", papa: "Papa", dadi: "Dadi", partner: "Partner", friend: "Best friend" },
+  callerName: "Phone pe kya naam aaye?",
+  script: (nick: string) =>
+    `${nick || "Beta"}, ye har roz Swiggy aur Zepto pe paisa kyun uda rahe ho? Ghar mein dal chawal bana hai, phir bhi bahar se mangwana hai! Abhi woh app band karo, hisaab baad mein karenge.`,
   invite: "Dost ko bulao",
   copied: "Link copy ho gaya.",
   rest: "Baaki",
@@ -196,6 +201,8 @@ const HING = {
   vBy: "Rokda se banaya",
   vMe: "Main",
   vGone: "Ye hisaab nahi mila.",
+  vNo: "Rehne do",
+  vScanName: "Bill",
 };
 export type Copy = typeof HING;
 
@@ -306,6 +313,11 @@ const HI: Copy = {
   learned: "आवाज़ आ गई। कॉल करके देखो।",
   unclear: "आवाज़ साफ़ नहीं आई। फिर से।",
   forget: "ये आवाज़ हटाओ",
+  forgot: "आवाज़ हटा दी।",
+  callers: { mummy: "मम्मी", papa: "पापा", dadi: "दादी", partner: "पार्टनर", friend: "बेस्ट फ्रेंड" },
+  callerName: "फ़ोन पे क्या नाम आए?",
+  script: (nick: string) =>
+    `${nick || "बेटा"}, ये हर रोज़ स्विगी और ज़ेप्टो पे पैसा क्यों उड़ा रहे हो? घर में दाल चावल बना है, फिर भी बाहर से मंगवाना है! अभी वो ऐप बंद करो, हिसाब बाद में करेंगे।`,
   invite: "दोस्त को बुलाओ",
   copied: "लिंक कॉपी हो गया।",
   rest: "बाक़ी",
@@ -392,6 +404,8 @@ const HI: Copy = {
   vBy: "Rokda से बनाया",
   vMe: "मैं",
   vGone: "ये हिसाब नहीं मिला।",
+  vNo: "रहने दो",
+  vScanName: "बिल",
 };
 
 const KN: Copy = {
@@ -501,6 +515,11 @@ const KN: Copy = {
   learned: "ಧ್ವನಿ ಸಿಕ್ತು. ಕಾಲ್ ಮಾಡಿ ನೋಡಿ.",
   unclear: "ಸರಿಯಾಗಿ ಕೇಳಿಸ್ಲಿಲ್ಲ. ಮತ್ತೆ ಮಾಡಿ.",
   forget: "ಈ ಧ್ವನಿ ತೆಗೆಯಿರಿ",
+  forgot: "ಧ್ವನಿ ತೆಗೆದಿದ್ದೀನಿ.",
+  callers: { mummy: "ಅಮ್ಮ", papa: "ಅಪ್ಪ", dadi: "ಅಜ್ಜಿ", partner: "ಸಂಗಾತಿ", friend: "ಬೆಸ್ಟ್ ಫ್ರೆಂಡ್" },
+  callerName: "ಫೋನ್‌ನಲ್ಲಿ ಯಾವ ಹೆಸರು ಬರಬೇಕು?",
+  script: (nick: string) =>
+    `${nick || "ಮಗು"}, ದಿನಾ ಸ್ವಿಗ್ಗಿ, ಜೆಪ್ಟೋದಲ್ಲಿ ದುಡ್ಡು ಯಾಕೆ ಖರ್ಚು ಮಾಡ್ತಿದ್ದೀಯ? ಮನೆಯಲ್ಲಿ ಅನ್ನ ಸಾರು ಇದೆ, ಆದ್ರೂ ಹೊರಗಿಂದ ತರಿಸ್ಬೇಕಾ! ಈಗಲೇ ಆ ಆ್ಯಪ್ ಮುಚ್ಚು, ಲೆಕ್ಕ ಆಮೇಲೆ ಮಾಡೋಣ.`,
   invite: "ಫ್ರೆಂಡ್‌ನ ಕರೀರಿ",
   copied: "ಲಿಂಕ್ ಕಾಪಿ ಆಯ್ತು.",
   rest: "ಉಳಿದದ್ದು",
@@ -587,6 +606,8 @@ const KN: Copy = {
   vBy: "Rokda ಇಂದ ಮಾಡಿದ್ದು",
   vMe: "ನಾನು",
   vGone: "ಈ ಲೆಕ್ಕ ಸಿಗ್ಲಿಲ್ಲ.",
+  vNo: "ಬೇಡ",
+  vScanName: "ಬಿಲ್",
 };
 
 export const METHODS: PaymentMethod[] = ["upi", "card", "cash", "netbanking", "wallet"];

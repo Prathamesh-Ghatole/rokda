@@ -80,13 +80,19 @@ export async function saveUserClonedVoice(
   const ref = userDoc(userId);
   await ref.set(
     {
-      clonedVoiceId: voiceId,
       clonedVoices: { [caller]: voiceId },
       updatedAt: new Date().toISOString(),
     },
     { merge: true }
   );
   return getUserClonedVoices(userId);
+}
+
+export async function removeUserClonedVoice(userId: string, caller: VoiceCallerKey): Promise<void> {
+  await userDoc(userId).set(
+    { clonedVoices: { [caller]: FieldValue.delete() }, clonedVoiceId: FieldValue.delete(), updatedAt: new Date().toISOString() },
+    { merge: true }
+  );
 }
 
 export async function getUserClonedVoices(
@@ -111,7 +117,7 @@ export async function getUserClonedVoice(
     const snap = await userDoc(userId).get();
     const d = snap.data();
     const voices = (d?.clonedVoices ?? {}) as Partial<Record<VoiceCallerKey, string>>;
-    return voices[caller] || (typeof d?.clonedVoiceId === "string" ? d.clonedVoiceId : null);
+    return voices[caller] || null; // never another caller's voice
   } catch (err) {
     console.warn("firestore getUserClonedVoice failed:", err);
     return null;
