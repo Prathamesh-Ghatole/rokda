@@ -6,7 +6,7 @@ import { useRokda } from "@/lib/store";
 import { sameName, YOU } from "@/lib/vasooli";
 import { Cross } from "../art";
 import { useShell } from "../Shell";
-import { CloseButton, Sheet } from "../Sheets";
+import { CloseButton, Sheet, sheetGone } from "../Sheets";
 import { ApiError, createEvent, useEvents } from "./events";
 
 const has = (names: string[], name: string) => names.some((n) => sameName(n, name));
@@ -45,7 +45,8 @@ export function NameField({ taken, onAdd }: { taken: string[]; onAdd: (names: st
   );
 }
 
-export function NewEvent({ onClose }: { onClose: () => void }) {
+/** `query` is passed on to the new event's page. */
+export function NewEvent({ query, onClose }: { query: string; onClose: () => void }) {
   const { t } = useShell();
   const { state } = useRokda();
   const router = useRouter();
@@ -55,9 +56,10 @@ export function NewEvent({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const mine = [state.userName, ...events.map((e) => e.people[0].name)];
   // People from earlier events first, then saved friends.
   const known = [...events.flatMap((e) => e.people.filter((p) => p.id !== YOU).map((p) => p.name)), ...state.friends.map((f) => f.friendName)]
-    .filter((n, i, all) => n && !has(all.slice(0, i), n))
+    .filter((n, i, all) => n && !has(all.slice(0, i), n) && !has(mine, n))
     .slice(0, 10);
   const toggle = (n: string) => setNames(has(names, n) ? names.filter((x) => !sameName(x, n)) : [...names, n]);
 
@@ -65,9 +67,10 @@ export function NewEvent({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError("");
     try {
-      const event = await createEvent(title.trim() || t.vNames[0], names);
+      const event = await createEvent({ title: title.trim() || t.vNames[0], people: names });
       close();
-      router.push(`/vasooli/${event.id}`);
+      await sheetGone();
+      router[query ? "replace" : "push"](`/vasooli/${event.id}${query}`);
     } catch (e) {
       setError(e instanceof ApiError ? (e.code === "duplicate_person" ? t.vTwice : t.failed) : t.offline);
       setBusy(false);

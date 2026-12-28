@@ -393,6 +393,15 @@ interface RokdaContextValue {
 
 const RokdaContext = createContext<RokdaContextValue | null>(null);
 
+/** `keepalive` lets it finish even if the page is reloaded or left straight away. */
+const startDemoSession = (email: string) =>
+  fetch("/api/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: DEFAULT_STATE.userName, email, profession: DEFAULT_STATE.profession, ageGroup: DEFAULT_STATE.ageGroup }),
+    keepalive: true,
+  });
+
 export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<RokdaState>(DEFAULT_STATE);
   const [hydrated, setHydrated] = useState(false);
@@ -432,9 +441,14 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
 
     // Hydrate server-persisted Google OAuth session, friends & splits cleanly
     fetch("/api/auth")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
+      .then((r) => (r.ok ? r.json() : r.status === 401 ? { authenticated: false } : null))
+      .then(async (data) => {
         if (!data) return;
+        // A demo whose sign-in never finished, or has expired, signs in again. Otherwise nothing it does could be saved.
+        if (!data.authenticated) {
+          const demo = await new Promise<string>((done) => setState((prev) => (done(prev.signedIn && /^john\.doe[+@]/.test(prev.userEmail) ? prev.userEmail : ""), prev)));
+          if (demo) await startDemoSession(demo);
+        }
         setState((prev) => {
           // Fresh sign-in detection: previously signed-out, now server says signed-in.
           // Wipe the DEFAULT_STATE demo seeds so a new user sees real zeros, not demo data.
@@ -1212,17 +1226,8 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       signedIn: true,
       userEmail: ephemeralEmail,
     }));
-    void fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: DEFAULT_STATE.userName,
-        email: ephemeralEmail,
-        profession: DEFAULT_STATE.profession,
-        ageGroup: DEFAULT_STATE.ageGroup,
-      }),
-    }).catch(() => {
-      // Session seed is best-effort; client state already shows signed-in.
+    void startDemoSession(ephemeralEmail).catch(() => {
+      // Best-effort: the next load tries again.
     });
   };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { getCopy, LANGS, METHODS, tagIndex } from "@/lib/copy";
 import { PRIMARY_TAGS, type Mark, type PaymentMethod, type PrimaryTag } from "@/lib/expense";
 import { guessTag, monthKey } from "@/lib/ledger-view";
@@ -37,6 +38,13 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
     </dialog>
   );
 }
+
+/** Resolves once a closed sheet has taken its history entry back. Wait for it before navigating or opening another sheet. */
+export const sheetGone = () =>
+  new Promise<void>((done) => {
+    window.addEventListener("popstate", () => setTimeout(done), { once: true });
+    window.setTimeout(done, 500);
+  });
 
 export const CloseButton = ({ onClick }: { onClick: () => void }) => {
   const { t } = useShell();
@@ -103,6 +111,7 @@ const localTime = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60
 export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose: () => void }) {
   const { t, say, kick } = useShell();
   const { updateTransaction, deleteTransaction, restoreTransaction } = useRokda();
+  const router = useRouter();
   const [item, setItem] = useState(tx?.label ?? "");
   const [amount, setAmount] = useState(tx?.amountInr ? String(tx.amountInr) : "");
   const [store, setStore] = useState(tx?.storeName ?? "");
@@ -283,6 +292,19 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
             )}
           </div>
 
+          {tx && spend && tx.amountInr > 0 && (
+            <button
+              type="button"
+              className="more"
+              onClick={() => {
+                close();
+                void sheetGone().then(() => router.push(`/vasooli?split=${encodeURIComponent(tx.id)}`));
+              }}
+            >
+              {t.vBaato}
+              <Icon name="people" />
+            </button>
+          )}
           <div className="ft">
             {tx && (
               <button

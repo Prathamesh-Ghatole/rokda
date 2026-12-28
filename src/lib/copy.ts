@@ -210,6 +210,8 @@ const HING = {
   vGone: "Ye hisaab nahi mila.",
   vNo: "Rehne do",
   vScanName: "Bill",
+  vBaato: "Dosto mein baato",
+  vWhich: "Kis hisaab mein?",
 };
 export type Copy = typeof HING;
 
@@ -420,6 +422,8 @@ const HI: Copy = {
   vGone: "ये हिसाब नहीं मिला।",
   vNo: "रहने दो",
   vScanName: "बिल",
+  vBaato: "दोस्तों में बाँटो",
+  vWhich: "किस हिसाब में?",
 };
 
 const KN: Copy = {
@@ -629,6 +633,8 @@ const KN: Copy = {
   vGone: "ಈ ಲೆಕ್ಕ ಸಿಗ್ಲಿಲ್ಲ.",
   vNo: "ಬೇಡ",
   vScanName: "ಬಿಲ್",
+  vBaato: "ಫ್ರೆಂಡ್ಸ್ ಜೊತೆ ಹಂಚಿ",
+  vWhich: "ಯಾವ ಲೆಕ್ಕಕ್ಕೆ?",
 };
 
 export const METHODS: PaymentMethod[] = ["upi", "card", "cash", "netbanking", "wallet"];

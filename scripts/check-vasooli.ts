@@ -1,6 +1,6 @@
 // node --env-file=.env scripts/check-vasooli.ts [--live]
 import assert from "node:assert/strict";
-import { applyChanges, understandRamble } from "../src/lib/vasooli-extract.ts";
+import { answerQuestion, applyChanges, type VasooliAnswer, understandRamble } from "../src/lib/vasooli-extract.ts";
 import {
   balances, fromLedger, parseEvent, settle, settleUpText, sharesOf, splitEvenly, totalPaise, VasooliError, YOU,
   type VasooliEvent, type VasooliExpense,
@@ -138,12 +138,46 @@ const missed = { names_heard: [{ as_spoken: "Rishu", in_latin: "Rishu", same_as:
 assert.equal(applyChanges(missed, make(), "cab 600 maine diya, Rishu nahi tha").questions[0].code, "split");
 assert.equal(one(c({ paid_by: null, payer_words: "kisi ne diya" })), "payer");
 for (const junk of [null, {}, { changes: "x" }, { changes: [null, 5] }]) assert.equal(applyChanges(junk, saved, "x").questions[0].code, "nothing");
+const half = c({ quote: "600 ki cab", paid_by: null, payer_words: null });
+const payer = c({ quote: "Monalisa ne di", action: "edit", amount_inr: null, paid_by: "Monalisa", payer_words: "Monalisa ne di", split: null });
+const joined = applyChanges({ changes: [half, payer] }, make(), "600 ki cab. Monalisa ne di");
+assert.equal(show(joined.event.expenses[0], joined.event), "Cab|600|mo|you150,pr150,ri150,mo150");
+assert.equal(joined.questions.length, 0);
+assert.equal(applyChanges({ changes: [half, { ...payer, name: "Dinner" }] }, make(), "x").event.expenses.length, 0); // another thing's payer
+const dropped = { names_heard: [{ as_spoken: "Rishabh", in_latin: "Rishabh", same_as: "Rishabh" }], changes: [c({ quote: "cab 600 maine diya" }), c({ quote: "dinner 600 maine diya", name: "Dinner" })] };
+const unused = applyChanges(dropped, make(), "Rishabh nahi tha. cab 600 maine diya. dinner 600 maine diya");
+assert.deepEqual([unused.questions.map((q) => q.code + q.expense), unused.event.expenses.map((e) => e.name)], [["splitCab"], ["Dinner"]]);
+// Tapped answers complete the expense they are about and touch nothing else.
+const tap = (change: object, answer: VasooliAnswer, start = saved) => {
+  const q = applyChanges({ changes: [change] }, start, "x").questions[0];
+  const done = answerQuestion(q, answer, start);
+  return done && (done.questions[0]?.code ?? done.event.expenses.map((e) => show(e, done.event)).slice(start === saved && done.event.expenses.length > 2 ? 2 : 0).join(" + "));
+};
+const daaru = { name: "Daaru", amount_inr: 900 };
+assert.equal(tap(c({ ...daaru, paid_by: null, payer_words: null }), { payer: "mo" }), "Daaru|900|mo|you225,pr225,ri225,mo225");
+assert.equal(tap(c({ ...daaru, paid_by: null, payer_words: null, split: "except", split_names: ["Rishabh"] }), { payer: "mo" }), "Daaru|900|mo|you300,pr300,mo300");
+assert.equal(tap(c({ ...daaru, amount_inr: null }), { amount: 900 }), "Daaru|900|you|you225,pr225,ri225,mo225");
+assert.equal(tap(c({ ...daaru, split: "only", split_names: [] }), { sharers: ["you"] }), "Daaru|900|you|you900");
+assert.equal(tap(c({ ...daaru, split: "only", split_names: [] }), { sharers: "everyone" }), "Daaru|900|you|you225,pr225,ri225,mo225");
+assert.equal(tap(c({ ...daaru, paid_by: "Rohan" }), { person: "ri" }), "Daaru|900|ri|you225,pr225,ri225,mo225");
+assert.equal(tap(c({ ...daaru, amount_inr: null, paid_by: null, payer_words: null }), { payer: "mo" }), "amount"); // then the next gap is asked
+const which = applyChanges({ changes: [c({ action: "edit", expense_number: null, name: null, amount_inr: 700, paid_by: null, payer_words: null, split: null })] }, saved, "x").questions[0];
+const picked = answerQuestion(which, { expense: saved.expenses[1].id }, saved)!;
+assert.deepEqual(picked.event.expenses.map((e) => e.amountPaise / 100), [saved.expenses[0].amountPaise / 100, 700]);
+const person = { names_heard: [{ as_spoken: "Rishabh", in_latin: "Rishabh", same_as: "Rishabh" }], changes: [c({ action: "remove", expense_number: 2, name: null, amount_inr: null, payer_words: null, paid_by: null, split: null })] };
+const whom = applyChanges(person, saved, "cab mein Rishabh nahi tha, usko hata do");
+assert.deepEqual([whom.event.expenses.length, whom.questions[0].code], [2, "split"]);
+assert.equal(show(answerQuestion(whom.questions[0], { sharers: ["you", "pr", "mo"] }, saved)!.event.expenses[1], saved), "Cab|600|you|you200,pr200,mo200");
+const twoPayers = c({ quote: "wo Monalisa ne di aur cab ke 600 maine diye", paid_by: "Monalisa", payer_words: "Monalisa ne di" });
+assert.equal(one(twoPayers), "payer");
+assert.equal(tap(twoPayers, { payer: "you" }), "Cab|600|you|you150,pr150,ri150,mo150");
 console.log("vasooli offline checks OK");
 
 if (process.argv.includes("--live")) {
   const all = "you,pr,ri,mo";
   // [ramble, starting event, expected expenses "rupees|payer|sharers", expected question codes]
-  const cases: [string, VasooliEvent, string[], string[]][] = [
+  // A fifth value lists a question that is also fine, because asking beats guessing.
+  const cases: [string, VasooliEvent, string[], string[], string?][] = [
     ["Pratham ne dinner ka 2400 diya, Rishabh ne daaru nahi pi toh 900 ki daaru baaki teen mein Monalisa ne di, cab 600 maine diya", make(), [`2400|pr|${all}`, "900|mo|you,pr,mo", `600|you|${all}`], []],
     ["Pratham ne dinner ka 2400 diya, Rishabh ne daaru nahi pi toh 900 ki daaru baaki teen mein, cab 600 maine diya", make(), [`2400|pr|${all}`, `600|you|${all}`], ["payer"]],
     ["nahi nahi, cab Monalisa ne diya tha", saved, [`2400|pr|${all}`, `600|mo|${all}`], []],
@@ -160,6 +194,12 @@ if (process.argv.includes("--live")) {
     ["snacks 500 ke the. Monalisa ne", make(), [`500|mo|${all}`], []], // said + answer
     ["Breakfast Rishabh ne karwaya, sirf main aur wo the. 420", make(), ["420|ri|you,ri"], []],
     ["ಡಿನ್ನರ್ ಮೂರು ಸಾವಿರ ಆಯ್ತು", saved, [`3000|pr|${all}`, `600|you|${all}`], []],
+    // Payer in its own sentence, or added by tapping an answer
+    ["ऋषभ ने दारू नहीं पी, तो नौ सौ की दारू बाकी सब में बाँट दो. वो मोनालिसा ने दी.", make(), ["900|mo|you,pr,mo"], [], "split"],
+    ["Rishabh ne daaru nahi pi toh 900 ki daaru baaki sab mein. Monalisa paid for Daaru", make(), ["900|mo|you,pr,mo"], []],
+    ["प्रथम ने dinner का 2400 रुपये दिया। ऋषभ ने दारू नहीं पी तो 900 की दारू बाकी सब में बांट दो। वो मोनालिसा ने दी और cab के 600 मैंने दिए।", make(), [`2400|pr|${all}`, "900|mo|you,pr,mo", `600|you|${all}`], []],
+    ["cab में ऋषभ नहीं था, उसको हटा दो।", saved, [`2400|pr|${all}`, "600|you|you,pr,mo"], []],
+    ["Petrol 1000 ka tha, wo Pratham ne diya aur nashta 240 maine karwaya", make(), [`1000|pr|${all}`, `240|you|${all}`], []],
     // Worded unlike the prompt's own examples
     ["Monalisa paid 1500 for the Airbnb, then I got snacks for 330 but Pratham didn't eat any", make(), [`1500|mo|${all}`, "330|you|you,ri,mo"], []],
     ["chaar movie ticket dhai dhai sau ke Rishabh ne liye, aur parking ke 50 Pratham ne diye", make(), [`1000|ri|${all}`, `50|pr|${all}`], []],
@@ -169,14 +209,15 @@ if (process.argv.includes("--live")) {
   ];
   const key = process.env.SARVAM_API_KEY!.trim().replace(/^["']|["']$/g, "");
   let failed = 0;
-  await Promise.all(cases.map(async ([ramble, start, want, wantAsk], i) => {
-    await new Promise((done) => setTimeout(done, i * 1500)); // stay under the per-minute limit
+  await Promise.all(cases.map(async ([ramble, start, want, wantAsk, orAsk], i) => {
+    await new Promise((done) => setTimeout(done, i * 1100)); // stay under the per-minute limit
     const t0 = Date.now();
     try {
       const { event, questions } = await understandRamble(ramble, start, key);
       const got = event.expenses.map((e) => `${e.amountPaise / 100}|${e.paidBy}|${sharesOf(e, event.people).map((s) => s.personId + (e.split.type === "custom" ? s.paise / 100 : "")).sort().join()}`);
       const sorted = want.map((w) => { const [a, p, s] = w.split("|"); return `${a}|${p}|${s.split(",").sort().join()}`; });
-      const ok = JSON.stringify(got.sort()) === JSON.stringify(sorted.sort()) && JSON.stringify(questions.map((q) => q.code).sort()) === JSON.stringify([...wantAsk].sort());
+      const asked = !!orAsk && questions.length === 1 && questions[0].code === orAsk;
+      const ok = asked || JSON.stringify(got.sort()) === JSON.stringify(sorted.sort()) && JSON.stringify(questions.map((q) => q.code).sort()) === JSON.stringify([...wantAsk].sort());
       if (!ok) failed++;
       console.log(ok ? "PASS" : "FAIL", `${Date.now() - t0}ms`, ramble.slice(0, 60));
       if (!ok) console.log("  got ", got, questions, "\n  want", sorted, wantAsk);

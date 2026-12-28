@@ -61,6 +61,8 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Rokda listens when you tap the mic, so you can log expenses by talking.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Rokda saves the bills you share to your photos.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Rokda uses the camera to scan bills you want to split.</string>
 </dict>

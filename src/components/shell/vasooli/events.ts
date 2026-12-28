@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { YOU, type VasooliEvent, type VasooliPerson } from "@/lib/vasooli";
+import { YOU, type VasooliEvent, type VasooliExpense, type VasooliPerson } from "@/lib/vasooli";
 import type { VasooliQuestion } from "@/lib/vasooli-extract";
 
 /** Shared by the event list and the event screen, so moving between them needs no reload. Null until loaded. */
@@ -26,16 +26,22 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+async function call<T>(path: string, method = "GET", body?: unknown, tries = 5): Promise<T> {
   const res = await fetch(`/api/vasooli${path}`, {
     method,
     ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
+  // The demo opens before its sign-in has reached the server, so an early tap waits for the session.
+  if (res.status === 401 && tries > 1) {
+    await new Promise((r) => setTimeout(r, 1000));
+    return call(path, method, body, tries - 1);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(String(data.error ?? "failed"));
   return data as T;
 }
 
+export const DEMO_USER = /^(john\.doe[+@]|demo_)/;
 const DEMO_KEY = "rokda-vasooli-demo";
 const DEMO = {
   title: "Saturday Night Out",
@@ -55,19 +61,26 @@ const DEMO = {
 };
 
 let loading: Promise<void> | null = null;
+let owner = "";
 /** A demo user starts with one event, once. */
-export const loadEvents = (demo: boolean) =>
-  (loading ??= (async () => {
+export const loadEvents = (email: string) => {
+  if (owner !== email) {
+    owner = email;
+    loading = null;
+    set(null);
+  }
+  return (loading ??= (async () => {
     let list = (await call<{ events: VasooliEvent[] }>("")).events;
-    if (demo && !list.length && !localStorage.getItem(DEMO_KEY)) {
+    if (DEMO_USER.test(email) && !list.length && !localStorage.getItem(DEMO_KEY)) {
       list = [(await call<{ event: VasooliEvent }>("", "POST", DEMO)).event];
       localStorage.setItem(DEMO_KEY, "1");
     }
-    set(list);
+    if (owner === email) set(list);
   })().finally(() => (loading = null)));
+};
 
-export async function createEvent(title: string, names: string[]) {
-  const { event } = await call<{ event: VasooliEvent }>("", "POST", { title, people: names });
+export async function createEvent(body: { title: string; people: (string | VasooliPerson)[]; expenses?: VasooliExpense[] }) {
+  const { event } = await call<{ event: VasooliEvent }>("", "POST", body);
   set([event, ...(events ?? [])]);
   return event;
 }

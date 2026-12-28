@@ -21,7 +21,8 @@ export async function POST(req: Request) {
   try {
     await requireUser();
     await checkBudget("saaras_stt");
-    const parts = (await req.formData()).getAll("audio");
+    const form = await req.formData();
+    const parts = form.getAll("audio");
     if (!parts.length || parts.length > MAX_PARTS || !parts.every((p) => p instanceof Blob)) {
       return NextResponse.json({ error: "invalid_audio" }, { status: 400 });
     }
@@ -41,6 +42,8 @@ export async function POST(req: Request) {
     await chargeBudget("saaras_stt");
     const transcript = stripSensitiveOtps(heard.map((h) => h.transcript).filter(Boolean).join(" "));
     if (!transcript) return NextResponse.json({ transcript: "", expenses: [] });
+    // Vasooli and answers to questions do their own reading of the words.
+    if (form.get("only") === "transcript") return NextResponse.json({ transcript, languageCode: heard[0].languageCode, expenses: [] });
 
     await checkBudget("reasoning_105b");
     const expenses = await extractExpenses(transcript, getSarvamKey());
