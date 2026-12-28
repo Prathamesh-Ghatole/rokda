@@ -5,7 +5,7 @@ import type { DbFriend, DbSplit, DbUser } from "./db";
 import type { Expense, Store, StoreIdentity, VoiceCallerKey } from "./expense";
 
 export interface GmailTokenRecord {
-  refreshToken: string;
+  refreshToken?: string;
   accessToken?: string;
   expiryDateMs?: number;
   email?: string;
@@ -131,10 +131,27 @@ export async function saveGmailTokens(
   record: GmailTokenRecord
 ): Promise<void> {
   const clean = Object.fromEntries(
-    Object.entries(record).filter(([, v]) => v !== undefined)
+    Object.entries(record).filter(([, v]) => v !== undefined && v !== "")
   );
   await userDoc(userId).collection("private").doc("gmail").set(clean, { merge: true });
   await userDoc(userId).set({ gmailConnected: true }, { merge: true });
+}
+
+export async function markGmailDisconnected(userId: string): Promise<void> {
+  await Promise.all([
+    userDoc(userId).set({ gmailConnected: false }, { merge: true }),
+    userDoc(userId)
+      .collection("private")
+      .doc("gmail")
+      .set(
+        {
+          accessToken: FieldValue.delete(),
+          expiryDateMs: FieldValue.delete(),
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      ),
+  ]);
 }
 
 export async function getGmailTokens(userId: string): Promise<GmailTokenRecord | null> {
@@ -286,9 +303,9 @@ export async function deleteExpense(userId: string, id: string): Promise<boolean
   const ref = userDoc(userId).collection("expenses").doc(id);
   const snap = await ref.get();
   if (!snap.exists) return false;
-  // Gmail is read again every few minutes, so remember which emails the user threw away.
+  // Gmail/SMS may be read again on future syncs, so remember which message IDs the user deleted.
   const messageId = (snap.data() as Expense).sourceMessageId;
-  if (messageId?.startsWith("gmail_")) {
+  if (messageId) {
     await deletedMessages(userId).set({ ids: FieldValue.arrayUnion(messageId) }, { merge: true });
   }
   await ref.delete();
