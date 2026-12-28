@@ -26,20 +26,86 @@ export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
   const [phase, setPhase] = useState<"idle" | "flash" | "processing" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [imageMissing, setImageMissing] = useState(false);
+  const [liveMode, setLiveMode] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const stopStream = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setLiveMode(false);
+  };
 
   useEffect(() => {
     if (!open) {
       setPhase("idle");
       setErrorMsg("");
       abortRef.current?.abort();
+      stopStream();
+      return;
     }
+    // Try to open the rear camera on mobile. If it fails (desktop, no
+    // permission, no camera), silently fall back to the static demo image.
+    let cancelled = false;
+    (async () => {
+      if (!navigator?.mediaDevices?.getUserMedia) return;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+        setLiveMode(true);
+      } catch {
+        // Permission denied / no camera / insecure origin — static-image fallback.
+      }
+    })();
     return () => {
+      cancelled = true;
       abortRef.current?.abort();
+      stopStream();
     };
   }, [open]);
 
   if (!open) return null;
+
+  const captureFrameBlob = (): Promise<Blob> => {
+    return new Promise((resolve, reject) => {
+      const v = videoRef.current;
+      if (!v || !v.videoWidth || !v.videoHeight) {
+        reject(new Error("video_not_ready"));
+        return;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = v.videoWidth;
+      canvas.height = v.videoHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        reject(new Error("canvas_unsupported"));
+        return;
+      }
+      ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) reject(new Error("blob_failed"));
+          else resolve(blob);
+        },
+        "image/jpeg",
+        0.92,
+      );
+    });
+  };
 
   const handleShutter = async () => {
     if (phase !== "idle") return;
@@ -47,9 +113,14 @@ export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
     setErrorMsg("");
 
     try {
-      const imgRes = await fetch(BILL_IMAGE_URL);
-      if (!imgRes.ok) throw new Error("bill_image_missing");
-      const blob = await imgRes.blob();
+      let blob: Blob;
+      if (liveMode) {
+        blob = await captureFrameBlob();
+      } else {
+        const imgRes = await fetch(BILL_IMAGE_URL);
+        if (!imgRes.ok) throw new Error("bill_image_missing");
+        blob = await imgRes.blob();
+      }
 
       setPhase("processing");
       const ac = new AbortController();
@@ -74,7 +145,9 @@ export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
       setErrorMsg(
         code === "bill_image_missing"
           ? "Bill ka image nahi mila. public/demo/bill-on-table.jpg rakh."
-          : "Bill padh nahi paaya. Phir try kar."
+          : code === "video_not_ready"
+            ? "Camera abhi ready nahi, thoda ruk ke phir try kar."
+            : "Bill padh nahi paaya. Phir try kar."
       );
       setPhase("error");
     }
@@ -111,7 +184,7 @@ export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
           textTransform: "uppercase",
         }}
       >
-        <span style={{ opacity: 0.68 }}>Bill scan</span>
+        <span style={{ opacity: 0.68 }}>{liveMode ? "Live · Bill scan" : "Bill scan"}</span>
         <button
           type="button"
           onClick={onClose}
@@ -142,7 +215,24 @@ export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
             phase === "flash" ? "scan-handjerk 240ms cubic-bezier(.36,.07,.19,.97) both" : undefined,
         }}
       >
-        {!imageMissing ? (
+        {/* Live camera stream when available. */}
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          autoPlay
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            display: liveMode ? "block" : "none",
+            background: "#000",
+          }}
+        />
+
+        {/* Fallback to static demo bill when no camera stream. */}
+        {!liveMode && !imageMissing && (
+          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={BILL_IMAGE_URL}
             alt=""
@@ -155,7 +245,9 @@ export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
               height: "100%",
             }}
           />
-        ) : (
+        )}
+
+        {!liveMode && imageMissing && (
           <div
             style={{
               color: "#fff",
@@ -321,6 +413,7 @@ export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
             justifyContent: "center",
             padding: 0,
             outline: "none",
+            touchAction: "manipulation",
           }}
         >
           <span
@@ -347,7 +440,7 @@ export function ScanCamera({ open, onClose, onResult }: ScanCameraProps) {
             textTransform: "uppercase",
           }}
         >
-          Tap to scan
+          {liveMode ? "Tap to click" : "Tap to scan"}
         </div>
       </div>
 
