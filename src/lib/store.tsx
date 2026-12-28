@@ -13,7 +13,7 @@ import {
   type GharWaliMood,
 } from "@/lib/ghar-wali-lines";
 import { isTodayTimestamp } from "@/lib/streak";
-import type { ExpenseDraft, PaymentMethod, PrimaryTag } from "@/lib/expense";
+import type { ExpenseDraft, Mark, PaymentMethod, PrimaryTag } from "@/lib/expense";
 
 export interface HabitEntry {
   id: string;
@@ -88,6 +88,7 @@ export interface RecentTransaction {
   paymentMethod?: PaymentMethod;
   primaryTag?: PrimaryTag;
   secondaryTags?: string[];
+  mark?: Mark;
   status?: "confirmed" | "needs_review";
   question?: string;
 }
@@ -618,6 +619,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       paymentMethod: d.paymentMethod,
       primaryTag: d.primaryTag,
       secondaryTags: d.secondaryTags,
+      mark: d.mark,
       status: d.status,
       question: d.question,
     }));

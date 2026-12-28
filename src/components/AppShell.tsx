@@ -19,8 +19,8 @@ async function initNativeShell() {
     if (!Capacitor.isNativePlatform()) return;
     const { StatusBar, Style } = await import("@capacitor/status-bar");
     await StatusBar.setOverlaysWebView({ overlay: false });
-    await StatusBar.setBackgroundColor({ color: "#0f1714" });
-    await StatusBar.setStyle({ style: Style.Dark });
+    await StatusBar.setBackgroundColor({ color: "#ffffff" });
+    await StatusBar.setStyle({ style: Style.Light });
   } catch {
     // Capacitor not available in web — safe to ignore.
   }

@@ -1591,7 +1591,7 @@ h1, h2, h3, .card-title {
   aspect-ratio: 4 / 5;
 }
 
-.feature-beat .art-slot .mascot-wrap :global(svg),
+.feature-beat .art-slot .mascot-wrap svg,
 .feature-beat .art-slot .mascot-wrap {
   max-width: 100%;
 }

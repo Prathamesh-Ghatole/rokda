@@ -12,7 +12,7 @@ const config: CapacitorConfig = {
   webDir: "out",
   server: { url: `${url}/home`, cleartext: isLocal },
   plugins: {
-    StatusBar: { overlaysWebView: false, style: "DARK", backgroundColor: "#0f1714" },
+    StatusBar: { overlaysWebView: false, style: "LIGHT", backgroundColor: "#ffffff" },
   },
 };
 
