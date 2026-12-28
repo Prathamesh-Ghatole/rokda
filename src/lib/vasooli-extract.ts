@@ -128,12 +128,12 @@ const CHECK_AGAIN = `Your first answer missed something. Check every sentence ag
 
 const ASK: Record<VasooliLang, Record<VasooliQuestion["code"], (expense: string, person: string) => string>> = {
   hinglish: {
-    amount: (e) => `${e} kitne ka tha?`,
-    payer: (e) => `${e} ka paisa kisne diya?`,
-    unknown_person: (_e, p) => `${p} kaun hai? Is event mein nahi hai.`,
-    split: (e) => `${e} kis kis mein baantna hai?`,
-    which_expense: () => "Kaunsa kharcha badalna hai?",
-    nothing: () => "Samajh nahi aaya. Kisne, kya, kitne ka?",
+    amount: (e) => `How much was ${e}?`,
+    payer: (e) => `Who paid for ${e}?`,
+    unknown_person: (_e, p) => `Who is ${p}? They're not in this event.`,
+    split: (e) => `Who shares ${e}?`,
+    which_expense: () => "Which expense should I change?",
+    nothing: () => "I didn't get that. Tell me who paid, for what, and how much.",
   },
   "hi-IN": {
     amount: (e) => `${e} कितने का था?`,
@@ -440,7 +440,7 @@ function readExpense(
   } else if (split.type === "custom" && amountPaise !== old?.amountPaise) {
     throw new Doubt("split"); // The total changed, so the old custom shares no longer add up.
   }
-  return { id: old?.id ?? newId("e"), name, amountPaise, paidBy, split };
+  return { id: old?.id ?? newId("e"), name, amountPaise, paidBy, split, ...(old?.tag && { tag: old.tag }) };
 }
 
 export async function understandRamble(ramble: string, event: VasooliEvent, apiKey: string, lang?: string) {

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { answerQuestion, applyChanges, type VasooliAnswer, understandRamble } from "../src/lib/vasooli-extract.ts";
 import {
+  shareOut, withAmount,
   balances, fromLedger, parseEvent, settle, settleUpText, sharesOf, splitEvenly, totalPaise, VasooliError, YOU,
   type VasooliEvent, type VasooliExpense,
 } from "../src/lib/vasooli.ts";
@@ -83,7 +84,7 @@ make(pulled);
 
 // Summary
 const text = settleUpText(make([x({ amountPaise: 240050 })]));
-assert.match(text, /Kul kharcha: ₹2,400\.50/);
+assert.match(text, /Total: ₹2,400\.50/);
 assert.match(text, /Rishabh → Pratham: \*₹600\.12\*/);
 assert.match(settleUpText(make([x()]), "hi-IN"), /कौन किसको देगा/);
 assert.match(settleUpText(make(), "kn-IN"), /ಎಲ್ಲಾ ಸಮ/);
@@ -168,6 +169,11 @@ const person = { names_heard: [{ as_spoken: "Rishabh", in_latin: "Rishabh", same
 const whom = applyChanges(person, saved, "cab mein Rishabh nahi tha, usko hata do");
 assert.deepEqual([whom.event.expenses.length, whom.questions[0].code], [2, "split"]);
 assert.equal(show(answerQuestion(whom.questions[0], { sharers: ["you", "pr", "mo"] }, saved)!.event.expenses[1], saved), "Cab|600|you|you200,pr200,mo200");
+assert.deepEqual(shareOut(100, [{ personId: "a", paise: 1 }, { personId: "b", paise: 1 }, { personId: "c", paise: 1 }]).map((r) => r.paise), [34, 33, 33]);
+const bigger = withAmount({ ...x(), amountPaise: 1000, split: { type: "custom", shares: [{ personId: "you", paise: 250 }, { personId: "pr", paise: 750 }] } }, 1001);
+assert.deepEqual(bigger.split.type === "custom" && bigger.split.shares.map((r) => r.paise), [251, 750]);
+assert.equal(parseEvent(make([{ ...x(), tag: "Travel" }])).expenses[0].tag, "Travel");
+assert.equal("tag" in parseEvent(make([{ ...x(), tag: "nonsense" as never }])).expenses[0], false);
 const twoPayers = c({ quote: "wo Monalisa ne di aur cab ke 600 maine diye", paid_by: "Monalisa", payer_words: "Monalisa ne di" });
 assert.equal(one(twoPayers), "payer");
 assert.equal(tap(twoPayers, { payer: "you" }), "Cab|600|you|you150,pr150,ri150,mo150");

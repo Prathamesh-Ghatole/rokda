@@ -1,3 +1,4 @@
+import { PRIMARY_TAGS, type PrimaryTag } from "./expense.ts";
 import type { AppLang } from "./i18n.ts";
 import { isSpend, type LedgerTx } from "./ledger-sync.ts";
 import { sanitizePromptInput } from "./sanitize.ts";
@@ -24,6 +25,7 @@ export interface VasooliExpense {
   amountPaise: number;
   paidBy: string; // person id
   split: VasooliSplitRule;
+  tag?: PrimaryTag; // only once chosen or known; otherwise the screen guesses it from the name
 }
 
 export interface VasooliEvent {
@@ -90,6 +92,23 @@ export function splitEvenly(paise: number, ids: string[]): VasooliShare[] {
   const left = paise % ids.length;
   return ids.map((personId, i) => ({ personId, paise: base + (i < left ? 1 : 0) }));
 }
+
+/** Splits in the same proportions as `rows`. The parts always add up. */
+export function shareOut(paise: number, rows: VasooliShare[]): VasooliShare[] {
+  const whole = rows.reduce((n, r) => n + r.paise, 0);
+  if (!whole) return [];
+  const out = rows.map((r) => ({ personId: r.personId, paise: Math.floor((paise * r.paise) / whole) }));
+  let left = paise - out.reduce((n, r) => n + r.paise, 0);
+  for (let i = 0; left > 0; i = (i + 1) % out.length) if (rows[i].paise) (out[i].paise++, left--);
+  return out;
+}
+
+/** The same expense for another amount. Custom shares keep their proportions. */
+export const withAmount = (x: VasooliExpense, amountPaise: number): VasooliExpense => ({
+  ...x,
+  amountPaise,
+  split: x.split.type === "custom" && amountPaise ? { type: "custom", shares: shareOut(amountPaise, x.split.shares) } : x.split,
+});
 
 export function sharesOf(expense: VasooliExpense, people: VasooliPerson[]): VasooliShare[] {
   const { split } = expense;
@@ -195,7 +214,8 @@ function parseExpense(raw: unknown, known: Set<string>): VasooliExpense {
     split = { type: "custom", shares: shares.filter((r) => r.paise > 0) };
   } else throw new VasooliError("bad_expense", `Choose how to split ${name}.`);
 
-  return { id: isId(o.id) ? o.id : newId("e"), name, amountPaise, paidBy: person(o.paidBy), split };
+  const tag = PRIMARY_TAGS.find((t) => t === o.tag);
+  return { id: isId(o.id) ? o.id : newId("e"), name, amountPaise, paidBy: person(o.paidBy), split, ...(tag && { tag }) };
 }
 
 /** Checks everything from outside and rebuilds it field by field. Throws VasooliError with a reason people can read. */
@@ -231,17 +251,17 @@ export function fromLedger(txs: LedgerTx[], from: string | Date, to: string | Da
     .filter((r) => isSpend(r.tx) && r.at >= start && r.at <= end && validPaise(r.amountPaise) && !have.has(r.id))
     .sort((a, b) => a.at - b.at)
     .map(({ tx, id, amountPaise }) => ({
-      id, amountPaise, name: cleanText(tx.label, 60) || "Payment", paidBy: YOU, split: { type: "equal" as const },
+      id, amountPaise, tag: PRIMARY_TAGS.find((t) => t === tx.primaryTag), name: cleanText(tx.label, 60) || "Payment", paidBy: YOU, split: { type: "equal" as const },
     }));
 }
 
-/** Vasooli speaks three languages. Every other app language falls back to Hinglish, like the rest of the copy. */
+/** Vasooli speaks three languages. Every other app language falls back to English, like the rest of the copy. */
 export type VasooliLang = "hinglish" | "hi-IN" | "kn-IN";
 export const vasooliLang = (lang: AppLang | string | undefined): VasooliLang =>
   lang === "hi-IN" || lang === "kn-IN" ? lang : "hinglish";
 
 const SUMMARY = {
-  hinglish: { of: (t: string) => `*${t}* ka hisaab`, total: "Kul kharcha", pay: "Kaun kisko dega", even: "Sab barabar! Kisi ko kuch nahi dena.", by: "Rokda se banaya", me: "Main" },
+  hinglish: { of: (t: string) => `*${t}* on Rokda`, total: "Total", pay: "Who pays whom", even: "All settled! Nobody owes anything.", by: "Made with Rokda", me: "Me" },
   "hi-IN": { of: (t: string) => `*${t}* का हिसाब`, total: "कुल खर्चा", pay: "कौन किसको देगा", even: "सब बराबर! किसी को कुछ नहीं देना।", by: "Rokda से बनाया", me: "मैं" },
   "kn-IN": { of: (t: string) => `*${t}* ಲೆಕ್ಕ`, total: "ಒಟ್ಟು ಖರ್ಚು", pay: "ಯಾರು ಯಾರಿಗೆ ಕೊಡಬೇಕು", even: "ಎಲ್ಲಾ ಸಮ! ಯಾರೂ ಏನೂ ಕೊಡಬೇಕಿಲ್ಲ.", by: "Rokda ಇಂದ ಮಾಡಿದ್ದು", me: "ನಾನು" },
 };

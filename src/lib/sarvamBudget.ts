@@ -129,6 +129,6 @@ export function budgetExhaustedBody(e: BudgetExhaustedError) {
     error: "budget_exhausted",
     dailyBudgetInr: e.budget,
     spentInr: e.spent,
-    message: "Thoda slow kar bhai, 2 minute baad fir try kar.",
+    message: "Thoda slow, bhai. Try again in 2 minutes.",
   };
 }

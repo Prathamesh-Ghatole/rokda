@@ -2,46 +2,46 @@ import type { AppLang } from "@/lib/i18n";
 
 /** Words for the front page. Anything the app already says comes from lib/copy instead. */
 
-const HING = {
-  sub: "Kharcha bolo, main likh lunga. Fizool hua toh tokunga bhi.",
-  open: "Rokda kholo",
-  live: "Ye asli app hai. Chhuke dekho.",
-  frame: "Rokda app, chalu demo",
-  skip: "Seedha content pe jao",
+const EN = {
+  sub: "Say what you spent and I'll write it down. Waste money and I'll call you out.",
+  open: "Open Rokda",
+  live: "This is the real app. Go on, tap it.",
+  frame: "Rokda app, live demo",
+  skip: "Skip to content",
 
-  voice: "Bolna tera,\nlikhna mera.",
-  voiceEg: "Misaal: teen kharche, teen bhasha, ek saans.",
-  play: "Misaal phir se chalao",
-  voiceTry: "Apni awaaz mein bolo",
+  voice: "You talk.\nI write it down.",
+  voiceEg: "An example: three expenses, three languages, one breath.",
+  play: "Play the example again",
+  voiceTry: "Try your own voice",
   rows: ["Auto", "Dosa", "Momos"],
 
-  mail: "Payment likhunga,\nOTP nahi.",
-  mailEg: "Sample message. Dabao, dekho main kya karta hoon.",
-  mailTry: "Apna message do",
+  mail: "Payments go in.\nOTPs stay out.",
+  mailEg: "Sample messages. Tap one to see what I do.",
+  mailTry: "Try your own message",
 
   nudge: "Pehle Bhai,\nphir pay.",
   lines: ["Raat ke 12 baje biryani? Ghar pe khana tha na?", "Pakka? Mummy ko phone lagaun?"],
-  back: "Rehne do",
-  pay: "Phir bhi dunga",
-  kept: "bach gaye. Shaabaash.",
+  back: "Cancel",
+  pay: "Pay anyway",
+  kept: "saved. Shaabaash.",
   after: "Sun liya? Ab batao.",
   mummy: "Mummy",
   heard: "Arre beta, ye har roz Swiggy aur Zepto pe paisa kyun uda raha hai? Ghar mein daal chawal bana hai na? Bahut ho gaya ab. Abhi ke abhi wo app band kar, warna seedha tere papa ko batati hoon.",
-  own: "Ye sample awaaz hai. App mein apni Mummy ki record karo, unse pooch ke.",
+  own: "This is a sample voice. In the app you can record your own Mummy, with her permission.",
 
-  split: "Party sabki,\nhissa sabka.",
-  splitEg: "Misaal. Jo nahi aaya, uska naam dabao.",
-  night: "Saturday ki raat",
-  you: "Tu",
-  paid: "Bill bhara",
-  absent: "Nahi tha",
-  each: "Har ek",
+  split: "Same party,\nfair split.",
+  splitEg: "An example. Tap anyone who wasn't there.",
+  night: "Saturday night",
+  you: "You",
+  paid: "Paid the bill",
+  absent: "Wasn't there",
+  each: "Each",
 
-  brain: "Dimaag Sarvam ka,\nandaaz mera.",
-  does: ["Sunta hoon", "Samajhta hoon", "Bolta hoon", "Mummy ban jaata hoon", "Bill padhta hoon"],
+  brain: "Sarvam's brain.\nBhai's attitude.",
+  does: ["I listen", "I understand", "I speak", "I become Mummy", "I read bills"],
   uses: ["Saaras, speech to text", "Sarvam 105B", "Bulbul, text to speech", "Voice cloning", "Document AI"],
 };
-type LandingCopy = typeof HING;
+type LandingCopy = typeof EN;
 
 const HI: LandingCopy = {
   sub: "ख़र्चा बोलो, मैं लिख लूँगा। फ़िज़ूल हुआ तो टोकूँगा भी।",
@@ -80,7 +80,7 @@ const HI: LandingCopy = {
 
   brain: "दिमाग़ Sarvam का,\nअंदाज़ मेरा।",
   does: ["सुनता हूँ", "समझता हूँ", "बोलता हूँ", "मम्मी बन जाता हूँ", "बिल पढ़ता हूँ"],
-  uses: HING.uses,
+  uses: EN.uses,
 };
 
 const KN: LandingCopy = {
@@ -107,7 +107,7 @@ const KN: LandingCopy = {
   kept: "ಉಳೀತು. ಭೇಷ್.",
   after: "ಕೇಳಿಸ್ತಾ? ಈಗ ಹೇಳಿ.",
   mummy: "ಅಮ್ಮ",
-  heard: HING.heard,
+  heard: EN.heard,
   own: "ಇದು ಸ್ಯಾಂಪಲ್ ಧ್ವನಿ, ಹಿಂದಿಯಲ್ಲಿ. ಆ್ಯಪ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಅಮ್ಮನ ಧ್ವನಿ ರೆಕಾರ್ಡ್ ಮಾಡಿ, ಅವರನ್ನ ಕೇಳಿ.",
 
   split: "ಪಾರ್ಟಿ ಎಲ್ಲರದ್ದು,\nಪಾಲೂ ಎಲ್ಲರದ್ದು.",
@@ -120,7 +120,7 @@ const KN: LandingCopy = {
 
   brain: "ತಲೆ Sarvamದು,\nಸ್ಟೈಲ್ ನಂದು.",
   does: ["ಕೇಳ್ತೀನಿ", "ಅರ್ಥ ಮಾಡ್ಕೋತೀನಿ", "ಮಾತಾಡ್ತೀನಿ", "ಅಮ್ಮ ಆಗ್ತೀನಿ", "ಬಿಲ್ ಓದ್ತೀನಿ"],
-  uses: HING.uses,
+  uses: EN.uses,
 };
 
-export const landingCopy = (lang: AppLang): LandingCopy => (lang === "hi-IN" ? HI : lang === "kn-IN" ? KN : HING);
+export const landingCopy = (lang: AppLang): LandingCopy => (lang === "hi-IN" ? HI : lang === "kn-IN" ? KN : EN);

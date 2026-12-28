@@ -30,16 +30,14 @@ async function shrink(file: Blob): Promise<Blob> {
   }
 }
 
-/** The ways to add an expense without talking. */
-export function AddSheet({ onClose, onType, onLedger, onScan }: { onClose: () => void; onType: () => void; onLedger: () => void; onScan: (bill: Scanned) => void }) {
-  const { t } = useShell();
+/** Quicker than typing: a photo of the bill, or what is already in the ledger. */
+export function AddWays({ onLedger, onScan }: { onLedger: () => void; onScan: (bill: Scanned) => void }) {
+  const { t, say } = useShell();
   const { state } = useRokda();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
-  const scan = async (get: () => Promise<Blob>, close: () => void) => {
+  const scan = async (get: () => Promise<Blob>) => {
     setBusy(true);
-    setError("");
     try {
       const form = new FormData();
       form.append("file", await shrink(await get()), "bill.jpg");
@@ -47,67 +45,48 @@ export function AddSheet({ onClose, onType, onLedger, onScan }: { onClose: () =>
       const data = await res.json();
       const items = ((data.items ?? []) as { name: string; priceInr: number }[]).map((i) => ({ name: String(i.name).slice(0, 60), paise: Math.round(i.priceInr * 100) }));
       const totalPaise = Math.round((data.totalInr || 0) * 100) || items.reduce((n, i) => n + i.paise, 0);
-      if (!res.ok || !validPaise(totalPaise)) setError(res.ok || data.error === "not_a_bill" ? t.vNotBill : t.failed);
-      else {
-        close();
-        return onScan({ title: String(data.title || t.vScanName).slice(0, 60), items, totalPaise });
-      }
+      if (!res.ok || !validPaise(totalPaise)) say(res.ok || data.error === "not_a_bill" ? t.vNotBill : t.failed, "peer");
+      else onScan({ title: String(data.title || t.vScanName).slice(0, 60), items, totalPaise });
     } catch {
-      setError(t.offline);
+      say(t.offline, "peer");
     }
     setBusy(false);
   };
 
+  if (busy) {
+    return (
+      <p className="chip busy" role="status">
+        {t.vScanning}
+      </p>
+    );
+  }
   return (
-    <Sheet label={t.vAdd} onClose={onClose}>
-      {(close) => (
-        <div className="ed">
-          <div className="hd2 end">
-            <CloseButton onClick={close} />
-          </div>
-          {busy ? (
-            <p className="hero small" role="status">
-              {t.vScanning}
-            </p>
-          ) : (
-            <div className="ways">
-              <label className="way">
-                <Icon name="camera" />
-                {t.vScan}
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="sr"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void scan(async () => file, close);
-                  }}
-                />
-              </label>
-              <button type="button" className="way" onClick={() => (close(), onLedger())}>
-                <Icon name="bkl" />
-                {t.vPull}
-              </button>
-              <button type="button" className="way" onClick={() => (close(), onType())}>
-                <Icon name="pen" />
-                {t.vType}
-              </button>
-            </div>
-          )}
-          {error && (
-            <p className="err" role="alert">
-              {error}
-            </p>
-          )}
-          {!busy && DEMO_USER.test(state.userEmail) && (
-            <button type="button" className="more mid-text" onClick={() => void scan(async () => (await fetch("/demo/bill-on-table.jpg")).blob(), close)}>
-              {t.vSampleBill}
-            </button>
-          )}
-        </div>
+    <>
+      <label className="chip">
+        <Icon name="camera" />
+        <span aria-hidden="true">{t.vScanName}</span>
+        <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr"
+          aria-label={t.vScan}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void scan(async () => file);
+          }}
+        />
+      </label>
+      <button type="button" className="chip" onClick={onLedger} aria-label={t.vPull} aria-haspopup="dialog">
+        <Icon name="bkl" />
+        {t.vBook}
+      </button>
+      {DEMO_USER.test(state.userEmail) && (
+        <button type="button" className="sample q" onClick={() => void scan(async () => (await fetch("/demo/bill-on-table.jpg")).blob())}>
+          {t.vSampleBill}
+        </button>
       )}
-    </Sheet>
+    </>
   );
 }
 

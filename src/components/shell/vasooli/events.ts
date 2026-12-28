@@ -29,6 +29,7 @@ export class ApiError extends Error {
 async function call<T>(path: string, method = "GET", body?: unknown, tries = 5): Promise<T> {
   const res = await fetch(`/api/vasooli${path}`, {
     method,
+    keepalive: method === "PUT", // a change made just before leaving the page still arrives
     ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   // The demo opens before its sign-in has reached the server, so an early tap waits for the session.

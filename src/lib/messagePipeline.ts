@@ -475,7 +475,7 @@ export async function runMessagePipeline(params: {
       secondaryTags: tagged.secondaryTags,
       source: params.source as ExpenseSource,
       status: needsReview ? "needs_review" : "confirmed",
-      question: needsReview ? `Bhai yeh ₹${parsed.amountInr} kis cheez ka tha?` : undefined,
+      question: needsReview ? `What was this ₹${parsed.amountInr} for?` : undefined,
       occurredAt,
       createdAt: now,
       sourceMessageId: msg.id ? String(msg.id).slice(0, 120) : undefined,

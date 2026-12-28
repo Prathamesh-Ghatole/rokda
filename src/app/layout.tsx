@@ -6,7 +6,7 @@ import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
   title: "Rokda",
-  description: "Bolo, Rokda likhega. Track your spending by voice, in Indian languages.",
+  description: "Track your spending by voice, in Indian languages, with a Bhai who calls you out before you overspend.",
 };
 
 export const viewport: Viewport = {

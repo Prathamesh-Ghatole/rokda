@@ -232,7 +232,6 @@ html:has(.rk) { scroll-padding: 80px 0 210px; -webkit-text-size-adjust: 100%; }
   /* One big line: the first screen and the caller's name. */
   .hero { font-size: 48px; font-weight: 700; font-stretch: 88%; line-height: 1.15; letter-spacing: -.02em; text-align: center; white-space: pre-line; text-wrap: balance; overflow-wrap: anywhere; }
   .hero:lang(hi), .hero:lang(kn) { line-height: 1.35; letter-spacing: 0; }
-  .hero:lang(hi-Latn) { line-height: 1.15; letter-spacing: -.02em; }
   .hero.small, .hero.small:lang(hi) { font-size: 24px; letter-spacing: 0; font-stretch: 100%; line-height: 1.35; padding: 0 var(--gut); }
 
   /* Bhai in person, with the buttons on his shirt */
@@ -343,14 +342,47 @@ html:has(.rk) { scroll-padding: 80px 0 210px; -webkit-text-size-adjust: 100%; }
   .stack .small + .small { margin-left: -6px; }
   .stack .q { margin-left: 6px; }
   .events { padding-top: 24px; }
-  .events a, .exps :is(button, del) { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 88px; padding: 8px var(--gut); text-align: left; }
-  .events .tx > .cut, .exps .tx > .cut { display: block; }
+  .events a { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 88px; padding: 8px var(--gut); text-align: left; }
+  .events .tx > .cut { display: block; }
   .events .tx > .cut { font-weight: 700; }
   .net { text-align: right; }
   .net > .num { display: block; font-weight: 700; }
-  .exps { padding-top: 24px; }
-  .exps .num { font-weight: 700; }
-  .exps del { opacity: .55; }
+  .owed { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .owed .big { font-size: 48px; }
+  .owed .btn { height: 48px; padding: 0 20px; }
+  /* The event as a ledger page: one line per expense, every cell can be changed where it is. */
+  .khata { width: calc(100% - 24px); margin: 24px 12px 0; table-layout: fixed; border-collapse: collapse; }
+  .khata th { padding: 0 6px 8px; text-align: left; font-size: 15px; font-weight: 500; color: var(--soft); white-space: nowrap; }
+  .khata th:nth-child(1) { width: 40px; }
+  .khata th:nth-child(3) { width: 82px; text-align: right; }
+  .khata th:nth-child(4) { width: 54px; text-align: center; padding-inline: 0; }
+  .khata th:nth-child(5) { width: 78px; }
+  .khata td { padding: 0; height: 64px; vertical-align: middle; border-bottom: 1px solid #e4e5ea; }
+  .khata td > button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; padding: 0 6px; text-align: left; }
+  .khata td:nth-child(4) > button { justify-content: center; }
+  .khata td .ic { width: 24px; height: 24px; }
+  .khata .stack { padding: 0; }
+  .khata .stack .q { margin-left: 4px; }
+  .khata .wide { display: none; }
+  .khata :is(textarea, input:not(.sr)) { display: block; width: 100%; min-height: 48px; padding: 11px 6px; border: 0; border-radius: 12px; background: none; font: inherit; color: inherit; resize: none; field-sizing: content; overflow: hidden; overflow-wrap: anywhere; }
+  .khata input.num { text-align: right; font-weight: 700; field-sizing: fixed; }
+  .khata tr:not(.fresh) :is(textarea, input):focus { background: var(--tint); }
+  .khata .fresh td { background: var(--tint); border: 0; }
+  .khata .fresh td:first-child { border-radius: 16px 0 0 16px; }
+  .khata .fresh td:last-child { border-radius: 0 16px 16px 0; }
+  .khata .adds td { height: auto; padding: 8px 0 16px; }
+  .adds td > div { display: flex; flex-wrap: wrap; gap: 8px; }
+  .adds .btn { flex: 1; padding: 0 12px; }
+  .adds .chip { min-height: 56px; padding: 0 14px; cursor: pointer; position: relative; }
+  .adds .chip:focus-within { outline: 3px solid #2456e6; outline-offset: 2px; }
+  .adds .busy { flex: 1; }
+  .adds .sample { width: 100%; min-height: 40px; text-align: center; }
+  .adds .err { padding: 0 6px 8px; }
+  .gone td { opacity: .55; padding: 0 6px; }
+  .gone td:nth-child(3) { text-align: right; }
+  .ed h2 { font-size: 24px; font-weight: 700; line-height: 1.3; flex: 1; min-width: 0; }
+  .ed h2 .q { display: block; font-weight: 500; }
+  .parts { display: flex; flex-direction: column; gap: 16px; }
   .act { padding: 24px var(--gut) 0; }
   .act > .btn, .two-up .btn { width: 100%; }
   .act .quiet-btn { margin-top: 8px; }
@@ -378,10 +410,7 @@ html:has(.rk) { scroll-padding: 80px 0 210px; -webkit-text-size-adjust: 100%; }
   .shares label { display: flex; align-items: center; gap: 12px; }
   .shares .cut { flex: 1; }
   .shares .av { width: 40px; height: 40px; font-size: 18px; }
-  .ed .shares input { width: 112px; text-align: right; }
-  .ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .way { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 120px; padding: 12px 8px; border-radius: 24px; background: var(--tint); font-size: 15px; line-height: 1.3; text-align: center; cursor: pointer; position: relative; }
-  .way:focus-within { outline: 3px solid #2456e6; outline-offset: 2px; }
+  .ed .shares input { width: 88px; text-align: right; }
   .mid-text { justify-content: center; text-align: center; }
   .bill + .btn { position: sticky; bottom: 16px; }
   .bill img { display: block; width: 100%; max-width: 400px; margin: 0 auto; border-radius: 24px; box-shadow: 0 0 0 1px #dcdde3; }
@@ -406,6 +435,13 @@ html:has(.rk) { scroll-padding: 80px 0 210px; -webkit-text-size-adjust: 100%; }
     .face:hover { background: #fafafb; }
     dialog { margin: auto; border-radius: 32px; }
     .ask { margin: 8px 0; }
+    .khata .wide { display: block; }
+    .khata th:nth-child(1) { width: 150px; }
+    .khata th:nth-child(3) { width: 104px; }
+    .khata th:nth-child(4) { width: 144px; text-align: left; padding-left: 16px; }
+    .khata th:nth-child(5) { width: 96px; }
+    .khata td:nth-child(4) > button { justify-content: flex-start; padding-left: 16px; }
+    .khata tbody td > button:hover, .khata tr:not(.fresh) :is(textarea, input):hover { background: var(--tint); border-radius: 12px; }
   }
   @media (max-width: 370px) {
     --gut: 20px;
@@ -413,7 +449,7 @@ html:has(.rk) { scroll-padding: 80px 0 210px; -webkit-text-size-adjust: 100%; }
   }
   /* The on-screen keyboard leaves no room for the chest. */
   @media (pointer: coarse) {
-    &:has(main input:focus) .dock { display: none; }
+    &:has(main :is(input, textarea):focus) .dock { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }

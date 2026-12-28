@@ -109,7 +109,7 @@ function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>[
                     window.scrollTo({ top: 0, behavior: "smooth" }); // where he says it
                   }}
                 >
-                  {persona.backOutLabel}
+                  {t.nBack}
                 </button>
                 <button
                   type="button"
@@ -120,7 +120,7 @@ function NudgeSheet({ popup }: { popup: NonNullable<ReturnType<typeof useRokda>[
                     handlePopupPayAnyway();
                   }}
                 >
-                  {persona.payAnywayLabel}
+                  {t.nPay}
                   {wait > 0 && <span className="num">{wait}</span>}
                 </button>
               </div>

@@ -5,9 +5,9 @@ import { useParams, useRouter } from "next/navigation";
 import { Icon } from "@/components/shell/art";
 import { TopBar, useShell, useTakeOver } from "@/components/shell/Shell";
 import { sheetGone } from "@/components/shell/Sheets";
-import { AddSheet, LedgerSheet, type Scanned } from "@/components/shell/vasooli/AddSheet";
+import { AddWays, LedgerSheet, type Scanned } from "@/components/shell/vasooli/AddWays";
 import { ApiError, createEvent, loadEvents, removeEvent, saveEvent, understand, useEvents } from "@/components/shell/vasooli/events";
-import { ExpenseEditor } from "@/components/shell/vasooli/ExpenseEditor";
+import { ExpenseTable, focusNewExpense } from "@/components/shell/vasooli/ExpenseTable";
 import { Avatar, useName } from "@/components/shell/vasooli/People";
 import { PeopleSheet } from "@/components/shell/vasooli/PeopleSheet";
 import { Question } from "@/components/shell/vasooli/Question";
@@ -23,7 +23,6 @@ interface Draft {
   /** Lines of a scanned bill, while they can still be split separately. */
   bill?: { id: string; items: { name: string; paise: number }[] };
 }
-type Open = { sheet: "add" | "ledger" | "people" | "settle" } | { sheet: "expense"; expense?: VasooliExpense };
 
 export default function EventPage() {
   const { id } = useParams<{ id: string }>();
@@ -34,7 +33,8 @@ export default function EventPage() {
   const event = events?.find((e) => e.id === id);
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [open, setOpen] = useState<Open | null>(null);
+  const [open, setOpen] = useState<"ledger" | "people" | "settle" | null>(null);
+  const [start, setStart] = useState<VasooliExpense>();
   const [busy, setBusy] = useState(false);
 
   const load = () => {
@@ -51,7 +51,8 @@ export default function EventPage() {
     if (!from) return;
     history.replaceState(history.state, "", location.pathname);
     const [tx] = fromLedger(state.transactions.filter((x) => x.id === from), new Date(0), new Date(8.64e15));
-    if (tx) setOpen({ sheet: "expense", expense: event!.expenses.find((e) => e.id === tx.id) ?? tx });
+    if (tx && event!.expenses.some((e) => e.id === tx.id)) window.setTimeout(() => say(t.gotTwice, "cool"), 400); // after the screen change, which clears whatever Bhai was saying
+    else if (tx) setStart(tx);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
@@ -119,7 +120,7 @@ export default function EventPage() {
 
   useTakeOver({
     prompt: t.vMic,
-    write: () => setOpen({ sheet: "add" }),
+    write: focusNewExpense,
     hear: async (text) => {
       if (!now) return;
       await (question ? listen(`${question.said}. ${text}`, now, waiting) : listen(text, now));
@@ -151,6 +152,8 @@ export default function EventPage() {
     ...now,
     expenses: now.expenses.some((e) => e.id === x.id) ? now.expenses.map((e) => (e.id === x.id ? x : e)) : [...now.expenses, x],
   });
+  const change = (x: VasooliExpense) => apply(put(x));
+  const drop = (x: VasooliExpense) => apply({ ...now, expenses: now.expenses.filter((e) => e.id !== x.id) }, t.deleted);
   const scanned = ({ title, items, totalPaise }: Scanned) => {
     const bill = { id: newId("e"), name: title, amountPaise: totalPaise, paidBy: YOU, split: { type: "equal" as const } };
     const apart = items.length > 1 && items.every((i) => validPaise(i.paise)) && items.reduce((n, i) => n + i.paise, 0) === totalPaise;
@@ -188,7 +191,7 @@ export default function EventPage() {
   return (
     <>
       <TopBar title={event.title} back="/vasooli">
-        <button type="button" className="sq" onClick={() => setOpen({ sheet: "people" })} aria-label={t.vPeople} aria-haspopup="dialog" disabled={!!draft}>
+        <button type="button" className="sq" onClick={() => setOpen("people")} aria-label={t.vPeople} aria-haspopup="dialog" disabled={!!draft}>
           <Icon name="people" />
         </button>
       </TopBar>
@@ -200,14 +203,7 @@ export default function EventPage() {
           ) : (
             <h2 className="hero small">{t.vRight}</h2>
           )}
-          <ul className="exps" hidden={!fresh.length && !gone.length}>
-            {fresh.map((x) => (
-              <Row key={x.id} x={x} event={now} onOpen={() => setOpen({ sheet: "expense", expense: x })} />
-            ))}
-            {gone.map((x) => (
-              <Row key={x.id} x={x} event={event} gone />
-            ))}
-          </ul>
+          {(fresh.length > 0 || gone.length > 0) && <ExpenseTable event={now} rows={fresh} gone={gone} onChange={change} onDelete={drop} />}
           {draft.bill && (
             <button
               type="button"
@@ -224,7 +220,7 @@ export default function EventPage() {
           <div className="act two-up">
             {/* During a question this skips only that question. Saving waits, so an unanswered expense is never lost unnoticed. */}
             <button type="button" className="btn soft" onClick={() => setDraft(question && (waiting.length || differs(draft.event, event)) ? { ...draft, questions: waiting } : null)} disabled={busy}>
-              {t.vNo}
+              {question && (waiting.length || differs(draft.event, event)) ? t.vSkip : t.vNo}
             </button>
             {!question && differs(draft.event, event) && (
               <button type="button" className="btn" onClick={() => void saveDraft()} disabled={busy}>
@@ -235,43 +231,38 @@ export default function EventPage() {
         </section>
       ) : (
         <>
-          {event.expenses.length ? (
-            <div className="sum">
-              <p className="q">{net > 0 ? t.vGet : net < 0 ? t.vOwe : t.vEven}</p>
-              <p className="big num">{rupees(Math.abs(net))}</p>
-            </div>
-          ) : (
-            <p className="hero small">{t.vMic}</p>
+          {event.expenses.length > 0 && (
+            <>
+              <div className="sum owed">
+                <div>
+                  <p className="q">{net > 0 ? t.vGet : net < 0 ? t.vOwe : t.vEven}</p>
+                  <p className="big num">{rupees(Math.abs(net))}</p>
+                </div>
+                {moves.length > 0 && (
+                  <button type="button" className="btn" onClick={() => setOpen("settle")}>
+                    {t.vSettle}
+                  </button>
+                )}
+              </div>
+              <Faces event={event} />
+            </>
           )}
-          <Faces event={event} />
-          {moves.length > 0 && (
-            <div className="act">
-              <button type="button" className="btn" onClick={() => setOpen({ sheet: "settle" })}>
-                {t.vSettle}
-              </button>
-            </div>
-          )}
-          <ul className="exps">
-            {[...event.expenses].reverse().map((x) => (
-              <Row key={x.id} x={x} event={event} onOpen={() => setOpen({ sheet: "expense", expense: x })} />
-            ))}
-          </ul>
+          <ExpenseTable
+            key={start?.id}
+            event={event}
+            rows={[...event.expenses].reverse()}
+            start={start ?? "blank"}
+            ways={<AddWays onLedger={() => setOpen("ledger")} onScan={scanned} />}
+            onAdd={(x) => apply(put(x), t.added)}
+            onChange={change}
+            onDelete={drop}
+          />
         </>
       )}
 
-      {open?.sheet === "add" && <AddSheet onClose={() => setOpen(null)} onType={() => void sheetGone().then(() => setOpen({ sheet: "expense" }))} onLedger={() => void sheetGone().then(() => setOpen({ sheet: "ledger" }))} onScan={scanned} />}
-      {open?.sheet === "ledger" && <LedgerSheet event={now} onClose={() => setOpen(null)} onAdd={(list) => apply({ ...now, expenses: [...now.expenses, ...list] }, t.added)} />}
-      {open?.sheet === "people" && <PeopleSheet event={event} onClose={() => setOpen(null)} onSave={(next) => apply(next)} onDelete={erase} />}
-      {open?.sheet === "settle" && <SettleSheet event={event} onClose={() => setOpen(null)} />}
-      {open?.sheet === "expense" && (
-        <ExpenseEditor
-          event={now}
-          expense={open.expense}
-          onClose={() => setOpen(null)}
-          onSave={(x) => apply(put(x), now.expenses.some((e) => e.id === x.id) ? t.saved : t.added)}
-          onDelete={(x) => apply({ ...now, expenses: now.expenses.filter((e) => e.id !== x.id) }, t.deleted)}
-        />
-      )}
+      {open === "ledger" && <LedgerSheet event={now} onClose={() => setOpen(null)} onAdd={(list) => apply({ ...now, expenses: [...now.expenses, ...list] }, t.added)} />}
+      {open === "people" && <PeopleSheet event={event} onClose={() => setOpen(null)} onSave={(next) => apply(next)} onDelete={erase} />}
+      {open === "settle" && <SettleSheet event={event} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -304,35 +295,4 @@ function Faces({ event }: { event: VasooliEvent }) {
       ))}
     </ul>
   );
-}
-
-/** Who paid, for what, and the faces who share it when that is not everyone. */
-function Row({ x, event, gone, onOpen }: { x: VasooliExpense; event: VasooliEvent; gone?: boolean; onOpen?: () => void }) {
-  const { t } = useShell();
-  const name = useName(event);
-  const { split } = x;
-  const ids = split.type === "equal" ? [] : split.type === "some" ? split.personIds : split.shares.map((s) => s.personId);
-  const inside = (
-    <>
-      <Avatar people={event.people} id={x.paidBy} />
-      <span className="tx">
-        <span className="cut">{x.name}</span>
-        {ids.length > 0 ? (
-          <span className="stack">
-            {ids.slice(0, 6).map((p) => (
-              <Avatar key={p} people={event.people} id={p} small />
-            ))}
-            {ids.length > 6 && <span className="q">+{ids.length - 6}</span>}
-          </span>
-        ) : (
-          <span className="q">{t.vAll}</span>
-        )}
-        <span className="sr">
-          {t.vPaid} {name(x.paidBy)}. {ids.map(name).join(", ")}
-        </span>
-      </span>
-      <span className="num">{rupees(x.amountPaise)}</span>
-    </>
-  );
-  return <li>{gone ? <del>{inside}</del> : <button type="button" onClick={onOpen}>{inside}</button>}</li>;
 }

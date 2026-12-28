@@ -310,7 +310,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <div className="say">
                 {!inPage && (saying ? <Said saying={saying} /> : wide && live === "idle" && <span>{taken?.prompt ?? (path === "/nivesh" ? t.ns : (today?.line ?? t.start))}</span>)}
               </div>
-              {path !== "/vasooli" && (
+              {!path.startsWith("/vasooli") && (
                 <button type="button" className="likho" onClick={type}>
                   <Icon name="pen" />
                   {taken ? t.vAdd : t.write}

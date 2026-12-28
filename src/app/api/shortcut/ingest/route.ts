@@ -9,13 +9,13 @@ const MAX_TEXT = 2000;
 const DUPLICATE_WINDOW_MS = 10 * 60 * 1000;
 
 const IGNORED_MESSAGE: Record<IgnoreReason, string> = {
-  otp: "OTP tha, isko haath nahi lagaya.",
-  failed: "Payment hua hi nahi, toh likha bhi nahi.",
-  requested: "Abhi paisa gaya nahi hai. Jab jayega, tab likhenge.",
-  promo: "Bas promo hai, ignore maara.",
-  credit: "Paisa aaya hai, kharcha nahi. Mast!",
-  not_debit: "Isme koi kharcha nahi mila.",
-  no_amount: "Amount samajh nahi aaya. App mein khud daal de.",
+  otp: "That's an OTP. Haath nahi lagaya.",
+  failed: "That payment failed, so nothing was added.",
+  requested: "Not paid yet. I'll add it once it goes through.",
+  promo: "That's just an offer. Ignore maara.",
+  credit: "That's money coming in, not an expense. Mast!",
+  not_debit: "No expense in this message.",
+  no_amount: "I couldn't read the amount. Add it in the app.",
 };
 
 let saveQueue: Promise<unknown> = Promise.resolve();
@@ -62,20 +62,20 @@ export async function POST(req: Request) {
   try {
     const bearer = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
     const userId = bearer ? verifyShortcutToken(bearer) : null;
-    if (!userId) return reply(401, false, "Token galat ya purana hai. Rokda se naya token le.");
+    if (!userId) return reply(401, false, "This token is wrong or expired. Get a new one from Rokda.");
 
     const body: unknown = await req.json().catch(() => null);
-    if (!body || typeof body !== "object") return reply(400, false, "Message theek se nahi aaya.");
+    if (!body || typeof body !== "object") return reply(400, false, "The message didn't arrive properly.");
     const { text, sender, receivedAt } = body as Record<string, unknown>;
-    if (typeof text !== "string" || !text.trim()) return reply(400, false, "Message khaali hai, boss.");
-    if (text.length > MAX_TEXT) return reply(400, false, "Message bohot lamba hai.");
+    if (typeof text !== "string" || !text.trim()) return reply(400, false, "The message is empty.");
+    if (text.length > MAX_TEXT) return reply(400, false, "The message is too long.");
     // sender is accepted for later use but not needed for parsing.
     if (sender != null && (typeof sender !== "string" || sender.length > 100))
-      return reply(400, false, "Sender theek nahi hai.");
+      return reply(400, false, "The sender isn't valid.");
     let createdAt = new Date();
     if (receivedAt != null && receivedAt !== "") {
       const t = typeof receivedAt === "string" ? Date.parse(receivedAt) : NaN;
-      if (Number.isNaN(t)) return reply(400, false, "Date theek nahi hai.");
+      if (Number.isNaN(t)) return reply(400, false, "The date isn't valid.");
       createdAt = new Date(Math.min(t, Date.now()));
     }
 
