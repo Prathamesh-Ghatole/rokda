@@ -55,7 +55,7 @@ async function fetchGmailBankMessages(accessToken: string): Promise<IngestMessag
         `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
-      if (msgRes.status === 401 || msgRes.status === 403) {
+      if (msgRes.status === 401) { // a 403 here is Google slowing us down, so skip this one until the next check
         throw new GmailAuthError(msgRes.status);
       }
       if (!msgRes.ok) return null;
@@ -139,12 +139,8 @@ export async function POST() {
 
     const result = await runMessagePipeline({ userId, source: "email", messages });
     const now = new Date().toISOString();
-    await saveGmailTokens(userId, {
-      ...tokens,
-      accessToken,
-      lastSyncedAt: now,
-      updatedAt: now,
-    });
+    // Tokens were saved when they changed. Writing the old ones here would bring back a passed expiry date.
+    await saveGmailTokens(userId, { lastSyncedAt: now, updatedAt: now });
 
     return NextResponse.json({
       mode: "gmail",

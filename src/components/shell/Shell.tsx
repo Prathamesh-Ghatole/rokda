@@ -12,6 +12,7 @@ import { homeLine } from "@/lib/ledger-view";
 import { useRokda, type RecentTransaction } from "@/lib/store";
 import { Bhai, Icon, Pendant, type IconName } from "./art";
 import { useGmail, type Gmail } from "./gmail";
+import { useSms, type Sms } from "./sms";
 import { createChain, type Chain, type ChainState } from "./chain";
 import { Nudge } from "./Nudge";
 import { ExpenseSheet, LanguageSheet } from "./Sheets";
@@ -40,6 +41,7 @@ interface ShellApi {
   /** Expenses that just came in by voice, so the ledger can show them landing. */
   landed: string[];
   gmail: Gmail;
+  sms: Sms;
   takeOver: (t: TakeOver | null) => void;
   /** Starts the mic for one answer, then gives it back. */
   listen: (t: TakeOver) => void;
@@ -107,6 +109,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pendant = useRef<HTMLSpanElement>(null);
   const gmail = useGmail();
+  const sms = useSms();
   const [taken, takeOver] = useState<TakeOver | null>(null);
   const once = useRef(false);
   const [asked, setAsked] = useState(false);
@@ -270,8 +273,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     : today && today.cut !== "vasool" ? "peer" : "happy";
 
   const api = useMemo<ShellApi>(
-    () => ({ t, wide, saying, say, kick, lean, landed, gmail, takeOver, listen, edit: (tx) => setSheet({ tx }), openLanguages: () => setSheet("languages") }),
-    [t, wide, saying, say, kick, lean, landed, gmail, listen],
+    () => ({ t, wide, saying, say, kick, lean, landed, gmail, sms, takeOver, listen, edit: (tx) => setSheet({ tx }), openLanguages: () => setSheet("languages") }),
+    [t, wide, saying, say, kick, lean, landed, gmail, sms, listen],
   );
   const type = () => {
     setStrip(null);

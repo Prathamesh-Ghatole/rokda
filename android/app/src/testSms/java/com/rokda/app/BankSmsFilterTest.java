@@ -38,6 +38,10 @@ public class BankSmsFilterTest {
         assertNull(BankSmsFilter.filterAndMask("+919876543210", "Hey bro where are you? Come downstairs", 1798468200000L));
         assertNull(BankSmsFilter.filterAndMask("Mom", "Reached home safely? Eat dinner", 1798468200000L));
         assertNull(BankSmsFilter.filterAndMask("+919876543210", "Can you send me 500 tomorrow?", 1798468200000L));
+        // About real money, but from a person
+        assertNull(BankSmsFilter.filterAndMask("+919876543210", "Bhai I sent you Rs 500 for dinner, received?", 1798468200000L));
+        assertNull(BankSmsFilter.filterAndMask("98765 43210", "Papa paid Rs. 12,000 rent", 1798468200000L));
+        assertNull(BankSmsFilter.filterAndMask(null, "Rs. 500 debited", 1798468200000L));
     }
 
     @Test

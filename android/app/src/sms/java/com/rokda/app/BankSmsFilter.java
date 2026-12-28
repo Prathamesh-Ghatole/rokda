@@ -86,6 +86,9 @@ public final class BankSmsFilter {
         Pattern.CASE_INSENSITIVE
     );
 
+    // Banks send from a header such as VM-HDFCBK. A phone number is a person, whatever the message says.
+    private static final Pattern BANK_SENDER_RE = Pattern.compile("^(?=.*[A-Za-z])[A-Za-z0-9-]{5,15}$");
+
     private BankSmsFilter() {}
 
     /**
@@ -141,7 +144,7 @@ public final class BankSmsFilter {
      * Returns null for all personal SMS, OTPs, promos, failed payments, and requests.
      */
     public static FilteredSms filterAndMask(String sender, String rawBody, long timestampMs) {
-        if (rawBody == null) return null;
+        if (rawBody == null || sender == null || !BANK_SENDER_RE.matcher(sender.trim()).matches()) return null;
         String trimmed = rawBody.trim();
         if (trimmed.length() < 12) return null;
 

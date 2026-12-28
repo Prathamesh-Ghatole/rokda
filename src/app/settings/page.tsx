@@ -40,7 +40,7 @@ const Switch = ({ label, name, on, onChange }: { label: string; name?: string; o
 export default function SettingsPage() {
   const r = useRokda();
   const { state } = r;
-  const { t, saying, say, openLanguages, gmail } = useShell();
+  const { t, saying, say, openLanguages, gmail, sms } = useShell();
   const { speak, stop } = useSpeech();
   const [roast, setRoast] = useState(0);
   const [sure, setSure] = useState(false);
@@ -164,6 +164,24 @@ export default function SettingsPage() {
             {t.mailTry}
           </Link>
         </Fold>
+        {sms.status !== "unsupported" && (
+          <Fold label={t.sms} value={sms.status === "granted" ? t.on : t.off}>
+            <p>{sms.status === "denied" ? t.smsNo : t.smsWhat}</p>
+            {sms.status !== "denied" && (
+              <button
+                type="button"
+                className="btn"
+                onClick={async () => {
+                  if (sms.status !== "granted" && !(await sms.ask())) return;
+                  const n = await sms.check();
+                  say(n === null ? t.failed : t.mailNew(n), n ? "happy" : "cool");
+                }}
+              >
+                {sms.status === "granted" ? t.mailNow : t.smsOn}
+              </button>
+            )}
+          </Fold>
+        )}
         <Link className="set" href="/plan?edit=budget">
           <span>{t.pBudgetRow}</span>
           <span className="q num">{inr(state.monthlyBudgetInr)}</span>
