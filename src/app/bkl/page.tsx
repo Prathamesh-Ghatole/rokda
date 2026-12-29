@@ -12,7 +12,7 @@ import { useCountUp } from "@/lib/countup";
 import { PRIMARY_TAGS, type Mark, type PrimaryTag } from "@/lib/expense";
 import { isSpend } from "@/lib/ledger-sync";
 import { CUTS, dayKey, inr, lineParts, monthKey, parts, type Cut } from "@/lib/ledger-view";
-import { play } from "@/lib/sounds";
+import { buzz, play } from "@/lib/sounds";
 import { useRokda, type RecentTransaction } from "@/lib/store";
 
 export default function BklPage() {
@@ -24,6 +24,7 @@ export default function BklPage() {
   const [tag, setTag] = useState<PrimaryTag>();
   const [tray, setTray] = useState(false);
   const [find, setFind] = useState("");
+  const searchBtn = useRef<HTMLButtonElement>(null);
   // The row whose choices are open because it was tapped, or because it was just marked.
   const [openId, setOpenId] = useState("");
   const settle = useRef(0);
@@ -77,7 +78,7 @@ export default function BklPage() {
 
   const pick = (tx: RecentTransaction, next?: Mark) => {
     updateTransaction(tx.id, { mark: next });
-    navigator.vibrate?.(next === "barbaad" ? [14, 40, 24] : 12);
+    buzz(next === "barbaad" ? [14, 40, 24] : 12);
     kick(next === "barbaad" ? -0.9 : 0.25, next === "vasool" ? -13 : next ? 16 : 3);
     const lines = next === "vasool" ? t.okV : t.okB;
     const line = next ? lines[said.current++ % lines.length] : t.cleared;
@@ -130,7 +131,7 @@ export default function BklPage() {
           <Icon name="pen" />
         </button>
         {txs.length > 0 && (
-          <button type="button" className="sq" onClick={() => (setTray(!tray), setFind(""))} aria-label={t.find} aria-expanded={tray}>
+          <button ref={searchBtn} type="button" className="sq" onClick={() => (setTray(!tray), setFind(""))} aria-label={t.find} aria-expanded={tray}>
             {tray ? <Cross /> : <Icon name="search" />}
           </button>
         )}
@@ -149,7 +150,16 @@ export default function BklPage() {
       ) : (
         <>
           {tray && (
-            <div className="tray">
+            <div
+              className="tray"
+              onKeyDown={(e) => {
+                if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                setTray(false);
+                setFind("");
+                searchBtn.current?.focus();
+              }}
+            >
               <input type="search" autoFocus value={find} onChange={(e) => (setFind(e.target.value), setOpenId(""))} aria-label={t.find} placeholder={t.find} maxLength={60} autoComplete="off" enterKeyHint="search" />
               {usedTags.length > 0 && (
                 <div className="slide" role="group" aria-label={t.tagpick}>
@@ -272,7 +282,7 @@ function Row({ tx, fresh, asking, onPick, onToggle }: { tx: RecentTransaction; f
     const armed = far >= ARM;
     if (armed !== row.current!.hasAttribute("data-armed")) {
       row.current!.toggleAttribute("data-armed", armed);
-      if (armed) navigator.vibrate?.(8);
+      if (armed) buzz(8);
     }
     lean(-dx * 0.0025);
   };

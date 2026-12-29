@@ -112,7 +112,7 @@ export async function POST(req: Request) {
               body: `${splitTitle}: teri hissa ₹${t.shareInr}`,
             },
             data: {
-              deepLink: "/app?invites=1",
+              deepLink: "/home?invites=1",
               type: "split_invite",
             },
           });

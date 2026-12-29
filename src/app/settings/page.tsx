@@ -7,6 +7,7 @@ import { Said, TopBar, useShell } from "@/components/shell/Shell";
 import { play, setSounds } from "@/lib/sounds";
 import { useSpeech } from "@/components/shell/speech";
 import { Stand } from "@/components/shell/Stand";
+import { SureButton } from "@/components/shell/Sheets";
 import { VoiceTrainer } from "@/components/shell/VoiceTrainer";
 import { getCopy, LANGS } from "@/lib/copy";
 import { shareInvite } from "@/lib/invite";
@@ -44,7 +45,6 @@ export default function SettingsPage() {
   const { t, saying, say, openLanguages, gmail, sms } = useShell();
   const { speak, stop } = useSpeech();
   const [roast, setRoast] = useState(0);
-  const [sure, setSure] = useState(false);
   const [oauthFailed, setOauthFailed] = useState(false);
   // Google sends people back here after Connect Gmail.
   const [fromGmail] = useState(() => (typeof location === "undefined" ? "" : location.search.includes("gmail_error=") ? "bad" : location.search.includes("gmail=") ? "ok" : ""));
@@ -274,20 +274,17 @@ export default function SettingsPage() {
             </button>
           )}
           {state.signedIn && (
-            <button
-              type="button"
-              className="btn soft"
-              onClick={async () => {
+            <SureButton
+              label={t.signout}
+              sure={demo ? t.sure : t.outSure} // a demo lives only on this device
+              onSure={async () => {
                 await r.signOutUser();
                 r.wipeAllData(); // clears this device and returns to the start
               }}
-            >
-              {t.signout}
-            </button>
+            />
           )}
-          <button type="button" className={`btn ${sure ? "" : "soft"}`} onClick={() => (sure ? r.wipeAllData() : setSure(true))} onBlur={() => setSure(false)}>
-            {sure ? t.sure : t.wipe}
-          </button>
+          {/* For a real account this clears the device only. */}
+          <SureButton label={t.wipe} sure={demo || !state.signedIn ? t.sure : t.outSure} onSure={r.wipeAllData} />
         </Fold>
       </section>
     </div>

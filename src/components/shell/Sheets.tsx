@@ -13,7 +13,9 @@ import { useShell } from "./Shell";
 
 export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: (close: () => void) => React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const opened = useRef(0);
   useEffect(() => {
+    opened.current = performance.now();
     if (!ref.current!.open) ref.current!.showModal();
     ref.current!.querySelector<HTMLElement>("[data-first]")?.focus();
     // Back closes the sheet, not the page under it. The timer skips React's development double-mount.
@@ -33,8 +35,9 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
     };
   }, []);
   const close = () => ref.current?.close(); // also gives focus back to whatever opened the sheet
+  // The second tap of a double tap lands outside the new sheet, and must not close it.
   return (
-    <dialog ref={ref} aria-label={label} onClose={onClose} onClick={(e) => e.target === ref.current && close()}>
+    <dialog ref={ref} aria-label={label} onClose={onClose} onClick={(e) => e.target === ref.current && e.timeStamp - opened.current > 500 && close()}>
       {children(close)}
     </dialog>
   );
@@ -55,6 +58,36 @@ export const CloseButton = ({ onClick }: { onClick: () => void }) => {
     </button>
   );
 };
+
+/** Asks once more before doing something that cannot be taken back. */
+export function SureButton({ label, sure, onSure }: { label: string; sure: string; onSure: () => void }) {
+  const [asked, setAsked] = useState(false);
+  const at = useRef(0);
+  // iPhones don't focus a tapped button, so there is no blur to take the question back.
+  useEffect(() => {
+    if (!asked) return;
+    const id = window.setTimeout(() => setAsked(false), 6000);
+    return () => window.clearTimeout(id);
+  }, [asked]);
+  return (
+    <button
+      type="button"
+      className={`btn ${asked ? "" : "soft"}`}
+      aria-live="polite"
+      style={{ whiteSpace: "normal", lineHeight: 1.2 }} // the question can be longer than a small phone is wide
+      onKeyDown={(e) => e.repeat && e.preventDefault()} // nor is a held key
+      onClick={(e) => {
+        if (!asked) {
+          at.current = e.timeStamp;
+          setAsked(true);
+        } else if (e.timeStamp - at.current > 600) onSure(); // a double tap is not an answer
+      }}
+      onBlur={() => setAsked(false)}
+    >
+      {asked ? sure : label}
+    </button>
+  );
+}
 
 export function LanguageSheet({ onClose }: { onClose: () => void }) {
   const { t, kick } = useShell();

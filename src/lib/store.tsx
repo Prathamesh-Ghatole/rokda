@@ -393,7 +393,8 @@ interface RokdaContextValue {
   setPlan: (plan: Partial<Omit<Plan, "jar">>) => void;
   /** Puts money in the jar. Gives back a function that takes it out again. */
   save: (entry: Omit<JarEntry, "at">) => () => void;
-  unsave: (at: string) => void;
+  /** Takes an entry out of the jar. Gives back a function that puts it back. */
+  unsave: (at: string) => () => void;
   toggleWatchedApp: (app: string) => void;
   setNudgesPaused: (paused: boolean) => void;
   setVoiceRoastsEnabled: (enabled: boolean) => void;
@@ -442,6 +443,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   // The plan as the server last had it. Null until the server has been asked, so an old copy never overwrites a newer one.
   const sentPlan = useRef<string | null>(null);
+  const planQueue = useRef<Promise<unknown>>(Promise.resolve());
   const [popup, setPopup] = useState<LivePopupState | null>(null);
   const [incomingCall, setIncomingCall] = useState<IncomingCallState | null>(null);
 
@@ -480,10 +482,11 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
     fetch("/api/auth")
       .then((r) => (r.ok ? r.json() : r.status === 401 ? { authenticated: false } : null))
       .then(async (data) => {
-        if (!data) return;
+        if (!data) return true; // the server had trouble, so whether there is a session is not known
         // A demo whose sign-in never finished, or has expired, signs in again. Otherwise nothing it does could be saved.
+        let demo = "";
         if (!data.authenticated) {
-          const demo = await new Promise<string>((done) => setState((prev) => (done(prev.signedIn && /^john\.doe[+@]/.test(prev.userEmail) ? prev.userEmail : ""), prev)));
+          demo = await new Promise<string>((done) => setState((prev) => (done(prev.signedIn && /^john\.doe[+@]/.test(prev.userEmail) ? prev.userEmail : ""), prev)));
           if (demo) await startDemoSession(demo);
         }
         setState((prev) => {
@@ -552,11 +555,12 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
               : isFreshSignIn ? [] : prev.splits,
           };
         });
+        return Boolean(data.authenticated || demo);
       })
-      .then(() => refreshExpenses())
+      .then((session) => (session ? refreshExpenses() : undefined))
       .catch(() => {});
     // Emails and SMS can add expenses while the app is in the background.
-    const onVisible = () => document.visibilityState === "visible" && void refreshExpenses();
+    const onVisible = () => document.visibilityState === "visible" && latest.current.signedIn && void refreshExpenses();
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -571,9 +575,15 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (sentPlan.current === null || !state.signedIn || !state.planned || isDemoEmail(state.userEmail) || samePlan(sentPlan.current, plan)) return;
     const id = window.setTimeout(() => {
-      fetch("/api/plan", { method: "PUT", headers: { "Content-Type": "application/json" }, body: plan, keepalive: true })
-        .then((res) => res.ok && (sentPlan.current = plan))
-        .catch(() => {}); // goes up with the next change
+      // Counts as sent from here, so an undo while it is on its way is a new change. One at a time keeps them in order.
+      sentPlan.current = plan;
+      planQueue.current = planQueue.current
+        .then(() => fetch("/api/plan", { method: "PUT", headers: { "Content-Type": "application/json" }, body: plan, keepalive: true }))
+        .then((res) => res.ok)
+        .catch(() => false)
+        .then((ok) => {
+          if (!ok && sentPlan.current === plan) sentPlan.current = ""; // goes up with the next change
+        });
     }, 500);
     return () => window.clearTimeout(id);
   }, [plan, state.signedIn, state.planned, state.userEmail]);
@@ -599,11 +609,15 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
       }
       return next;
     });
-  const unsave = (at: string) => setState((prev) => ({ ...prev, jar: prev.jar.filter((e) => e.at !== at) }));
+  const unsave = (at: string) => {
+    const gone = latest.current.jar.filter((e) => e.at === at);
+    setState((prev) => ({ ...prev, jar: prev.jar.filter((e) => e.at !== at) }));
+    return () => setState((prev) => ({ ...prev, jar: [...prev.jar.filter((e) => e.at !== at), ...gone].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) }));
+  };
   const save = (entry: Omit<JarEntry, "at">) => {
     const at = new Date().toISOString();
     setState((prev) => ({ ...prev, jar: [{ ...entry, at }, ...prev.jar].slice(0, 300) }));
-    return () => unsave(at);
+    return () => void unsave(at);
   };
   const setNudgesPaused = (nudgesPaused: boolean) => setState((prev) => ({ ...prev, nudgesPaused }));
   const setVoiceRoastsEnabled = (voiceRoastsEnabled: boolean) => setState((prev) => ({ ...prev, voiceRoastsEnabled }));
@@ -992,6 +1006,7 @@ export function RokdaProvider({ children }: { children: React.ReactNode }) {
           langCode: state.appLang === "en" || state.appLang === "hinglish" ? "en-IN" : state.appLang,
           recentRoasts: state.recentRoasts,
         }),
+        signal: AbortSignal.timeout(6000), // a slow line is worse than a stock one: until it comes, the button looks dead
       });
       if (res.ok) {
         const data = await res.json();

@@ -17,7 +17,7 @@ import { sanitizePromptInput } from "@/lib/sanitize";
 export async function GET() {
   const session = await readSession();
   if (!session) {
-    return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    return NextResponse.json({ authenticated: false }); // a normal answer: every page asks this before sign-in
   }
 
   const db = readDb();
@@ -26,7 +26,7 @@ export async function GET() {
   const user = fsUser ?? memUser;
 
   if (!user) {
-    return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    return NextResponse.json({ authenticated: false });
   }
 
   const [friends, expenses, splits] = await Promise.all([

@@ -6,11 +6,13 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { useRokda } from "@/lib/store";
 import { getClientFirestore } from "@/lib/firebase-client";
 import { InviteInbox } from "./InviteInbox";
+import { sheetGone } from "./shell/Sheets";
 
 export function InviteBell() {
   const { state } = useRokda();
   const [count, setCount] = useState(0);
-  const [open, setOpen] = useState(false);
+  // A push about an invite links here with it open.
+  const [open, setOpen] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).has("invites"));
 
   useEffect(() => {
     if (!state.signedIn || !state.userId) return;
@@ -36,6 +38,12 @@ export function InviteBell() {
       if (unsub) unsub();
     };
   }, [state.signedIn, state.userId]);
+
+  const close = () => {
+    setOpen(false);
+    // Drops ?invites, so coming back to this page later doesn't open it again.
+    if (location.search.includes("invites")) void sheetGone().then(() => history.replaceState(history.state, "", location.pathname));
+  };
 
   // Stays out of the way until someone invites you.
   if (!open && !count) return null;
@@ -74,7 +82,7 @@ export function InviteBell() {
           </span>
         )}
       </button>
-      <InviteInbox open={open} onClose={() => setOpen(false)} />
+      <InviteInbox open={open} onClose={close} />
     </>
   );
 }

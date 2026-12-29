@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRokda } from "@/lib/store";
+import { buzz } from "@/lib/sounds";
 import { startPhoneRingtone, stopPhoneRingtone } from "@/lib/ringtone";
 import { Icon } from "./shell/art";
 import { useShell } from "./shell/Shell";
@@ -28,9 +29,7 @@ export function IncomingCallOverlay() {
 
   const stopMedia = () => {
     stopPhoneRingtone();
-    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-      navigator.vibrate(0);
-    }
+    buzz(0);
     if (endTimerRef.current) {
       window.clearTimeout(endTimerRef.current);
       endTimerRef.current = null;
@@ -59,13 +58,7 @@ export function IncomingCallOverlay() {
     setTypedCount(0);
     startPhoneRingtone();
 
-    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-      try {
-        navigator.vibrate(RING_VIBRATION_PATTERN);
-      } catch {
-        // Ignore on desktop / unsupported browsers
-      }
-    }
+    buzz(RING_VIBRATION_PATTERN);
 
     const autoDeclineTimer = window.setTimeout(() => {
       stopMedia();
@@ -151,9 +144,7 @@ export function IncomingCallOverlay() {
 
   const handleAccept = () => {
     stopPhoneRingtone();
-    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-      navigator.vibrate(0);
-    }
+    buzz(0);
     // Safari only lets a player start later if this tap started it once.
     const player = new Audio(SILENCE);
     player.play().catch(() => {});

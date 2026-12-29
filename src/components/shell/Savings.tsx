@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { inr } from "@/lib/ledger-view";
 import { buyCheck, daysSooner, monthPot, savedIn, weekPot } from "@/lib/plan";
@@ -9,7 +9,7 @@ import { useRokda } from "@/lib/store";
 import { Cross } from "./art";
 import { BigLine } from "./Line";
 import { Chains, Gullak } from "./Money";
-import { useShell } from "./Shell";
+import { Said, useShell } from "./Shell";
 import { CloseButton, Sheet, sheetGone } from "./Sheets";
 
 const digits = (v: string) => v.replace(/\D/g, "").slice(0, 7);
@@ -32,7 +32,9 @@ export function useSkip() {
 /** The savings jar opened up: put money in, or take a wrong entry out. */
 export function JarSheet({ onClose }: { onClose: () => void }) {
   const { state, save, unsave } = useRokda();
-  const { t, say } = useShell();
+  const { t, say, saying } = useShell();
+  const status = useRef<HTMLDivElement>(null);
+  const tookAt = useRef(0);
   const router = useRouter();
   const [draft, setDraft] = useState("");
   const [all, setAll] = useState(false);
@@ -43,7 +45,10 @@ export function JarSheet({ onClose }: { onClose: () => void }) {
       {(close) => (
         <div className="ed">
           <div className="hd2">
-            <h2 className="cut">{state.goalName || t.savings}</h2>
+            {/* What was just done, and its undo: Bhai's own line is behind this sheet. */}
+            <div ref={status} className="hd2 tx" role="status" tabIndex={-1}>
+              {saying ? <Said saying={saying} /> : <h2 className="cut">{state.goalName || t.savings}</h2>}
+            </div>
             <CloseButton onClick={close} />
           </div>
           <div className="jar">
@@ -61,7 +66,10 @@ export function JarSheet({ onClose }: { onClose: () => void }) {
               play("coin");
               const undo = save({ inr: Number(draft), why: "own" });
               setDraft("");
-              say(t.kept(inr(Number(draft))), "happy", undo);
+              say(t.kept(inr(Number(draft))), "happy", () => {
+                undo();
+                say(t.undone);
+              });
             }}
           >
             <input type="text" inputMode="numeric" value={draft} onChange={(e) => setDraft(digits(e.target.value))} aria-label={t.addMoney} placeholder={`₹ ${t.addMoney}`} />
@@ -78,7 +86,18 @@ export function JarSheet({ onClose }: { onClose: () => void }) {
                     <span className="q">{date(e.at)}</span>
                   </span>
                   <span className="in num">{inr(e.inr)}</span>
-                  <button type="button" className="sq" onClick={() => unsave(e.at)} aria-label={`${t.takeOut}: ${t.why[e.why]}, ${inr(e.inr)}`}>
+                  <button type="button" className="sq" onClick={(tap) => {
+                      if (tap.timeStamp - tookAt.current < 600) return; // a double tap lands on the next row
+                      tookAt.current = tap.timeStamp;
+                      const undo = unsave(e.at);
+                      say(t.deleted, "cool", () => {
+                        undo();
+                        say(t.undone);
+                        status.current?.focus();
+                      });
+                      status.current?.focus(); // this row, and its button, are gone now
+                    }}
+                    aria-label={`${t.takeOut}: ${t.why[e.why]}, ${inr(e.inr)}`}>
                     <Cross />
                   </button>
                 </li>

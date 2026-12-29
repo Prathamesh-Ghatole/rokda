@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X } from "lucide-react";
 import {
   collection,
   onSnapshot,
@@ -11,6 +10,8 @@ import {
 } from "firebase/firestore";
 import { useRokda } from "@/lib/store";
 import { getClientFirestore } from "@/lib/firebase-client";
+import { inr } from "@/lib/ledger-view";
+import { CloseButton, Sheet } from "./shell/Sheets";
 
 type Invite = {
   id: string;
@@ -101,89 +102,13 @@ export function InviteInbox({ open, onClose }: { open: boolean; onClose: () => v
   if (!open) return null;
 
   return (
-    <>
-      {/* overlay */}
-      <div
-        onClick={onClose}
-        style={{
-          position: "fixed",
-          inset: 0,
-          background: "rgba(15, 23, 20, 0.55)",
-          zIndex: 79,
-        }}
-      />
-      {/* sheet */}
-      <div
-        role="dialog"
-        aria-label="Invites"
-        style={{
-          position: "fixed",
-          top: 0,
-          bottom: 0,
-          left: "50%",
-          transform: "translateX(-50%)",
-          width: "100%",
-          maxWidth: 440,
-          zIndex: 80,
-          display: "flex",
-          flexDirection: "column",
-          background: "var(--bg-canvas)",
-          paddingTop: "calc(env(safe-area-inset-top) + 12px)",
-          paddingBottom: "calc(env(safe-area-inset-bottom) + 12px)",
-          paddingLeft: "max(env(safe-area-inset-left), 14px)",
-          paddingRight: "max(env(safe-area-inset-right), 14px)",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            paddingBottom: 12,
-            borderBottom: "2.5px solid var(--ink)",
-          }}
-        >
-          <div
-            style={{
-              fontFamily: "var(--font-display)",
-              fontWeight: 800,
-              fontSize: 22,
-              color: "var(--ink)",
-            }}
-          >
-            Invites
+    <Sheet label="Invites" onClose={onClose}>
+      {(close) => (
+        <div className="ed">
+          <div className="hd2">
+            <h2>Invites</h2>
+            <CloseButton onClick={close} />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            style={{
-              width: 32,
-              height: 32,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "var(--bg-canvas)",
-              border: "1.5px solid var(--ink)",
-              borderRadius: 2,
-              cursor: "pointer",
-              color: "var(--ink)",
-            }}
-          >
-            <X size={16} strokeWidth={2.5} />
-          </button>
-        </div>
-
-        <div
-          style={{
-            flex: 1,
-            overflowY: "auto",
-            paddingTop: 14,
-            display: "flex",
-            flexDirection: "column",
-            gap: 12,
-          }}
-        >
           {error && (
             <div
               style={{
@@ -286,7 +211,7 @@ export function InviteInbox({ open, onClose }: { open: boolean; onClose: () => v
                         fontWeight: 800,
                       }}
                     >
-                      ₹{inv.shareInr} teri hissa
+                      <span className="num">{inr(inv.shareInr)}</span> teri hissa
                     </div>
                     <div
                       style={{
@@ -296,7 +221,7 @@ export function InviteInbox({ open, onClose }: { open: boolean; onClose: () => v
                         marginTop: 2,
                       }}
                     >
-                      ₹{inv.totalInr} total
+                      <span className="num">{inr(inv.totalInr)}</span> total
                     </div>
                   </div>
                 </div>
@@ -346,7 +271,7 @@ export function InviteInbox({ open, onClose }: { open: boolean; onClose: () => v
             );
           })}
         </div>
-      </div>
-    </>
+      )}
+    </Sheet>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GharWaliCaller } from "@/lib/ghar-wali-lines";
 import { useRokda } from "@/lib/store";
+import { SureButton } from "./Sheets";
 import { useShell } from "./Shell";
 import { toWav } from "./wav";
 
@@ -119,13 +120,7 @@ export function VoiceTrainer({ slot }: { slot: GharWaliCaller }) {
         </p>
       )}
       {trained && !recording && !busy && (
-        <button
-          type="button"
-          className="btn soft"
-          onClick={forget}
-        >
-          {t.forget}
-        </button>
+        <SureButton label={t.forget} sure={t.forgetSure} onSure={forget} />
       )}
     </>
   );

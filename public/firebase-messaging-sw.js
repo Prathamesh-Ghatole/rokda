@@ -30,6 +30,6 @@ messaging.onBackgroundMessage((payload) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.deepLink) || "/app";
+  const url = (event.notification.data && event.notification.data.deepLink) || "/home";
   event.waitUntil(clients.openWindow(url));
 });

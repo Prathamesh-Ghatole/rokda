@@ -332,11 +332,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <div className="say">
                 {saying ? <Said saying={saying} /> : wide && live === "idle" && <span>{taken?.prompt ?? today?.line ?? t.start}</span>}
               </div>
-              {path === "/home" && (
-                <button type="button" className="likho" onClick={type} aria-label={t.write}>
-                  <Icon name="pen" />
-                </button>
-              )}
             </div>
             <div className="shirt">
               <div className="strip" data-open={strip || live === "listening" || live === "working" ? "" : undefined}>
@@ -417,7 +412,7 @@ export function Said({ saying }: { saying: Saying }) {
 }
 
 export function TopBar({ title, label, back, children }: { title: string; label?: React.ReactNode; back?: string; children?: React.ReactNode }) {
-  const { t, openLanguages } = useShell();
+  const { t, openLanguages, edit } = useShell();
   const { state } = useRokda();
   const path = usePathname();
   return (
@@ -431,6 +426,11 @@ export function TopBar({ title, label, back, children }: { title: string; label?
       {!back && <div className="lab">{label}</div>}
       {children}
       {(path === "/home" || path === "/vasooli") && <InviteBell />}
+      {path === "/home" && (
+        <button type="button" className="sq" onClick={() => edit()} aria-label={t.write} aria-haspopup="dialog">
+          <Icon name="pen" />
+        </button>
+      )}
       {path === "/home" && (
           <Link href="/settings" className="sq" aria-label={t.settings}>
             <span className="me">

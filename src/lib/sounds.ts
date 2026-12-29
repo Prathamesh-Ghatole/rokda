@@ -19,6 +19,11 @@ const SOUNDS = {
 let on = true;
 export const setSounds = (v: boolean) => void (on = v);
 
+/** Browsers block vibration before the first tap and log an error, so it waits for one. */
+export const buzz = (pattern: VibratePattern) => {
+  if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(pattern);
+};
+
 export function play(name: keyof typeof SOUNDS) {
   const ctx = on ? getAudioCtx() : null;
   if (!ctx) return;
