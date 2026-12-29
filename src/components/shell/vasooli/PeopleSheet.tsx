@@ -1,32 +1,28 @@
 "use client";
 
 import { useState } from "react";
-import { shareInvite } from "@/lib/invite";
-import { useRokda } from "@/lib/store";
 import { MAX_PEOPLE, newId, YOU, type VasooliEvent } from "@/lib/vasooli";
 import { Cross, Icon } from "../art";
 import { useShell } from "../Shell";
-import { CloseButton, Sheet } from "../Sheets";
+import { CloseButton, Sheet, SureButton } from "../Sheets";
+import { linkOff } from "./events";
 import { NameField } from "./NewEvent";
-import { useName } from "./People";
+import { useInvite, useName } from "./People";
 
 /** The event's name and who is in it. People already in an expense stay. */
-export function PeopleSheet({ event, onClose, onSave, onDelete }: { event: VasooliEvent; onClose: () => void; onSave: (next: VasooliEvent) => void; onDelete: () => void }) {
+export function PeopleSheet({ event: live, onClose, onSave, onDelete }: { event: VasooliEvent; onClose: () => void; onSave: (next: VasooliEvent, from: VasooliEvent) => void; onDelete: () => void }) {
   const { t, say } = useShell();
-  const { state } = useRokda();
+  const [event] = useState(live); // someone a friend adds while this is open is not someone removed here
+  const invite = useInvite(event);
   const [title, setTitle] = useState(event.title);
   const [people, setPeople] = useState(event.people);
   const name = useName({ people });
+  const shared = event.guest || !!event.joined?.length;
   const used = new Set([
+    ...(event.joined ?? []),
     ...(event.payments ?? []).flatMap((p) => [p.from, p.to]),
     ...event.expenses.flatMap(({ paidBy, split }) => [paidBy, ...(split.type === "some" ? split.personIds : split.type === "custom" ? split.shares.map((s) => s.personId) : [])]),
   ]);
-  const invite = async (close: () => void) => {
-    const result = await shareInvite(state.userHandle);
-    if (!result) return;
-    close();
-    say(result === "copied" ? t.copied : result, "happy");
-  };
   return (
     <Sheet label={t.vPeople} onClose={onClose}>
       {(close) => (
@@ -36,7 +32,7 @@ export function PeopleSheet({ event, onClose, onSave, onDelete }: { event: Vasoo
             e.preventDefault();
             close();
             const next = { ...event, title: title.trim() || event.title, people };
-            if (JSON.stringify(next) !== JSON.stringify(event)) onSave(next);
+            if (JSON.stringify(next) !== JSON.stringify(event)) onSave(next, event);
           }}
         >
           <div className="hd2">
@@ -60,21 +56,55 @@ export function PeopleSheet({ event, onClose, onSave, onDelete }: { event: Vasoo
           {people.length < MAX_PEOPLE && (
             <NameField taken={people.map((p) => p.name)} onAdd={(names) => setPeople((all) => [...all, ...names.map((n) => ({ id: newId("p"), name: n }))].slice(0, MAX_PEOPLE))} />
           )}
-          <button type="button" className="more mid-text" onClick={() => void invite(close)}>
-            {t.invite}
-          </button>
-          <div className="ft">
+          {(event.link || !event.guest) && (
             <button
               type="button"
-              className="sq"
-              aria-label={t.vDelete}
+              className="more mid-text"
               onClick={() => {
+                close();
+                void invite();
+              }}
+            >
+              {t.vInvite}
+            </button>
+          )}
+          {event.link && !event.guest && (
+            <button
+              type="button"
+              className="more mid-text"
+              onClick={() => {
+                close();
+                linkOff(event.id).then(() => say(t.vLinkIsOff, "cool"), () => say(t.offline, "peer"));
+              }}
+            >
+              {t.vLinkOff}
+            </button>
+          )}
+          {/* With friends in it there is no undo, so this asks first. */}
+          {shared && (
+            <SureButton
+              label={event.guest ? t.vLeave : t.vDelete}
+              sure={event.guest ? t.vLeaveSure : t.vDeleteSure}
+              onSure={() => {
                 close();
                 onDelete();
               }}
-            >
-              <Icon name="bin" />
-            </button>
+            />
+          )}
+          <div className="ft">
+            {!shared && (
+              <button
+                type="button"
+                className="sq"
+                aria-label={t.vDelete}
+                onClick={() => {
+                  close();
+                  onDelete();
+                }}
+              >
+                <Icon name="bin" />
+              </button>
+            )}
             <button className="btn">{t.ok}</button>
           </div>
         </form>

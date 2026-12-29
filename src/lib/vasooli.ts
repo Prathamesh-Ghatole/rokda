@@ -7,6 +7,7 @@ import { sanitizePromptInput } from "./sanitize.ts";
 export interface VasooliPerson {
   id: string;
   name: string;
+  at?: number; // place in the stored event, when a friend's phone lists it with themselves first
 }
 
 export type VasooliSplitRule =
@@ -36,6 +37,10 @@ export interface VasooliEvent {
   payments?: VasooliTransfer[]; // debts paid back so far
   createdAt: string;
   updatedAt: string;
+  // Only for the screens, filled in by the server:
+  link?: boolean; // friends can join with a link
+  joined?: string[]; // people who opened it on their own account
+  guest?: boolean; // someone else made this event
 }
 
 export interface VasooliBalance {
@@ -111,11 +116,14 @@ export const withAmount = (x: VasooliExpense, amountPaise: number): VasooliExpen
   split: x.split.type === "custom" && amountPaise ? { type: "custom", shares: shareOut(amountPaise, x.split.shares) } : x.split,
 });
 
+/** The same order on every phone, whoever is listed first there. */
+const inOrder = (people: VasooliPerson[]) => [...people].sort((a, b) => (a.at ?? MAX_PEOPLE) - (b.at ?? MAX_PEOPLE));
+
 export function sharesOf(expense: VasooliExpense, people: VasooliPerson[]): VasooliShare[] {
   const { split } = expense;
   if (split.type === "custom") return split.shares;
   // Event order, not the order people were tapped in, decides who gets the leftover paise.
-  const ids = people.map((p) => p.id).filter((id) => split.type === "equal" || split.personIds.includes(id));
+  const ids = inOrder(people).map((p) => p.id).filter((id) => split.type === "equal" || split.personIds.includes(id));
   return splitEvenly(expense.amountPaise, ids);
 }
 
@@ -125,7 +133,7 @@ export const totalPaise = (event: Pick<VasooliEvent, "expenses">) =>
 type Money = Pick<VasooliEvent, "people" | "expenses" | "payments">;
 /** What everyone paid, their share, and what is still open after the debts already paid back. */
 export function balances(event: Money): VasooliBalance[] {
-  const rows = new Map(event.people.map((p) => [p.id, { personId: p.id, paidPaise: 0, sharePaise: 0, netPaise: 0 }]));
+  const rows = new Map(inOrder(event.people).map((p) => [p.id, { personId: p.id, paidPaise: 0, sharePaise: 0, netPaise: 0 }]));
   for (const e of event.expenses) {
     rows.get(e.paidBy)!.paidPaise += e.amountPaise;
     for (const s of sharesOf(e, event.people)) rows.get(s.personId)!.sharePaise += s.paise;
@@ -182,7 +190,8 @@ function parsePeople(raw: unknown): VasooliPerson[] {
     const name = cleanText(o.name, 40);
     if (!name) throw new VasooliError("bad_person", "Everyone needs a name.");
     if (o.id !== undefined && !isId(o.id)) throw new VasooliError("bad_person", `${name} has an invalid id.`);
-    return { id: isId(o.id) ? o.id : newId("p"), name };
+    const at = Number.isInteger(o.at) && (o.at as number) >= 0 && (o.at as number) < MAX_PEOPLE ? { at: o.at as number } : {};
+    return { id: isId(o.id) ? o.id : newId("p"), name, ...at };
   });
   const you = people.find((p) => p.id === YOU) ?? { id: YOU, name: "You" };
   const all = [you, ...people.filter((p) => p !== you)];

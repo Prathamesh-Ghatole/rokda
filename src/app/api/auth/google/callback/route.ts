@@ -50,6 +50,8 @@ export async function GET(req: Request) {
     return NextResponse.redirect(`${origin}/settings?oauth_error=invalid_state`);
   }
 
+  // Changing your mind about Google keeps the invite.
+  if (!code && nextPath.startsWith("/join")) return NextResponse.redirect(`${origin}${nextPath}`);
   if (!code) return NextResponse.redirect(`${origin}/settings?oauth_error=missing_code_or_env`);
 
   try {

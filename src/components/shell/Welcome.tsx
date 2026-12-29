@@ -15,9 +15,9 @@ const fit = () => Math.max(0.6, Math.min(1.7, innerWidth / 222, (innerHeight - 4
 
 /**
  * The first screen. Signing in is the only step here; a new account then sets its budget and goal on /plan.
- * With `invitedBy` it is the page behind a friend's invite link.
+ * With `invitedBy` it is the page behind a friend's invite link; `event` is what that link is for.
  */
-export function Welcome({ invitedBy }: { invitedBy?: string }) {
+export function Welcome({ invitedBy, event }: { invitedBy?: string; event?: { line: string; next: string; onJoined: () => void } }) {
   const { state, setAppLang, setPersonaId, loginAsJohnDoe, completeOnboarding, signInUser } = useRokda();
   const t = getCopy(state.appLang);
   const path = usePathname();
@@ -54,7 +54,7 @@ export function Welcome({ invitedBy }: { invitedBy?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.signedIn]);
 
-  const next = invitedBy ? "/vasooli" : path === "/settings" ? "/home" : path;
+  const next = event ? event.next : invitedBy ? "/vasooli" : path === "/settings" ? "/home" : path;
   const href = `/api/auth/google?next=${encodeURIComponent(next)}${invitedBy ? `&ref=${encodeURIComponent(invitedBy)}` : ""}`;
 
   const tryDemo = () => {
@@ -71,14 +71,16 @@ export function Welcome({ invitedBy }: { invitedBy?: string }) {
     setError("");
     try {
       await signInUser(name.trim(), "", invitedBy);
-      router.push("/vasooli");
+      if (!event) return router.push("/vasooli");
+      setBusy(false);
+      event.onJoined();
     } catch {
       setError(t.offline);
       setBusy(false);
     }
   };
 
-  const line = error || (oauthFailed ? t.gfail : invitedBy ? t.invited(invitedBy) : t.hello);
+  const line = error || (oauthFailed ? t.gfail : event ? event.line : invitedBy ? t.invited(invitedBy) : t.hello);
   return (
     <div className={`rk hi ${FONTS}`} lang={t.html}>
       <header className="top">

@@ -6,9 +6,9 @@ import { Icon } from "@/components/shell/art";
 import { TopBar, useShell, useTakeOver } from "@/components/shell/Shell";
 import { sheetGone } from "@/components/shell/Sheets";
 import { AddWays, LedgerSheet, type Scanned } from "@/components/shell/vasooli/AddWays";
-import { ApiError, createEvent, loadEvents, removeEvent, saveEvent, understand, useEvents } from "@/components/shell/vasooli/events";
+import { ApiError, createEvent, loadEvents, refreshEvent, removeEvent, saveEvent, understand, useEvents } from "@/components/shell/vasooli/events";
 import { ExpenseTable, focusNewExpense } from "@/components/shell/vasooli/ExpenseTable";
-import { Avatar, useName } from "@/components/shell/vasooli/People";
+import { Avatar, useInvite, useName } from "@/components/shell/vasooli/People";
 import { PeopleSheet } from "@/components/shell/vasooli/PeopleSheet";
 import { Question } from "@/components/shell/vasooli/Question";
 import { SettleSheet } from "@/components/shell/vasooli/SettleSheet";
@@ -19,6 +19,8 @@ import { answerQuestion, type VasooliAnswer, type VasooliQuestion } from "@/lib/
 
 /** What Rokda understood, before it is saved. */
 interface Draft {
+  /** The event it was made from. What friends add meanwhile is not something this draft removed. */
+  from: VasooliEvent;
   event: VasooliEvent;
   questions: VasooliQuestion[];
   /** Lines of a scanned bill, while they can still be split separately. */
@@ -45,6 +47,20 @@ export default function EventPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => void (events || load()), []);
 
+  // Friends change it from their own phones. Waits while something here is half done.
+  const live = !!(event?.link || event?.guest || event?.joined?.length) && !draft && open !== "people";
+  useEffect(() => {
+    if (!live) return;
+    const look = () => document.visibilityState === "visible" && void refreshEvent(id);
+    look();
+    const timer = window.setInterval(look, 10_000);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [live, id]);
+
   // "Dosto mein baato" on a ledger expense lands here, ready to split.
   const ready = !!event;
   useEffect(() => {
@@ -61,27 +77,27 @@ export default function EventPage() {
   const excuse = (e: unknown) => say(e instanceof ApiError ? t.failed : t.offline, "peer");
 
   /** Saves with an undo, or changes the draft while one is open. */
-  const apply = (next: VasooliEvent, line: string = t.saved) => {
+  const apply = (next: VasooliEvent, line: string = t.saved, before = event!) => {
     if (draft) return setDraft({ ...draft, event: next, bill: undefined });
-    const before = event!;
     kick(0.25, -10);
     play("added");
     say(line, "happy", () => {
-      saveEvent(before).then(() => say(t.undone), excuse);
+      saveEvent(before, next).then(() => say(t.undone), excuse);
     });
-    saveEvent(next).catch(excuse);
+    saveEvent(next, before).catch(excuse);
   };
 
   /** Throws on failure, so the mic can offer to send the recording again. */
   const listen = async (text: string, base: VasooliEvent, waiting: VasooliQuestion[] = []) => {
     const result = await understand(text, base, state.appLang);
+    const from = draft?.from ?? base;
     const asks = result.questions.filter((q) => q.code !== "nothing");
-    const changed = differs(result.event, event!);
+    const changed = differs(result.event, from);
     if (!asks.length && JSON.stringify(result.event.expenses) === JSON.stringify(base.expenses)) {
       say(result.questions[0]?.text ?? t.nohear, "peer");
       if (!changed && !waiting.length) return;
     }
-    setDraft({ event: result.event, questions: [...asks, ...waiting] });
+    setDraft({ from, event: result.event, questions: [...asks, ...waiting] });
     window.scrollTo(0, 0);
   };
   const [question, ...waiting] = draft?.questions ?? [];
@@ -89,7 +105,7 @@ export default function EventPage() {
   /** Taps are applied as they are. Only words that need reading go back to the model. */
   const answer = async (a: VasooliAnswer) => {
     const done = answerQuestion(question, a, now!, state.appLang);
-    if (done) return setDraft({ event: done.event, questions: [...done.questions, ...waiting] });
+    if (done) return setDraft({ ...draft!, bill: undefined, event: done.event, questions: [...done.questions, ...waiting] });
     await reread(`${question.said}. ${inWords(question, a, now!)}`);
   };
   const reread = async (text: string, base = now!, rest = waiting) => {
@@ -112,7 +128,7 @@ export default function EventPage() {
       const next = sofar && answerQuestion(q, { person }, sofar.event, state.appLang);
       return next && { event: next.event, questions: [...sofar.questions, ...next.questions] };
     }, { event: base, questions: [] });
-    if (done) return setDraft({ event: done.event, questions: [...done.questions, ...rest] });
+    if (done) return setDraft({ ...draft!, bill: undefined, event: done.event, questions: [...done.questions, ...rest] });
     const said = [...new Set(about.map((q) => q.said))].join(". ");
     setDraft({ ...draft!, event: base });
     // The name can be in another script than the words, so then it is explained instead.
@@ -159,19 +175,19 @@ export default function EventPage() {
   const scanned = ({ title, items, totalPaise }: Scanned) => {
     const bill = { id: newId("e"), name: title, amountPaise: totalPaise, paidBy: YOU, split: { type: "equal" as const } };
     const apart = items.length > 1 && items.every((i) => validPaise(i.paise)) && items.reduce((n, i) => n + i.paise, 0) === totalPaise;
-    setDraft({ event: put(bill), questions: draft?.questions ?? [], bill: apart ? { id: bill.id, items } : undefined });
+    setDraft({ from: draft?.from ?? event, event: put(bill), questions: draft?.questions ?? [], bill: apart ? { id: bill.id, items } : undefined });
     window.scrollTo(0, 0);
   };
   const saveDraft = async () => {
     setBusy(true);
     try {
-      const before = event;
-      await saveEvent(draft!.event);
+      const { from, event: next } = draft!;
+      await saveEvent(next, from);
       setDraft(null);
       kick(0.25, -10);
       play("added");
-      say(draft!.event.expenses.length > before.expenses.length ? t.added : t.saved, "happy", () => {
-        saveEvent(before).then(() => say(t.undone), excuse);
+      say(next.expenses.length > from.expenses.length ? t.added : t.saved, "happy", () => {
+        saveEvent(from, next).then(() => say(t.undone), excuse);
       });
     } catch (e) {
       excuse(e);
@@ -179,17 +195,18 @@ export default function EventPage() {
     setBusy(false);
   };
   const erase = () => {
-    const { title, people, expenses, payments } = event;
+    const { title, people, expenses, payments, guest } = event;
+    const shared = guest || !!event.joined?.length;
     Promise.all([removeEvent(id), sheetGone()]).then(() => {
       router.replace("/vasooli");
       // After the screen change, which clears whatever Bhai was saying.
-      window.setTimeout(() => say(t.deleted, "cool", () => void createEvent({ title, people, expenses, payments }).then(() => say(t.undone), excuse)), 400);
+      window.setTimeout(() => say(guest ? t.vLeft : t.deleted, "cool", shared ? undefined : () => void createEvent({ title, people, expenses, payments }).then(() => say(t.undone), excuse)), 400);
     }, excuse);
   };
 
-  const was = new Map(event.expenses.map((e) => [e.id, JSON.stringify(e)]));
+  const was = new Map(draft?.from.expenses.map((e) => [e.id, JSON.stringify(e)]));
   const fresh = draft?.event.expenses.filter((e) => was.get(e.id) !== JSON.stringify(e)) ?? [];
-  const gone = draft ? event.expenses.filter((e) => !draft.event.expenses.some((x) => x.id === e.id)) : [];
+  const gone = draft ? draft.from.expenses.filter((e) => !draft.event.expenses.some((x) => x.id === e.id)) : [];
 
   return (
     <>
@@ -222,10 +239,10 @@ export default function EventPage() {
           )}
           <div className="act two-up">
             {/* During a question this skips only that question. Saving waits, so an unanswered expense is never lost unnoticed. */}
-            <button type="button" className="btn soft" onClick={() => setDraft(question && (waiting.length || differs(draft.event, event)) ? { ...draft, questions: waiting } : null)} disabled={busy}>
-              {question && (waiting.length || differs(draft.event, event)) ? t.vSkip : t.vNo}
+            <button type="button" className="btn soft" onClick={() => setDraft(question && (waiting.length || differs(draft.event, draft.from)) ? { ...draft, questions: waiting } : null)} disabled={busy}>
+              {question && (waiting.length || differs(draft.event, draft.from)) ? t.vSkip : t.vNo}
             </button>
-            {!question && differs(draft.event, event) && (
+            {!question && differs(draft.event, draft.from) && (
               <button type="button" className="btn" onClick={() => void saveDraft()} disabled={busy}>
                 {t.ok}
               </button>
@@ -251,9 +268,9 @@ export default function EventPage() {
                   </button>
                 ))}
               </div>
-              <Faces event={event} />
             </>
           )}
+          <Faces event={event} />
           <ExpenseTable
             key={start?.id}
             event={event}
@@ -268,8 +285,8 @@ export default function EventPage() {
       )}
 
       {open === "ledger" && <LedgerSheet event={now} onClose={() => setOpen(null)} onAdd={(list) => apply({ ...now, expenses: [...now.expenses, ...list] }, t.added)} />}
-      {open === "people" && <PeopleSheet event={event} onClose={() => setOpen(null)} onSave={(next) => apply(next)} onDelete={erase} />}
-      {open === "settle" && <SettleSheet event={event} onClose={() => setOpen(null)} onPay={(payments) => saveEvent({ ...event, payments }).catch(excuse)} />}
+      {open === "people" && <PeopleSheet event={event} onClose={() => setOpen(null)} onSave={(next, from) => apply(next, t.saved, from)} onDelete={erase} />}
+      {open === "settle" && <SettleSheet event={event} onClose={() => setOpen(null)} onPay={(payments) => saveEvent({ ...event, payments }, event).catch(excuse)} />}
     </>
   );
 }
@@ -290,6 +307,8 @@ const differs = (a: VasooliEvent, b: VasooliEvent) => JSON.stringify([a.people, 
 /** Everyone in the event with what they get back (+) or owe (−). */
 function Faces({ event }: { event: VasooliEvent }) {
   const name = useName(event);
+  const { t } = useShell();
+  const invite = useInvite(event);
   return (
     <ul className="faces">
       {balances(event).map((b) => (
@@ -300,6 +319,12 @@ function Faces({ event }: { event: VasooliEvent }) {
           <span className="q num">{b.netPaise ? `${b.netPaise > 0 ? "+" : "−"}${rupees(Math.round(Math.abs(b.netPaise) / 100) * 100)}` : "₹0"}</span>
         </li>
       ))}
+      {(event.link || !event.guest) && <li>
+        <button type="button" onClick={() => void invite()} aria-label={t.vInvite}>
+          <span className="av plus" aria-hidden="true">+</span>
+          <span className="cut">{t.vInviteS}</span>
+        </button>
+      </li>}
     </ul>
   );
 }

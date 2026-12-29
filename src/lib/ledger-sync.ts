@@ -115,6 +115,8 @@ function earlier(row: SampleRow): LedgerTx[] {
 }
 
 /** The demo ledger, dated relative to today so it always looks lived-in. */
+/** Two demo phones can add the same sample to one shared event, so their ids must differ. */
+const device = Math.random().toString(36).slice(2, 8);
 export function sampleLedger(now: Date = new Date()): LedgerTx[] {
   let latest = now.getTime();
   const at = (daysAgo: number, h: number, m: number) => {
@@ -127,7 +129,7 @@ export function sampleLedger(now: Date = new Date()): LedgerTx[] {
     id: string, daysAgo: number, h: number, m: number, label: string, storeName: string | undefined, amountInr: number,
     paymentMethod: PaymentMethod, primaryTag: PrimaryTag, secondaryTags: string[], mark?: Mark
   ): LedgerTx => ({
-    id, upiId: "", label, merchant: storeName ?? label, storeName, amountInr, paymentMethod, primaryTag, secondaryTags, mark,
+    id: `${id}-${device}`, upiId: "", label, merchant: storeName ?? label, storeName, amountInr, paymentMethod, primaryTag, secondaryTags, mark,
     createdAt: at(daysAgo, h, m), kind: "expense", source: "sample", status: "confirmed",
   });
   return [

@@ -12,13 +12,14 @@ export const GET = (_req: Request, { params }: Context) =>
     return event ? NextResponse.json({ event }) : notFound();
   });
 
-/** Body: the whole event. The id in the URL wins. */
+/** Body: the whole event, and `seen`: the updatedAt it was changed from. 409 with the newer event if someone else changed it since. */
 export const PUT = (req: Request, { params }: Context) =>
   withUser(async (userId) => {
     const { id } = await params;
     if (!validEventId(id)) return notFound();
-    const event = parseEvent({ ...(await readBody(req)), id, updatedAt: new Date().toISOString() });
-    return (await updateEvent(userId, event)) ? NextResponse.json({ event }) : notFound();
+    const { seen, ...body } = await readBody(req);
+    const done = await updateEvent(userId, parseEvent({ ...body, id }), typeof seen === "string" ? seen : undefined);
+    return done ? NextResponse.json(done, { status: "newer" in done ? 409 : 200 }) : notFound();
   });
 
 export const DELETE = (_req: Request, { params }: Context) =>

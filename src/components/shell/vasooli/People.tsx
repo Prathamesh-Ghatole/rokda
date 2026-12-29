@@ -1,8 +1,10 @@
 "use client";
 
 import { YOU, type VasooliEvent, type VasooliPerson } from "@/lib/vasooli";
+import { shareInvite } from "@/lib/invite";
+import { useRokda } from "@/lib/store";
 import { useShell } from "../Shell";
-import { personName } from "./events";
+import { linkFor, personName } from "./events";
 
 const COLOURS = ["#9c1458", "#1f5f8b", "#8a5a00", "#2d6a4f", "#5b3fa0", "#a03e2c", "#3c4a6b", "#0f6b6b"];
 export const colourOf = (people: VasooliPerson[], id: string) => COLOURS[Math.max(0, people.findIndex((p) => p.id === id)) % COLOURS.length];
@@ -23,6 +25,20 @@ export function useName(event: Pick<VasooliEvent, "people">) {
   return (id: string) => {
     const p = event.people.find((x) => x.id === id);
     return p ? personName(p, t.vMe) : "";
+  };
+}
+
+/** Shares a link that opens this event on a friend's own phone. */
+export function useInvite(event: VasooliEvent) {
+  const { t, say } = useShell();
+  const { state } = useRokda();
+  return async () => {
+    try {
+      const result = await shareInvite(state.userHandle, { token: await linkFor(event.id), text: t.vShareText(event.title) });
+      if (result) say(result === "copied" ? t.copied : result, "happy");
+    } catch {
+      say(t.offline, "peer");
+    }
   };
 }
 

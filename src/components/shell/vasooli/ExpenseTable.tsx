@@ -17,6 +17,15 @@ const toPaise = (text: string) => {
 const toText = (paise: number) => (paise ? String(paise / 100) : "");
 const tagOf = (x: VasooliExpense) => x.tag ?? guessTag(x.name);
 const blank = (): VasooliExpense => ({ id: newId("e"), name: "", amountPaise: 0, paidBy: YOU, split: { type: "equal" } });
+/** A friend can remove someone who was already picked for the expense being typed. */
+const onlyHere = (x: VasooliExpense, people: VasooliEvent["people"]): VasooliExpense => {
+  const here = (id: string) => people.some((p) => p.id === id);
+  const paidBy = here(x.paidBy) ? x.paidBy : YOU;
+  const ids = x.split.type === "some" ? x.split.personIds : x.split.type === "custom" ? x.split.shares.map((s) => s.personId) : [];
+  if (ids.every(here)) return paidBy === x.paidBy ? x : { ...x, paidBy };
+  const left = ids.filter(here);
+  return { ...x, paidBy, split: left.length ? { type: "some", personIds: left } : { type: "equal" } };
+};
 const NEW_NAME = "new-expense";
 /** For the mic's "write instead" button. */
 export const focusNewExpense = () => document.getElementById(NEW_NAME)?.focus();
@@ -38,7 +47,8 @@ export function ExpenseTable({ event, rows, gone = [], start, ways, onAdd, onCha
   onDelete: (x: VasooliExpense) => void;
 }) {
   const { t } = useShell();
-  const [fresh, setFresh] = useState(() => (start && start !== "blank" ? start : blank()));
+  const [typed, setFresh] = useState(() => (start && start !== "blank" ? start : blank()));
+  const fresh = onlyHere(typed, event.people);
   const [amount, setAmount] = useState(() => toText(fresh.amountPaise));
   const [error, setError] = useState("");
   const [open, setOpen] = useState<{ id: string; cell: Cell } | null>(null);

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUserProfile } from "@/lib/firestoreStore";
-import { newId, parseEvent, sameName, YOU } from "@/lib/vasooli";
-import { createEvent, listEvents, readBody, withUser } from "@/lib/vasooliStore";
+import { newId, parseEvent, YOU } from "@/lib/vasooli";
+import { createEvent, listEvents, ownerName, readBody, withUser } from "@/lib/vasooliStore";
 
 export const GET = () => withUser(async (userId) => NextResponse.json({ events: await listEvents(userId) }));
 
@@ -13,8 +13,8 @@ export const POST = (req: Request) =>
     const you = event.people.find((p) => p.id === YOU)!;
     if (you.name === "You") {
       // Friends read the settle-up text, so "You" should carry the user's own first name.
-      const first = (await getUserProfile(userId))?.name?.trim().split(/\s+/)[0]?.slice(0, 40);
-      if (first && !event.people.some((p) => sameName(p.name, first))) you.name = first;
+      const name = (await getUserProfile(userId))?.name;
+      if (name) you.name = ownerName(event.people, name);
     }
     await createEvent(userId, event);
     return NextResponse.json({ event }, { status: 201 });

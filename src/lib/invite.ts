@@ -19,16 +19,17 @@ export async function shareFile(file: File, text: string) {
   });
 }
 
-/** Shares the user's invite link. Returns "copied", the link itself if neither worked, or null when the share sheet handled it. */
-export async function shareInvite(handle: string): Promise<string | null> {
-  const url = `${location.origin}/join?ref=${encodeURIComponent(handle)}`;
+/** Shares the user's invite link; with `event`, a link straight into that shared event. Returns "copied", the link itself if neither worked, or null when the share sheet handled it. */
+export async function shareInvite(handle: string, event?: { token: string; text: string }): Promise<string | null> {
+  const url = `${location.origin}/join?ref=${encodeURIComponent(handle)}${event ? `&e=${event.token}` : ""}`;
+  const what = { url, ...(event && { text: event.text }) };
   try {
     if (Capacitor.isPluginAvailable("Share") && Capacitor.isNativePlatform()) {
-      await Share.share({ url });
+      await Share.share(what);
       return null;
     }
     if (navigator.share) {
-      await navigator.share({ url });
+      await navigator.share(what);
       return null;
     }
     await navigator.clipboard.writeText(url);
