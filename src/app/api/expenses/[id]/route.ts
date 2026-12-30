@@ -7,6 +7,7 @@ import {
   upsertStore,
 } from "@/lib/firestoreStore";
 import type { Expense, ExpenseKind, ExpenseStatus, PaymentMethod } from "@/lib/expense";
+import { validEventId } from "@/lib/vasooliStore";
 import { sanitizePromptInput } from "@/lib/sanitize";
 
 const ALLOWED_KINDS = new Set<ExpenseKind>(["expense", "refund", "income"]);
@@ -50,6 +51,7 @@ export async function PATCH(
         .filter(Boolean);
     }
     if (body.mark === "vasool" || body.mark === "barbaad" || body.mark === null) patch.mark = body.mark;
+    if (body.eventId === null || (typeof body.eventId === "string" && validEventId(body.eventId))) patch.eventId = body.eventId;
     if (body.status && ALLOWED_STATUS.has(body.status)) patch.status = body.status;
     if (typeof body.occurredAt === "string" && !Number.isNaN(Date.parse(body.occurredAt))) patch.occurredAt = body.occurredAt;
     if (body.question !== undefined) patch.question = sanitizePromptInput(body.question, 160);

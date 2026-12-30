@@ -7,7 +7,7 @@ import { sameName, YOU } from "@/lib/vasooli";
 import { Cross } from "../art";
 import { useShell } from "../Shell";
 import { CloseButton, Sheet, sheetGone } from "../Sheets";
-import { ApiError, createEvent, useEvents } from "./events";
+import { ApiError, createEvent, justMe, useEvents } from "./events";
 
 const has = (names: string[], name: string) => names.some((n) => sameName(n, name));
 
@@ -48,7 +48,7 @@ export function NameField({ taken, onAdd }: { taken: string[]; onAdd: (names: st
 /** `query` is passed on to the new event's page. */
 export function NewEvent({ query, onClose }: { query: string; onClose: () => void }) {
   const { t } = useShell();
-  const { state } = useRokda();
+  const { state, updateTransaction } = useRokda();
   const router = useRouter();
   const events = useEvents() ?? [];
   const [title, setTitle] = useState("");
@@ -70,7 +70,10 @@ export function NewEvent({ query, onClose }: { query: string; onClose: () => voi
       const event = await createEvent({ title: title.trim() || t.vNames[0], people: names });
       close();
       await sheetGone();
-      router[query ? "replace" : "push"](`/vasooli/${event.id}${query}`);
+      // On your own there is nothing to split: its expenses are ledger entries with the event's name on them.
+      const tx = new URLSearchParams(query).get("split");
+      if (justMe(event) && tx) updateTransaction(tx, { eventId: event.id });
+      router[query ? "replace" : "push"](justMe(event) ? `/bkl?event=${event.id}` : `/vasooli/${event.id}${query}`);
     } catch (e) {
       setError(e instanceof ApiError ? (e.code === "duplicate_person" ? t.vTwice : t.failed) : t.offline);
       setBusy(false);
@@ -99,7 +102,7 @@ export function NewEvent({ query, onClose }: { query: string; onClose: () => voi
             ))}
           </div>
           <div className="deep">
-            <p className="q">{t.vWho}</p>
+            <p className="q">{t.vWho} {t.evAlone}</p>
             <div className="wrap">
               {[...known, ...names.filter((n) => !has(known, n))].map((n) => (
                 <button key={n} type="button" className="chip" aria-pressed={has(names, n)} onClick={() => toggle(n)}>
@@ -111,7 +114,7 @@ export function NewEvent({ query, onClose }: { query: string; onClose: () => voi
             <NameField taken={names} onAdd={(fresh) => setNames((all) => [...all, ...fresh])} />
           </div>
           {error && <p className="err" role="alert">{error}</p>}
-          <button className="btn" disabled={busy || !names.length}>
+          <button className="btn" disabled={busy || (!names.length && !title.trim())}>
             {t.vMake}
           </button>
         </form>

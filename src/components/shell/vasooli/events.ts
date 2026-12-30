@@ -167,6 +167,12 @@ export async function refreshEvent(id: string) {
   }
 }
 
+/** The event an expense belongs to: the one picked for it, or the one it was added to for splitting. */
+export const eventOf = (tx: { id: string; eventId?: string }, all: VasooliEvent[] | null) =>
+  all?.find((e) => e.id === tx.eventId) ?? all?.find((e) => e.expenses.some((x) => x.id === `l_${tx.id}`));
+/** An event with only you in it: a trip or a wedding to add up, with nothing to split. */
+export const justMe = (event: VasooliEvent) => event.people.length === 1;
+
 /** The token of the event's invite link. */
 export async function linkFor(id: string) {
   const { token } = await inTurn(() => call<{ token: string }>(`/${id}/share`, "POST"));

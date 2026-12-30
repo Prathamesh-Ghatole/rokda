@@ -11,6 +11,7 @@ import { TopBar, useShell } from "@/components/shell/Shell";
 import { tagIndex } from "@/lib/copy";
 import { inr } from "@/lib/ledger-view";
 import { addDays, bars, byTag, habits, period, spendsBetween, type Habit } from "@/lib/plan";
+import { regulars } from "@/lib/suggest";
 import { useRokda } from "@/lib/store";
 
 export default function InsightsPage() {
@@ -29,6 +30,7 @@ export default function InsightsPage() {
   const unsorted = spendsBetween(txs, p.from, p.to).filter((tx) => tx.status === "needs_review");
   const tags = byTag(txs.filter((tx) => tx.status !== "needs_review"), p);
   const found = habits(txs);
+  const monthly = regulars(txs);
   const at = day === undefined ? undefined : days[day];
   const weekly = kind === "week";
 
@@ -113,6 +115,28 @@ export default function InsightsPage() {
                 </Link>
               </li>
             )}
+          </ul>
+        </section>
+      )}
+
+      {monthly.length > 0 && (
+        <section>
+          <h2 className="hd3">
+            <span>{t.regs}</span>
+            <span className="num">{inr(monthly.reduce((n, r) => n + r.inr, 0))}</span>
+          </h2>
+          <ul className="habits">
+            {monthly.map((r) => (
+              <li key={r.name}>
+                <div>
+                  <span className="tx">
+                    <span>{r.name}</span>
+                    <span className="q">{t.regNext(r.next.toLocaleDateString(`${t.loc}-u-nu-latn`, { day: "numeric", month: "short" }))}</span>
+                  </span>
+                  <span className="num">{inr(r.inr)}</span>
+                </div>
+              </li>
+            ))}
           </ul>
         </section>
       )}

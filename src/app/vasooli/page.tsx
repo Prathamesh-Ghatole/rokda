@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { TopBar, useShell } from "@/components/shell/Shell";
-import { loadEvents, useEvents, whatsapp } from "@/components/shell/vasooli/events";
+import { eventOf, justMe, loadEvents, useEvents, whatsapp } from "@/components/shell/vasooli/events";
 import { NewEvent } from "@/components/shell/vasooli/NewEvent";
 import { Avatar } from "@/components/shell/vasooli/People";
+import { inr, parts } from "@/lib/ledger-view";
 import { useRokda } from "@/lib/store";
 import { balances, dues, isSettled, rupees, YOU, type VasooliEvent } from "@/lib/vasooli";
 
@@ -30,7 +31,7 @@ export default function VasooliPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [state.userEmail]);
 
-  const rows = (events ?? []).map((event) => ({ event, net: balances(event).find((b) => b.personId === YOU)!.netPaise, done: isSettled(event) }));
+  const rows = (events ?? []).map((event) => ({ event, net: balances(event).find((b) => b.personId === YOU)!.netPaise, done: !justMe(event) && isSettled(event) }));
   const live = rows.filter((r) => !r.done), done = rows.filter((r) => r.done);
   // Everyone who owes you, and everyone you owe, largest first.
   const people = live
@@ -89,7 +90,7 @@ export default function VasooliPage() {
             </div>
             <ul className="events">
               {live.map((r) => (
-                <Item key={r.event.id} {...r} query={query} />
+                <Item key={r.event.id} {...r} query={query} spent={justMe(r.event) ? parts(state.transactions.filter((tx) => eventOf(tx, events)?.id === r.event.id)).all : undefined} />
               ))}
             </ul>
             {done.length > 0 && (
@@ -110,11 +111,13 @@ export default function VasooliPage() {
   );
 }
 
-function Item({ event, net, query }: { event: VasooliEvent; net: number; query: string }) {
+function Item({ event, net, query, spent }: { event: VasooliEvent; net: number; query: string; spent?: number }) {
   const { t } = useShell();
+  const { updateTransaction } = useRokda();
+  const alone = spent !== undefined, tx = new URLSearchParams(query).get("split");
   return (
     <li>
-      <Link href={`/vasooli/${event.id}${query}`} replace={!!query}>
+      <Link href={alone ? `/bkl?event=${event.id}` : `/vasooli/${event.id}${query}`} replace={!!query} onClick={() => alone && tx && updateTransaction(tx, { eventId: event.id })}>
         <span className="tx">
           <span className="cut">{event.title}</span>
           <span className="stack">
@@ -125,7 +128,9 @@ function Item({ event, net, query }: { event: VasooliEvent; net: number; query: 
           </span>
         </span>
         <span className="net">
-          {net ? (
+          {alone ? (
+            <span className="num">{inr(spent)}</span>
+          ) : net ? (
             <span className={`num ${net < 0 ? "waste" : ""}`} aria-label={`${net > 0 ? t.vGet : t.vOwe} ${rupees(Math.abs(net))}`}>
               {net > 0 ? "+" : "−"}
               {rupees(Math.abs(net))}

@@ -4,6 +4,8 @@ import { AuthError, requireUser } from "@/lib/requireUser";
 import { listExpenses, listStores, saveExpenses, upsertStore } from "@/lib/firestoreStore";
 import { tagMerchant } from "@/lib/messagePipeline";
 import type { Expense, ExpenseKind, ExpenseSource, ExpenseStatus, PaymentMethod } from "@/lib/expense";
+import { REF_TYPES, type RefType } from "@/lib/reference";
+import { validEventId } from "@/lib/vasooliStore";
 import { sanitizePromptInput } from "@/lib/sanitize";
 
 const ALLOWED_KINDS = new Set<ExpenseKind>(["expense", "refund", "income"]);
@@ -99,6 +101,10 @@ export async function POST(req: Request) {
         storeName: tagged.storeName || storeName,
         paymentMethod,
         upiId,
+        // These come back when a deleted entry is restored.
+        payee: sanitizePromptInput(r.payee, 60) || undefined,
+        ...(REF_TYPES.includes(r.refType as RefType) && typeof r.refId === "string" && /^[\w/-]{4,40}$/.test(r.refId) && { refType: r.refType as RefType, refId: r.refId }),
+        eventId: typeof r.eventId === "string" && validEventId(r.eventId) ? r.eventId : undefined,
         primaryTag: tagged.primaryTag,
         secondaryTags: Array.isArray(r.secondaryTags)
           ? r.secondaryTags.slice(0, 6).map((s) => sanitizePromptInput(s, 30)).filter(Boolean)

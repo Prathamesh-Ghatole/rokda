@@ -1,5 +1,6 @@
 /** The number a bank or shop gave a payment. The same number in an SMS and an email means it is the same payment. */
-export type RefType = "upi" | "bank" | "payment" | "order" | "booking" | "invoice";
+export const REF_TYPES = ["upi", "bank", "payment", "order", "booking", "invoice"] as const;
+export type RefType = (typeof REF_TYPES)[number];
 export interface PaymentRef {
   refType: RefType;
   refId: string;

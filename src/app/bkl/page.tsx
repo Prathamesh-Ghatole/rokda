@@ -6,18 +6,26 @@ import { Ask } from "@/components/shell/Ask";
 import { Cross, Icon, TagIcon } from "@/components/shell/art";
 import { Amount, BigStroke, Shape, stillMotion, useWidth } from "@/components/shell/Line";
 import { MarkPair } from "@/components/shell/Sheets";
+import { eventOf, loadEvents, useEvents } from "@/components/shell/vasooli/events";
 import { TopBar, useShell } from "@/components/shell/Shell";
-import { tagIndex } from "@/lib/copy";
+import { METHODS, tagIndex } from "@/lib/copy";
 import { useCountUp } from "@/lib/countup";
 import { PRIMARY_TAGS, type Mark, type PrimaryTag } from "@/lib/expense";
 import { isSpend } from "@/lib/ledger-sync";
 import { CUTS, dayKey, inr, lineParts, monthKey, parts, type Cut } from "@/lib/ledger-view";
+import { merged, twins } from "@/lib/suggest";
 import { buzz, play } from "@/lib/sounds";
 import { useRokda, type RecentTransaction } from "@/lib/store";
 
 export default function BklPage() {
-  const { state, updateTransaction } = useRokda();
-  const { t, say, kick, landed, gmail, edit } = useShell();
+  const { state, updateTransaction, deleteTransaction, restoreTransaction } = useRokda();
+  const { t, say, kick, landed, gmail, edit, wide } = useShell();
+  const events = useEvents();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => void (events || loadEvents(state.userEmail).catch(() => {})), [state.userEmail]);
+  const [eventId, setEventId] = useState("");
+  const [notTwins, setNotTwins] = useState<string[]>([]);
+  useEffect(() => setNotTwins(JSON.parse(localStorage.getItem(NOT_TWINS) ?? "[]")), []);
   const thisMonth = monthKey(new Date());
   const [month, setMonth] = useState(thisMonth);
   const [mark, setMark] = useState<Cut>();
@@ -35,6 +43,7 @@ export default function BklPage() {
     const asked = new URLSearchParams(location.search);
     if (CUTS.includes(asked.get("mark") as Cut)) setMark(asked.get("mark") as Cut);
     if (PRIMARY_TAGS.includes(asked.get("tag") as PrimaryTag)) setTag(asked.get("tag") as PrimaryTag);
+    setEventId(asked.get("event") ?? "");
     return () => window.clearTimeout(settle.current);
   }, []);
 
@@ -42,15 +51,16 @@ export default function BklPage() {
   const first = useRef(true);
   useEffect(() => {
     if (first.current) return void (first.current = false);
-    const q = new URLSearchParams({ ...(mark && { mark }), ...(tag && { tag }) }).toString();
+    const q = new URLSearchParams({ ...(mark && { mark }), ...(tag && { tag }), ...(eventId && { event: eventId }) }).toString();
     history.replaceState(history.state, "", q ? `?${q}` : location.pathname);
-  }, [mark, tag]);
+  }, [mark, tag, eventId]);
 
   useEffect(() => {
     if (!landed.length) return;
     setMonth(monthKey(new Date()));
     setMark(undefined);
     setTag(undefined);
+    setEventId("");
     setTray(false);
     setFind("");
     setOpenId("");
@@ -59,9 +69,11 @@ export default function BklPage() {
 
   const txs = state.transactions;
   const wanted = find.trim().toLowerCase();
-  // A search looks through every month.
-  const inMonth = txs.filter((tx) =>
-    wanted ? [tx.label, tx.storeName, tx.merchant, tx.upiId, ...(tx.secondaryTags ?? [])].some((s) => s?.toLowerCase().includes(wanted)) : monthKey(tx.createdAt) === month,
+  const event = events?.find((e) => e.id === eventId);
+  // A search looks through every month, and so does an event.
+  const everywhere = !!wanted || !!eventId;
+  const inMonth = txs.filter((tx) => !eventId || eventOf(tx, events)?.id === eventId).filter((tx) =>
+    !wanted && eventId ? true : wanted ? [tx.label, tx.storeName, tx.merchant, tx.upiId, tx.payee, tx.refId, eventOf(tx, events)?.title, ...(tx.secondaryTags ?? [])].some((s) => s?.toLowerCase().includes(wanted)) : monthKey(tx.createdAt) === month,
   );
   const tagged = inMonth.filter((tx) => !tag || tagIndex(tx.primaryTag) === tagIndex(tag));
   // A row that was just marked stays until its answer has been seen, even if the filter no longer matches.
@@ -97,11 +109,30 @@ export default function BklPage() {
     setOpenId(openId === id ? "" : id);
   };
 
-  const filter = [tag && t.tags[tagIndex(tag)], mark && (mark === "none" ? t.dunno : t[mark])].filter(Boolean).join(", ");
+  const filter = [event?.title, tag && t.tags[tagIndex(tag)], mark && (mark === "none" ? t.dunno : t[mark])].filter(Boolean).join(", ");
   const clear = () => {
     setMark(undefined);
     setTag(undefined);
+    setEventId("");
     setOpenId("");
+  };
+  const twin = everywhere ? null : twins(txs.slice(0, 200), notTwins);
+  const sameOne = () => {
+    const { said: mine, message } = twin!;
+    const patch = merged(mine, message);
+    updateTransaction(message.id, patch);
+    deleteTransaction(mine.id);
+    play("tick");
+    say(t.twinDone, "happy", () => {
+      updateTransaction(message.id, Object.fromEntries(Object.keys(patch).map((k) => [k, message[k as keyof typeof message]])));
+      restoreTransaction(mine);
+      say(t.undone);
+    });
+  };
+  const twoOfThem = () => {
+    const next = [...notTwins, twin!.key].slice(-200);
+    localStorage.setItem(NOT_TWINS, JSON.stringify(next));
+    setNotTwins(next);
   };
   const days = [...new Set(shown.map((tx) => dayKey(tx.createdAt)))];
   const today = dayKey(new Date());
@@ -112,7 +143,7 @@ export default function BklPage() {
       <TopBar
         title={t.nav[1]}
         label={
-          months.length > 1 && !wanted ? (
+          months.length > 1 && !everywhere ? (
             <span className="mon">
               <button type="button" className="sq" onClick={() => turn(older)} disabled={!older} aria-label={t.prevM}>
                 <Icon name="back" />
@@ -123,7 +154,7 @@ export default function BklPage() {
               </button>
             </span>
           ) : (
-            wanted ? t.find : monthName
+            wanted ? t.find : (event?.title ?? monthName)
           )
         }
       >
@@ -173,20 +204,38 @@ export default function BklPage() {
               )}
             </div>
           )}
-          <Summary txs={tagged} everywhere={!!wanted} mark={mark} onMark={(k) => (setMark(mark === k ? undefined : k), setOpenId(""), kick(0.15, 2))} />
+          <Summary txs={tagged} everywhere={everywhere} mark={mark} onMark={(k) => (setMark(mark === k ? undefined : k), setOpenId(""), kick(0.15, 2))} />
           {filter && (
             <button type="button" className="chip only" onClick={clear} aria-label={`${filter}. ${t.clear}`}>
               {filter}
               <Cross />
             </button>
           )}
-          {question && (
+          {question && !twin && (
             <ul>
               <Ask key={question.id} tx={question} />
             </ul>
           )}
+          {twin && (
+            <div className="ask">
+              <div className="ask-head">
+                <div className="tx">
+                  <p>{t.twinQ}</p>
+                  <p className="q cut">
+                    {twin.said.label}, {twin.message.storeName || twin.message.label}
+                  </p>
+                </div>
+                <span className="num">{inr(twin.message.amountInr)}</span>
+              </div>
+              <div className="two-up">
+                <button type="button" className="btn" onClick={sameOne}>{t.twinYes}</button>
+                <button type="button" className="btn soft" onClick={twoOfThem}>{t.twinNo}</button>
+              </div>
+            </div>
+          )}
           {!shown.length && <p className="none">{filter || wanted ? t.empty : t.start}</p>}
-          {days.map((d, i) => {
+          {wide && shown.length > 0 && <Book rows={shown} landed={landed} onPick={pick} />}
+          {!wide && days.map((d, i) => {
             const rows = shown.filter((tx) => dayKey(tx.createdAt) === d);
             const total = parts(rows).all;
             return (
@@ -212,7 +261,13 @@ export default function BklPage() {
               </Fragment>
             );
           })}
-          {older && !filter && !wanted && (
+          {wide && gmail.offer && !filter && !wanted && (
+            <Link href="/email" className="mailrow">
+              <Icon name="mail" />
+              <span>{t.mailRow}</span>
+            </Link>
+          )}
+          {older && !filter && !everywhere && (
             <button type="button" className="quiet-btn" onClick={() => turn(older)}>
               {date(`${older}-01`, { month: "long" })}
             </button>
@@ -220,6 +275,70 @@ export default function BklPage() {
         </>
       )}
     </>
+  );
+}
+
+const NOT_TWINS = "rokda-not-twins";
+
+/** The whole ledger as a table, where there is room for one. */
+function Book({ rows, landed, onPick }: { rows: RecentTransaction[]; landed: string[]; onPick: (tx: RecentTransaction, mark?: Mark) => void }) {
+  const { t, edit } = useShell();
+  const events = useEvents();
+  const loc = `${t.loc}-u-nu-latn`;
+  const inEvents = rows.some((tx) => eventOf(tx, events));
+  return (
+    <table className="book">
+      <thead>
+        <tr>
+          {t.bookCols.map((c, i) => (i !== 3 || inEvents) && <th key={c} scope="col">{c}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((tx) => {
+          const at = new Date(tx.createdAt), spend = isSpend(tx);
+          const sub = spend ? tx.secondaryTags?.join(", ") : tx.kind === "refund" ? t.refund : t.income;
+          const to = tx.upiId || tx.payee;
+          return (
+            <tr key={tx.id} data-id={tx.id} className={landed.includes(tx.id) ? "fresh" : undefined}>
+              <td>
+                {at.toLocaleDateString(loc, { day: "numeric", month: "short" })}
+                <span className="q num">{at.toLocaleTimeString(loc, { hour: "numeric", minute: "2-digit" })}</span>
+              </td>
+              <td>
+                <button type="button" onClick={() => edit(tx)} aria-label={`${tx.label}, ${t.tags[tagIndex(tx.primaryTag)]}. ${t.ed}`}>
+                  <TagIcon tag={tx.primaryTag} />
+                  <span className="tx">
+                    <span>{tx.label}</span>
+                    <span className="q cut">{[t.tags[tagIndex(tx.primaryTag)], sub].filter(Boolean).join(", ")}</span>
+                  </span>
+                </button>
+              </td>
+              <td>
+                <span className="cut">{tx.storeName}</span>
+                {to && to !== tx.storeName && to !== tx.label && <span className="q cut" title={to}>{to}</span>}
+              </td>
+              {inEvents && <td>{eventOf(tx, events)?.title}</td>}
+              <td>
+                {tx.paymentMethod && t.pay[METHODS.indexOf(tx.paymentMethod)]}
+                {tx.refId && <span className="q cut num" title={tx.refType && `${t.refs[tx.refType]} ${tx.refId}`}>{tx.refId}</span>}
+              </td>
+              <td>
+                {spend && (
+                  <span className="marks">
+                    {(["vasool", "barbaad"] as const).map((k) => (
+                      <button key={k} type="button" className={k} aria-pressed={tx.mark === k} aria-label={t[k]} title={t[k]} onClick={() => onPick(tx, tx.mark === k ? undefined : k)}>
+                        <Shape cut={k} />
+                      </button>
+                    ))}
+                  </span>
+                )}
+              </td>
+              <td>{spend ? <Amount value={tx.amountInr} cut={tx.mark ?? "none"} /> : <span className="num in">+{inr(tx.amountInr)}</span>}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 

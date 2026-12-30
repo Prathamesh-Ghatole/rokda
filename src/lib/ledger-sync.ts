@@ -1,3 +1,4 @@
+import type { RefType } from "./reference.ts";
 import type { Expense, ExpenseKind, Mark, PaymentMethod, PrimaryTag } from "./expense.ts";
 
 /** One ledger entry as the app keeps it. */
@@ -17,6 +18,10 @@ export interface LedgerTx {
   mark?: Mark;
   status?: "confirmed" | "needs_review";
   question?: string;
+  payee?: string; // as the bank or receipt wrote it
+  refType?: RefType;
+  refId?: string;
+  eventId?: string;
   synced?: boolean; // the server has it
 }
 
@@ -48,6 +53,10 @@ export function fromServer(e: Expense): LedgerTx {
     mark: e.mark ?? undefined,
     status: e.status,
     question: e.question || undefined,
+    payee: e.payee,
+    refType: e.refType,
+    refId: e.refId,
+    eventId: e.eventId || undefined,
     synced: true,
   };
 }
@@ -68,6 +77,10 @@ export function toServer(tx: LedgerTx) {
     status: tx.status ?? "confirmed",
     question: tx.question ?? "",
     source: tx.source,
+    payee: tx.payee,
+    refType: tx.refType,
+    refId: tx.refId,
+    eventId: tx.eventId ?? null,
     occurredAt: tx.createdAt,
   };
 }

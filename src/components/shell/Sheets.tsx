@@ -7,6 +7,7 @@ import { PRIMARY_TAGS, type Mark, type PaymentMethod, type PrimaryTag } from "@/
 import { guessTag, monthKey } from "@/lib/ledger-view";
 import { play } from "@/lib/sounds";
 import { useRokda, type RecentTransaction } from "@/lib/store";
+import { eventOf, justMe, loadEvents, useEvents } from "./vasooli/events";
 import { Chevron, Cross, Icon, TagIcon } from "./art";
 import { BigLine, Shape } from "./Line";
 import { useShell } from "./Shell";
@@ -144,7 +145,10 @@ const localTime = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60
 /** Every field of one expense. Only the name, amount and mark show at first. */
 export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose: () => void }) {
   const { t, say, kick, tell } = useShell();
-  const { updateTransaction, deleteTransaction, restoreTransaction } = useRokda();
+  const { state, updateTransaction, deleteTransaction, restoreTransaction } = useRokda();
+  const events = useEvents();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => void (events || loadEvents(state.userEmail).catch(() => {})), []);
   const router = useRouter();
   const [item, setItem] = useState(tx?.label ?? "");
   const [amount, setAmount] = useState(tx?.amountInr ? String(tx.amountInr) : "");
@@ -156,6 +160,10 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
   const [draftTag, setDraftTag] = useState("");
   const [mark, setMark] = useState(tx?.mark);
   const [when, setWhen] = useState(() => localTime(tx ? new Date(tx.createdAt) : new Date()));
+  const [chosen, setChosen] = useState<string | null>(); // undefined until touched
+  const eventId = chosen === undefined ? (tx && eventOf(tx, events)?.id) : chosen;
+  const event = events?.find((e) => e.id === eventId);
+  const split = !!tx && !!event?.expenses.some((x) => x.id === `l_${tx.id}`);
   const [openTags, setOpenTags] = useState(false);
   const [more, setMore] = useState(false);
   const [error, setError] = useState("");
@@ -175,6 +183,7 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
   const quiet = tx
     ? [
         store,
+        event?.title,
         method && t.pay[METHODS.indexOf(method)],
         new Date(tx.createdAt).toLocaleTimeString(`${t.loc}-u-nu-latn`, { hour: "numeric", minute: "2-digit" }),
         ...extra,
@@ -209,6 +218,7 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
       primaryTag: tag,
       secondaryTags: withDraftTag(),
       mark,
+      eventId: chosen === undefined ? tx?.eventId : (chosen ?? undefined),
       status: "confirmed" as const,
       question: undefined,
     };
@@ -307,6 +317,36 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
                     </button>
                   ))}
                 </div>
+                {events && events.length > 0 && (
+                  <div>
+                    <p className="q">{t.evPick}</p>
+                    <div className="wrap">
+                      {/* Once it is split there, it is taken out in the event itself. */}
+                      {(split ? [event!] : events.slice(0, 8)).map((e) => (
+                        <button key={e.id} type="button" className="chip" aria-pressed={e.id === eventId} disabled={split} onClick={() => setChosen(e.id === eventId ? null : e.id)}>
+                          {e.title}
+                        </button>
+                      ))}
+                    </div>
+                    {event && !split && !justMe(event) && <p className="q">{t.evNoSplit}</p>}
+                  </div>
+                )}
+                {tx && (tx.payee || tx.upiId || tx.refId) && (
+                  <dl className="facts">
+                    {(tx.upiId || tx.payee) && (
+                      <div>
+                        <dt>{t.paidTo}</dt>
+                        <dd>{tx.upiId || tx.payee}</dd>
+                      </div>
+                    )}
+                    {tx.refId && tx.refType && (
+                      <div>
+                        <dt>{t.refs[tx.refType]}</dt>
+                        <dd className="num">{tx.refId}</dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
                 {extra.length < MAX_TAGS && (
                   <div className="hd2">
                     <input
@@ -332,7 +372,7 @@ export function ExpenseSheet({ tx, onClose }: { tx?: RecentTransaction; onClose:
             )}
           </div>
 
-          {tx && spend && tx.amountInr > 0 && (
+          {tx && spend && !split && tx.amountInr > 0 && (
             <button
               type="button"
               className="more"
