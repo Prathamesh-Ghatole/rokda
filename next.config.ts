@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 /**
  * Security headers.
  *
- * CSP is intentionally omitted for the hackathon: Google OAuth redirects,
+ * The CSP doesn't limit scripts or connections yet: Google OAuth redirects,
  * Sarvam fetches, and the Capacitor webview's capacitor:// scheme all
  * need permissive connect-src/script-src rules that are fiddly to get
  * right under time pressure. Post-hackathon TODO: add a strict CSP with
@@ -11,6 +11,8 @@ import type { NextConfig } from "next";
  */
 const securityHeaders = [
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {

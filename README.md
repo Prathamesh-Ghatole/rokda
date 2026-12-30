@@ -30,6 +30,7 @@ See [COMPLIANCE.md](./COMPLIANCE.md) for our Play-Store-safe `NotificationListen
 ## Local Setup & Verification
 ```bash
 # Configure SARVAM_API_KEY (or Sarvam_key), GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET in .env
+# Rokda is closed by default. Add ROKDA_OPEN=1 to let anyone in, or ROKDA_APPROVED=a@gmail.com,b@gmail.com for approved people only
 npm install
 npm run check
 npm run typecheck

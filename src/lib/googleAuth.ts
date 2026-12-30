@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { isApproved, NotApproved } from "./access";
 import { getAdminFirestore } from "./firebase-admin";
 import { incrementFirestoreUserCount, type DbUser } from "./db";
 import { APP_SCHEME_AUTH } from "./nativeScheme";
@@ -50,7 +51,8 @@ export async function accountForGoogle(accessToken: string, refHandle = ""): Pro
   if (!res.ok) return null;
   const profile = await res.json();
   const email = String(profile.email || "").trim().toLowerCase();
-  if (!email || profile.verified_email === false) return null;
+  if (!email || profile.verified_email !== true) return null;
+  if (!isApproved(email)) throw new NotApproved(); // before anything about them is saved
   const name = String(profile.name || email.split("@")[0]).trim().slice(0, 60);
   const avatarUrl = typeof profile.picture === "string" ? profile.picture : undefined;
 

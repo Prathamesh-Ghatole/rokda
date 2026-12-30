@@ -12,6 +12,7 @@ import {
   saveFriend,
   saveUserProfile,
 } from "@/lib/firestoreStore";
+import { isOpen } from "@/lib/access";
 import { sanitizePromptInput } from "@/lib/sanitize";
 
 export async function GET() {
@@ -71,6 +72,7 @@ export async function GET() {
  * so nobody can hijack an existing account.
  */
 export async function POST(req: Request) {
+  if (!isOpen()) return NextResponse.json({ error: "closed" }, { status: 403 });
   try {
     const body = await req.json().catch(() => ({}));
     const rawName = sanitizePromptInput(body.name, 40) || "John Doe";
@@ -117,7 +119,7 @@ export async function POST(req: Request) {
       }
     }
 
-    await createSession(user.id);
+    await createSession(user);
     const friends = await listFriends(user.id);
 
     return NextResponse.json({

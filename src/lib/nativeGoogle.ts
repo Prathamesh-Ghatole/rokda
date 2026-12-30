@@ -41,6 +41,7 @@ export async function initNativeGoogle(): Promise<void> {
     const q = new URL(link).searchParams;
     const kind = q.get("kind") === "gmail" ? "gmail" : "login";
     let ok = false;
+    let why = q.get("error") ?? "failed";
     if (q.get("code")) {
       const res = await fetch("/api/auth/native", {
         method: "POST",
@@ -48,10 +49,10 @@ export async function initNativeGoogle(): Promise<void> {
         body: JSON.stringify({ kind, code: q.get("code"), ref: q.get("ref") ?? "", verifier }),
       }).catch(() => null);
       ok = Boolean(res?.ok);
+      if (res?.status === 403) why = "not_approved";
     }
-    const failed = q.get("error") ?? "failed";
     location.href =
-      kind === "gmail" ? `/settings?${ok ? "gmail=connected" : `gmail_error=${failed}`}` : ok ? next : `/home?oauth_error=${failed}`;
+      kind === "gmail" ? `/settings?${ok ? "gmail=connected" : `gmail_error=${why}`}` : ok ? next : `/home?oauth_error=${why}`;
   };
 
   await App.addListener("appUrlOpen", ({ url }) => void finish(url));

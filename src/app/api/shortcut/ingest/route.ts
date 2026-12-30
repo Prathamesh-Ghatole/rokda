@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import type { Expense } from "@/lib/expense";
+import { isApproved, isOpen } from "@/lib/access";
+import { getUserProfile } from "@/lib/firestoreStore";
 import { runMessagePipeline } from "@/lib/messagePipeline";
 import { parseBankSms, type IgnoreReason, type ParsedSms } from "@/lib/shortcutSms";
 import { verifyShortcutToken } from "@/lib/shortcutToken";
@@ -62,7 +64,8 @@ export async function POST(req: Request) {
   try {
     const bearer = req.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
     const userId = bearer ? verifyShortcutToken(bearer) : null;
-    if (!userId) return reply(401, false, "This token is wrong or expired. Get a new one from Rokda.");
+    const allowed = userId && (isOpen() || isApproved((await getUserProfile(userId))?.email));
+    if (!userId || !allowed) return reply(401, false, "This token is wrong or expired. Get a new one from Rokda.");
 
     const body: unknown = await req.json().catch(() => null);
     if (!body || typeof body !== "object") return reply(400, false, "The message didn't arrive properly.");

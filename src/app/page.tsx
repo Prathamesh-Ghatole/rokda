@@ -1,4 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { redirect } from "next/navigation";
+import { Welcome } from "@/components/shell/Welcome";
+import { isOpen } from "@/lib/access";
+import { readSession } from "@/lib/session";
 import { Landing } from "@/components/landing/Landing";
 
 const title = "Rokda: bolkar kharcha likho";
@@ -13,6 +17,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#ffffff", maximumScale: 5 };
 
-export default function Page() {
-  return <Landing />;
+export const dynamic = "force-dynamic"; // whether Rokda is open is decided when it runs, not when it is built
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  if (isOpen()) return <Landing />;
+  const { next } = await searchParams;
+  const to = typeof next === "string" && /^\/[a-z]/.test(next) ? next : "/home";
+  if (await readSession()) redirect(to);
+  return <Welcome closed={to} />;
 }

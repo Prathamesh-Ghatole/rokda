@@ -1,6 +1,5 @@
 "use client";
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getFirestore, type Firestore } from "firebase/firestore";
 import { getMessaging, type Messaging, isSupported } from "firebase/messaging";
 
 const config = {
@@ -18,13 +17,6 @@ export function getFirebaseApp(): FirebaseApp {
   if (appInstance) return appInstance;
   appInstance = getApps().length ? getApps()[0] : initializeApp(config);
   return appInstance;
-}
-
-let fsInstance: Firestore | null = null;
-export function getClientFirestore(): Firestore {
-  if (fsInstance) return fsInstance;
-  fsInstance = getFirestore(getFirebaseApp());
-  return fsInstance;
 }
 
 let msgInstance: Messaging | null = null;

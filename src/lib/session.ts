@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
+import { isApproved } from "./access";
 
 const COOKIE_NAME = "rokda_session";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
@@ -39,14 +40,15 @@ function constantTimeEqual(a: string, b: string): boolean {
 
 export interface SessionData {
   userId: string;
+  /** Checked against the approved list on every request, so removing someone locks them out at once. */
+  email: string;
   iat: number;
 }
 
-export async function createSession(userId: string): Promise<void> {
-  const payload: SessionData = { userId, iat: Math.floor(Date.now() / 1000) };
+export async function createSession(user: { id: string; email: string }): Promise<void> {
+  const payload: SessionData = { userId: user.id, email: user.email, iat: Math.floor(Date.now() / 1000) };
   const encoded = b64urlEncode(JSON.stringify(payload));
-  const sig = sign(encoded);
-  const token = `${encoded}.${sig}`;
+  const token = `${encoded}.${sign(encoded)}`;
 
   const store = await cookies();
   store.set(COOKIE_NAME, token, {
@@ -59,22 +61,7 @@ export async function createSession(userId: string): Promise<void> {
 }
 
 export async function readSession(): Promise<SessionData | null> {
-  try {
-    const store = await cookies();
-    const raw = store.get(COOKIE_NAME)?.value;
-    if (!raw) return null;
-    const dot = raw.lastIndexOf(".");
-    if (dot <= 0) return null;
-    const encoded = raw.slice(0, dot);
-    const sig = raw.slice(dot + 1);
-    const expected = sign(encoded);
-    if (!constantTimeEqual(sig, expected)) return null;
-    const parsed = JSON.parse(b64urlDecode(encoded).toString("utf8")) as SessionData;
-    if (!parsed || typeof parsed.userId !== "string" || !parsed.userId) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
+  return verifySessionToken((await cookies()).get(COOKIE_NAME)?.value);
 }
 
 export async function clearSession(): Promise<void> {
@@ -88,13 +75,6 @@ export async function clearSession(): Promise<void> {
   });
 }
 
-export function signSessionToken(userId: string): string {
-  const payload: SessionData = { userId, iat: Math.floor(Date.now() / 1000) };
-  const encoded = b64urlEncode(JSON.stringify(payload));
-  const sig = sign(encoded);
-  return `${encoded}.${sig}`;
-}
-
 export function verifySessionToken(token: string | undefined | null): SessionData | null {
   if (!token) return null;
   try {
@@ -105,8 +85,9 @@ export function verifySessionToken(token: string | undefined | null): SessionDat
     const expected = sign(encoded);
     if (!constantTimeEqual(sig, expected)) return null;
     const parsed = JSON.parse(b64urlDecode(encoded).toString("utf8")) as SessionData;
-    if (!parsed || typeof parsed.userId !== "string" || !parsed.userId) return null;
-    return parsed;
+    if (!parsed || typeof parsed.userId !== "string" || !parsed.userId || typeof parsed.iat !== "number") return null;
+    if (Date.now() / 1000 - parsed.iat > MAX_AGE_SECONDS) return null;
+    return isApproved(parsed.email) ? parsed : null;
   } catch {
     return null;
   }

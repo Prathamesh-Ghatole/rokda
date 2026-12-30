@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { NotApproved } from "@/lib/access";
 import { saveGmailTokens } from "@/lib/firestoreStore";
 import { accountForGoogle, exchangeGoogleCode, isPkceValue } from "@/lib/googleAuth";
 import { createSession, readSession } from "@/lib/session";
@@ -37,9 +38,10 @@ export async function POST(req: Request) {
 
     const user = await accountForGoogle(tokens.access_token, typeof body.ref === "string" ? body.ref.slice(0, 40) : "");
     if (!user) return NextResponse.json({ error: "no_account" }, { status: 400 });
-    await createSession(user.id);
+    await createSession(user);
     return NextResponse.json({ ok: true });
   } catch (e) {
+    if (e instanceof NotApproved) return NextResponse.json({ error: "not_approved" }, { status: 403 });
     console.error("native auth error:", e);
     return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }

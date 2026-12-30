@@ -1,0 +1,9 @@
+rules_version = '2';
+// Browsers never talk to the database. Rokda's server does, with its own key, which these rules don't limit.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

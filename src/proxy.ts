@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isOpen, isPublicPath } from "@/lib/access";
+import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
 
 export const config = {
-  matcher: ["/api/:path*"],
+  matcher: ["/((?!_next/static|_next/image).*)"],
 };
 
 // Per-IP sanity cap: 600 req/min, since people on one Wi-Fi or mobile network share an address. Abuse protection only — Sarvam budget cap
@@ -44,8 +46,27 @@ function ipCheck(ip: string): { allowed: boolean; resetAt: number } {
   return { allowed: b.count <= IP_LIMIT, resetAt: b.resetAt };
 }
 
-export async function middleware(req: NextRequest) {
+/** While Rokda is closed, only approved people who signed in get past the sign-in screen. */
+function gate(req: NextRequest): NextResponse | null {
+  const { pathname, search, searchParams } = req.nextUrl;
+  if (isOpen() || isPublicPath(pathname) || verifySessionToken(req.cookies.get(SESSION_COOKIE_NAME)?.value)) return null;
+  if (pathname.startsWith("/api/")) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+  const to = new URL("/", req.url);
+  const why = searchParams.get("oauth_error");
+  if (why) to.searchParams.set("oauth_error", why);
+  else to.searchParams.set("next", pathname + search);
+  return NextResponse.redirect(to);
+}
+
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const stop = gate(req);
+  if (stop) return stop;
+  if (!pathname.startsWith("/api/")) {
+    const res = NextResponse.next();
+    if (!isOpen()) res.headers.set("X-Robots-Tag", "noindex");
+    return res;
+  }
 
   // Cron routes require CRON_SECRET bearer.
   if (pathname.startsWith("/api/cron/")) {

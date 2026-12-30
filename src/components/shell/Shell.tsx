@@ -5,7 +5,6 @@ import { Anek_Devanagari, Anek_Kannada, Anek_Latin } from "next/font/google";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
-import { InviteBell } from "@/components/InviteBell";
 import { useVoiceLog } from "@/components/VoiceCapture";
 import { getCopy, type Copy } from "@/lib/copy";
 import { homeLine } from "@/lib/ledger-view";
@@ -425,7 +424,6 @@ export function TopBar({ title, label, back, children }: { title: string; label?
       <h1 className={back ? "lab cut" : "sr"}>{title}</h1>
       {!back && <div className="lab">{label}</div>}
       {children}
-      {(path === "/home" || path === "/vasooli") && <InviteBell />}
       {path === "/home" && (
         <button type="button" className="sq" onClick={() => edit()} aria-label={t.write} aria-haspopup="dialog">
           <Icon name="pen" />

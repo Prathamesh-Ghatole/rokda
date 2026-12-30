@@ -17,24 +17,25 @@ const fit = () => Math.max(0.6, Math.min(1.7, innerWidth / 222, (innerHeight - 4
  * The first screen. Signing in is the only step here; a new account then sets its budget and goal on /plan.
  * With `invitedBy` it is the page behind a friend's invite link; `event` is what that link is for.
  */
-export function Welcome({ invitedBy, event }: { invitedBy?: string; event?: { line: string; next: string; onJoined: () => void } }) {
+/** `closed` is where to go after signing in while only approved people may enter. */
+export function Welcome({ invitedBy, event, closed }: { closed?: string; invitedBy?: string; event?: { line: string; next: string; onJoined: () => void } }) {
   const { state, setAppLang, setPersonaId, loginAsJohnDoe, completeOnboarding, signInUser } = useRokda();
   const t = getCopy(state.appLang);
   const path = usePathname();
   const router = useRouter();
   const scale = useSyncExternalStore(onViewport, fit, () => 1);
-  const [asked, setAsked] = useState(Boolean(invitedBy));
+  const [asked, setAsked] = useState(Boolean(invitedBy || closed));
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [oauthFailed, setOauthFailed] = useState(false);
+  const [oauthFailed, setOauthFailed] = useState("");
   const persona = state.appLang === "kn-IN" ? "macha" : "vasooli";
 
-  useEffect(() => setOauthFailed(new URLSearchParams(location.search).has("oauth_error")), []);
+  useEffect(() => setOauthFailed(new URLSearchParams(location.search).get("oauth_error") ?? ""), []);
 
   // Someone coming back from Google is already signed in, so let them straight through.
   useEffect(() => {
-    if (invitedBy) return;
+    if (invitedBy || closed) return;
     let left = false;
     fetch("/api/auth")
       .then((r) => (r.ok ? r.json() : null))
@@ -54,7 +55,7 @@ export function Welcome({ invitedBy, event }: { invitedBy?: string; event?: { li
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.signedIn]);
 
-  const next = event ? event.next : invitedBy ? "/vasooli" : path === "/settings" ? "/home" : path;
+  const next = closed ? closed : event ? event.next : invitedBy ? "/vasooli" : path === "/settings" ? "/home" : path;
   const href = `/api/auth/google?next=${encodeURIComponent(next)}${invitedBy ? `&ref=${encodeURIComponent(invitedBy)}` : ""}`;
 
   const tryDemo = () => {
@@ -80,7 +81,7 @@ export function Welcome({ invitedBy, event }: { invitedBy?: string; event?: { li
     }
   };
 
-  const line = error || (oauthFailed ? t.gfail : event ? event.line : invitedBy ? t.invited(invitedBy) : t.hello);
+  const line = error || (oauthFailed ? (oauthFailed === "not_approved" ? t.notApproved : t.gfail) : event ? event.line : invitedBy ? t.invited(invitedBy) : t.hello);
   return (
     <div className={`rk hi ${FONTS}`} lang={t.html}>
       <header className="top">
@@ -100,7 +101,7 @@ export function Welcome({ invitedBy, event }: { invitedBy?: string; event?: { li
             <GoogleG />
             {t.google}
           </a>
-          {invitedBy ? (
+          {closed ? null : invitedBy ? (
             <form className="hd2" onSubmit={join}>
               <input type="text" value={name} onChange={(e) => setName(e.target.value)} aria-label={t.yourName} placeholder={t.yourName} maxLength={40} autoComplete="given-name" />
               <button className="btn deep-btn" disabled={busy}>

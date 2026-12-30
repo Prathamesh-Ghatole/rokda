@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { accountForGoogle, backToApp, exchangeGoogleCode } from "@/lib/googleAuth";
+import { NotApproved } from "@/lib/access";
 import { createSession } from "@/lib/session";
 
 const OAUTH_STATE_COOKIE = "rokda_oauth_state";
@@ -59,9 +60,10 @@ export async function GET(req: Request) {
     if (!tokens?.access_token) return NextResponse.redirect(`${origin}/settings?oauth_error=token_exchange_failed`);
     const user = await accountForGoogle(tokens.access_token, refHandle);
     if (!user) return NextResponse.redirect(`${origin}/settings?oauth_error=no_email`);
-    await createSession(user.id);
+    await createSession(user);
     return NextResponse.redirect(`${origin}${nextPath}`);
   } catch (err) {
+    if (err instanceof NotApproved) return NextResponse.redirect(`${origin}/settings?oauth_error=not_approved`);
     console.error("google callback error:", err);
     return NextResponse.redirect(`${origin}/settings?oauth_error=unexpected`);
   }
