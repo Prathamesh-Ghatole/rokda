@@ -171,6 +171,25 @@ export async function getGmailTokens(userId: string): Promise<GmailTokenRecord |
   }
 }
 
+/** Forgets the Gmail login and which emails were read. Expenses already in the ledger stay. */
+export async function deleteGmail(userId: string): Promise<void> {
+  await Promise.all([
+    userDoc(userId).set({ gmailConnected: false }, { merge: true }),
+    userDoc(userId).collection("private").doc("gmail").delete(),
+    seenMail(userId).delete(),
+  ]);
+}
+
+/** Emails already dealt with, so none is read or paid for twice. */
+const seenMail = (userId: string) => userDoc(userId).collection("private").doc("seenMail");
+const MAX_SEEN = 2000; // well over a month of what the Gmail search returns
+export async function listSeenMail(userId: string): Promise<string[]> {
+  return ((await seenMail(userId).get()).data()?.ids as string[] | undefined) ?? [];
+}
+export async function addSeenMail(userId: string, before: string[], ids: string[]): Promise<void> {
+  if (ids.length) await seenMail(userId).set({ ids: [...new Set([...before, ...ids])].slice(-MAX_SEEN) });
+}
+
 // ---------- Stores (Merchant Memory) ----------
 
 export async function listStores(userId: string): Promise<Store[]> {

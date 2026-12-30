@@ -14,6 +14,8 @@ export interface Gmail {
   at: number;
   /** Looks for new payment emails. Resolves to how many expenses were added, or null if it failed. */
   check: () => Promise<number | null>;
+  /** Cancels Rokda's access. Resolves to whether it worked. */
+  leave: () => Promise<boolean>;
   /** Expenses that came from email and have not been shown in the ledger yet. */
   caught: string[];
   clearCaught: () => void;
@@ -35,21 +37,28 @@ export function useGmail(): Gmail {
   const running = useRef(false);
   const looked = useRef(false); // an empty ledger only has news once someone looked for some
 
+  const on = useRef(false);
+
   const check = useCallback(async () => {
     if (running.current) return null;
     running.current = looked.current = true;
     setStatus("busy");
     try {
-      const res = await fetch("/api/gmail/sync", { method: "POST" });
-      const data = res.ok ? await res.json() : null;
-      // Without a working Gmail login the route answers with samples, which would not be the user's own spending.
-      if (data?.mode !== "gmail") throw new Error("gmail");
+      // The first check goes back a month, some emails at a time.
+      let found = 0;
+      for (let left = 8, more = true; more && left; left--) {
+        const res = await fetch("/api/gmail/sync", { method: "POST" });
+        const data = res.ok ? await res.json() : null;
+        if (data?.mode !== "gmail") throw new Error("gmail");
+        found += Number(data.savedCount) || 0;
+        more = data.more === true;
+      }
       const now = Date.now();
       localStorage.setItem(AT_KEY, String(now));
       setAt(now);
       await refresh.current();
       setStatus("on");
-      return Number(data.savedCount) || 0;
+      return found;
     } catch {
       setStatus("failed");
       return null;
@@ -61,17 +70,17 @@ export function useGmail(): Gmail {
   useEffect(() => {
     setHasTried(Boolean(localStorage.getItem(TRIED_KEY)));
     setAt(Number(localStorage.getItem(AT_KEY)) || 0);
-    let on = false, left = false;
+    let left = false;
     const look = () => {
-      if (on && document.visibilityState === "visible" && Date.now() - (Number(localStorage.getItem(AT_KEY)) || 0) > EVERY) void check();
+      if (on.current && document.visibilityState === "visible" && Date.now() - (Number(localStorage.getItem(AT_KEY)) || 0) > EVERY) void check();
     };
     fetch("/api/auth")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (left) return;
         setKnown(true);
-        on = Boolean(data?.gmailConnected);
-        if (on) setStatus("on");
+        on.current = Boolean(data?.gmailConnected);
+        if (on.current) setStatus("on");
         look();
       })
       .catch(() => {});
@@ -94,6 +103,15 @@ export function useGmail(): Gmail {
     if (fresh.length) setCaught((ids) => [...new Set([...ids, ...fresh])]);
   }, [state.transactions, state.userId]);
 
+  const leave = useCallback(async () => {
+    const res = await fetch("/api/gmail/connect", { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) return false;
+    on.current = false;
+    localStorage.removeItem(AT_KEY);
+    setAt(0);
+    setStatus("off");
+    return true;
+  }, []);
   const clearCaught = useCallback(() => setCaught([]), []);
   const tried = useCallback(() => {
     looked.current = true;
@@ -101,5 +119,5 @@ export function useGmail(): Gmail {
     setHasTried(true);
   }, []);
   const offer = known && status === "off" && !hasTried;
-  return useMemo(() => ({ status, at, check, caught, clearCaught, offer, tried }), [status, at, check, caught, clearCaught, offer, tried]);
+  return useMemo(() => ({ status, at, check, leave, caught, clearCaught, offer, tried }), [status, at, check, leave, caught, clearCaught, offer, tried]);
 }

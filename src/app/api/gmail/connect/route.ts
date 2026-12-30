@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { isPkceValue } from "@/lib/googleAuth";
+import { deleteGmail, getGmailTokens } from "@/lib/firestoreStore";
 import { AuthError, requireUser } from "@/lib/requireUser";
 
 const GMAIL_STATE_COOKIE = "rokda_gmail_oauth_state";
@@ -54,6 +55,23 @@ export async function GET(req: Request) {
       return NextResponse.redirect(`${origin}/settings?gmail_error=unauthenticated`);
     }
     console.error("gmail connect error:", e);
+    return NextResponse.json({ error: "operation_failed" }, { status: 500 });
+  }
+}
+
+/** Disconnects: Google cancels the access, then Rokda forgets it. */
+export async function DELETE() {
+  try {
+    const userId = await requireUser();
+    const tokens = await getGmailTokens(userId);
+    const token = tokens?.refreshToken || tokens?.accessToken;
+    // Already cancelled at Google is fine too. Our copy goes either way.
+    if (token) await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", body: new URLSearchParams({ token }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+    await deleteGmail(userId);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    if (e instanceof AuthError) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
+    console.error("gmail disconnect error:", e);
     return NextResponse.json({ error: "operation_failed" }, { status: 500 });
   }
 }

@@ -66,7 +66,8 @@ export async function PATCH(
     if (finalStoreName || finalUpiId) {
       const store = await upsertStore(userId, {
         name: finalStoreName || finalUpiId || "Merchant",
-        identity: finalUpiId ? { type: "upi", value: finalUpiId } : undefined,
+        // Remembers the bank's name for a shop the user renamed. A receipt's sender can stand for many shops.
+        identity: finalUpiId ? { type: "upi", value: finalUpiId } : existing.payee && !existing.receipt ? { type: "name", value: existing.payee } : undefined,
         primaryTag: finalTag,
         confirmed: (patch.status ?? existing.status) === "confirmed",
       });

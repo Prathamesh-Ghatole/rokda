@@ -274,4 +274,40 @@ const tagged = tagMerchant({
 assert.equal(tagged.primaryTag, "Smoking & alcohol");
 assert.equal(tagged.known, true);
 
+// 9. The gate: what code settles by itself, so it never reaches a model
+const { gateByRule } = await import("../src/lib/mailGate.ts");
+const gate = (from: string, subject: string, preview: string) => gateByRule({ id: "x", from, subject, preview });
+assert.equal(gate("HDFC <alerts@hdfcbank.net>", "You have done a UPI txn", "Rs.125.00 has been debited from account **4821"), "alert");
+assert.equal(gate("Mom <mom@gmail.com>", "Rent money", "I paid Rs 12,000 for the rent"), "other");
+assert.equal(gate("Amazon Pay <no-reply@amazonpay.in>", "OTP for your transaction", "492811 is your OTP for Rs.1,500"), "code");
+assert.equal(gate("News <hi@news.com>", "Good morning", "Ten things to read today"), "other");
+assert.equal(gate("Swiggy <noreply@swiggy.in>", "Your order was delivered", "Order total ₹412"), null);
+
+// 10. Reference numbers, read before masking hides them
+const { findReference } = await import("../src/lib/reference.ts");
+for (const [text, want] of [
+  ["Your UPI transaction reference number is 636219481201.", "upi:636219481201"],
+  ["Info: UPI/P2M/636212345678/ZOMATO", "upi:636212345678"],
+  ["RAMESH KIRANA credited. UPI:636212345678.", "upi:636212345678"],
+  ["Order # 402-1234567-7654321. boAt", "order:402-1234567-7654321"],
+  ["Booking ID WZ3K8821. Avatar", "booking:WZ3K8821"],
+  ["Payment Id pay_Nx8Kq2LmP0aBcD", "payment:pay_Nx8Kq2LmP0aBcD"],
+  ["Sent Rs.75.00 to 9876543210@ybl on 28-12-26 via UPI", null],
+  ["Your order on 28-12-2026 was delivered", null],
+] as const) {
+  const ref = findReference(text);
+  assert.equal(ref && `${ref.refType}:${ref.refId}`, want, text);
+}
+
+// 11. A bank alert and the shop's receipt are one payment; two different shops are not
+const { fillBlanks } = await import("../src/lib/messagePipeline.ts");
+const alert: Expense = { ...baseExp, item: "SWIGGY", payee: "SWIGGY", refType: "upi", refId: "636219481201" };
+const receipt: Expense = { ...baseExp, id: "exp_r", sourceMessageId: "gmail_r", upiId: undefined, storeName: "Meghana Foods", item: "Chicken Biryani", payee: "swiggy", receipt: true, refType: "order", refId: "2039", occurredAt: "2026-12-28T15:10:00.000Z" };
+assert.equal(isDuplicatePayment(receipt, [alert]), true);
+assert.equal(isDuplicatePayment(alert, [receipt]), true);
+assert.equal(isDuplicatePayment({ ...receipt, storeName: "Uber", payee: "uber" }, [alert]), false);
+assert.equal(isDuplicatePayment({ ...alert, id: "e", sourceMessageId: "g2", refId: "636219480000" }, [alert]), false); // same shop, same amount, another payment
+assert.equal(fillBlanks(alert, receipt).item, "Chicken Biryani");
+assert.equal(fillBlanks({ ...alert, item: "Dinner with Ravi" }, receipt).item, undefined); // the user's words stay
+
 console.log("gmail pipeline checks passed");

@@ -164,6 +164,9 @@ export default function SettingsPage() {
               >
                 {gmail.status === "busy" ? t.work : t.mailNow}
               </button>
+              <button type="button" className="more mid-text" disabled={gmail.status === "busy"} onClick={async () => ((await gmail.leave()) ? say(t.mailGone, "cool") : say(t.offline, "peer"))}>
+                {t.mailOff}
+              </button>
             </>
           )}
           <Link className="btn soft google" href="/email">

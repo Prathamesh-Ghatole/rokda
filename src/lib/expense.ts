@@ -1,3 +1,4 @@
+import type { RefType } from "./reference.ts";
 export const PRIMARY_TAGS = [
   "Food & drinks",
   "Groceries",
@@ -46,6 +47,10 @@ export interface Expense {
   storeName?: string;
   paymentMethod?: PaymentMethod;
   upiId?: string;
+  payee?: string; // the shop's name as the bank or receipt wrote it; renaming the shop leaves this alone
+  refType?: RefType;
+  refId?: string;
+  eventId?: string | null; // a Vasooli event or a personal one; null once the user clears it
   primaryTag: PrimaryTag | string;
   secondaryTags: string[];
   mark?: Mark | null; // null once the user clears it
@@ -55,10 +60,11 @@ export interface Expense {
   occurredAt: string; // ISO time
   createdAt: string; // ISO time
   sourceMessageId?: string;
+  receipt?: boolean; // written by the shop, not the bank
 }
 
 export interface StoreIdentity {
-  type: "upi" | "card" | "cash";
+  type: "upi" | "card" | "cash" | "name";
   value: string;
 }
 
