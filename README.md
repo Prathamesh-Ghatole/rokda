@@ -2,7 +2,7 @@
 
 **Sarvam AI Year-End Hackathon 2026 | Resolution 03: Save More Money**
 
-**Live App:** https://rokda-nu.vercel.app
+**Live App:** https://rokda-preview.vercel.app
 
 Pause before you tap Pay. Open GPay, Swiggy, Zepto, or Amazon and **Rokda Bhai** pops up before the PIN screen with a sharp, non-repeating one-liner (spoken aloud via **Bulbul v3**) across **10 Indian languages** (Hindi, Marathi, Gujarati, Bengali, Punjabi, Tamil, Telugu, Kannada, Malayalam, Odia). Track repeat micro-leaks in your **Bahi-Khata Ledger (BKL)** and split group bills free with WhatsApp reminders.
 
@@ -30,7 +30,7 @@ See [COMPLIANCE.md](./COMPLIANCE.md) for our Play-Store-safe `NotificationListen
 ## Local Setup & Verification
 ```bash
 # Configure SARVAM_API_KEY (or Sarvam_key), GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET in .env
-# Rokda is closed by default. Add ROKDA_OPEN=1 to let anyone in, or ROKDA_APPROVED=a@gmail.com,b@gmail.com for approved people only
+# Rokda is closed by default. Add ROKDA_OPEN=1 to let anyone in, or ROKDA_APPROVED=a@gmail.com,b@gmail.com for approved people only (* is everyone on Google's tester list)
 npm install
 npm run check
 npm run typecheck

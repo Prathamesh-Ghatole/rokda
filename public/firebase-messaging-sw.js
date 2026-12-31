@@ -7,12 +7,12 @@ importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js");
 
 firebase.initializeApp({
-  apiKey: "AIzaSyBb4paLAh4W_fydzd05gaOhG6h7bqfcngc",
-  authDomain: "rokdaapp-10f44.firebaseapp.com",
-  projectId: "rokdaapp-10f44",
-  storageBucket: "rokdaapp-10f44.firebasestorage.app",
-  messagingSenderId: "596816419968",
-  appId: "1:596816419968:web:d27ca1da2e3a0b6d4f1a65",
+  apiKey: "AIzaSyAUWJCHhnHP09Omkv6UJvJQg0z-lJQbwV4",
+  authDomain: "rokda-7306f.firebaseapp.com",
+  projectId: "rokda-7306f",
+  storageBucket: "rokda-7306f.firebasestorage.app",
+  messagingSenderId: "282396430066",
+  appId: "1:282396430066:web:23b31ff8dec4042c9b4a6b",
 });
 
 const messaging = firebase.messaging();

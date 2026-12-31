@@ -42,7 +42,7 @@ export default function OpenGraphImage() {
           >
             <span>Powered by Sarvam AI</span>
             <span>·</span>
-            <span>rokda-nu.vercel.app</span>
+            <span>rokda-preview.vercel.app</span>
           </div>
         </div>
 

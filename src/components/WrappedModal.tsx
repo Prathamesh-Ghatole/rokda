@@ -213,7 +213,7 @@ export function WrappedModal({ open, onClose }: { open: boolean; onClose: () => 
                 DHANYAVAAD · PHIR AANA
               </div>
               <div style={{ fontSize: 10, color: "var(--ink-muted)", marginTop: 2 }}>
-                rokda-nu.vercel.app
+                rokda-preview.vercel.app
               </div>
             </div>
           </div>

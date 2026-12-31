@@ -1,12 +1,16 @@
 /** Rokda is closed unless ROKDA_OPEN=1, so a deployment that forgot its settings lets nobody in. */
 export const isOpen = () => process.env.ROKDA_OPEN === "1";
 
-/** Who may come in while it is closed: ROKDA_APPROVED, emails separated by commas. */
-export const isApproved = (email: unknown): boolean =>
-  isOpen() ||
-  (typeof email === "string" &&
-    email.trim() !== "" &&
-    (process.env.ROKDA_APPROVED ?? "").toLowerCase().split(/[\s,]+/).includes(email.trim().toLowerCase()));
+/**
+ * Who may come in while it is closed: ROKDA_APPROVED, emails separated by commas. "*" is everyone Google
+ * lets sign in, which is only its own tester list until the Google app is published.
+ */
+export const isApproved = (email: unknown): boolean => {
+  if (isOpen()) return true;
+  if (typeof email !== "string" || !email.trim()) return false;
+  const list = (process.env.ROKDA_APPROVED ?? "").toLowerCase().split(/[\s,]+/);
+  return list.includes("*") || list.includes(email.trim().toLowerCase());
+};
 
 export class NotApproved extends Error {}
 
