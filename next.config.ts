@@ -38,6 +38,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     const start = process.env.ROKDA_START;
     return [
+      // The old address. Google only accepts sign-ins from the new one.
+      { source: "/:path*", has: [{ type: "host", value: "rokda-nu.vercel.app" }], destination: "https://rokda-preview.vercel.app/:path*", permanent: false },
       { source: "/app", destination: "/home", permanent: false }, // the old mock-up
       { source: "/nivesh", destination: "/insights", permanent: false },
       ...(start ? [{ source: "/", destination: start, permanent: false }] : []),
